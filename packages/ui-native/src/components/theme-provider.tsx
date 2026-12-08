@@ -1,0 +1,68 @@
+import type { Density, Mode as ResolvedMode, ThemeName } from "@kit/tokens/native/themes";
+import { defaultDensity as tokenDefaultDensity, defaultTheme as tokenDefaultTheme, densities, themes } from "@kit/tokens/native/themes";
+import { PortalHost } from "@rn-primitives/portal";
+import { useColorScheme, vars } from "nativewind";
+import * as React from "react";
+import { View } from "react-native";
+
+export type Mode = ResolvedMode | "system";
+
+interface ThemeState {
+  theme: ThemeName;
+  mode: Mode;
+  density: Density;
+  resolvedMode: ResolvedMode;
+  setTheme: (t: ThemeName) => void;
+  setMode: (m: Mode) => void;
+  setDensity: (d: Density) => void;
+}
+
+const ThemeContext = React.createContext<ThemeState | null>(null);
+
+export interface ThemeProviderProps {
+  children: React.ReactNode;
+  defaultTheme?: ThemeName;
+  defaultMode?: Mode;
+  defaultDensity?: Density;
+  /** Called on every change, e.g. to persist with AsyncStorage or MMKV. */
+  onChange?: (state: { theme: ThemeName; mode: Mode; density: Density }) => void;
+}
+
+/**
+ * Applies a theme, light / dark mode and density as CSS variables (NativeWind vars()).
+ * Renders the PortalHost inside the themed view, so dialogs, selects and menus get the same variables.
+ */
+export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defaultMode = "system", defaultDensity = tokenDefaultDensity, onChange }: ThemeProviderProps) {
+  const [theme, setTheme] = React.useState<ThemeName>(defaultTheme);
+  const [mode, setMode] = React.useState<Mode>(defaultMode);
+  const [density, setDensity] = React.useState<Density>(defaultDensity);
+  const { colorScheme, setColorScheme } = useColorScheme();
+
+  React.useEffect(() => {
+    setColorScheme(mode);
+  }, [mode, setColorScheme]);
+
+  const resolvedMode: ResolvedMode = colorScheme === "dark" ? "dark" : "light";
+
+  React.useEffect(() => {
+    onChange?.({ theme, mode, density });
+  }, [theme, mode, density, onChange]);
+
+  const style = React.useMemo(() => vars({ ...themes[theme][resolvedMode], ...densities[density] }), [theme, resolvedMode, density]);
+  const value = React.useMemo(() => ({ theme, mode, density, resolvedMode, setTheme, setMode, setDensity }), [theme, mode, density, resolvedMode]);
+
+  return (
+    <ThemeContext.Provider value={value}>
+      <View style={[{ flex: 1 }, style]} className="bg-surface-1">
+        {children}
+        <PortalHost />
+      </View>
+    </ThemeContext.Provider>
+  );
+}
+
+export function useTheme(): ThemeState {
+  const ctx = React.useContext(ThemeContext);
+  if (!ctx) throw new Error("useTheme must be used inside <ThemeProvider>");
+  return ctx;
+}

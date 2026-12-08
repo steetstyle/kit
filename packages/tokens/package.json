@@ -1,0 +1,31 @@
+{
+  "name": "@kit/tokens",
+  "version": "0.1.0",
+  "description": "Design tokens: one JSON source -> Tailwind v4 CSS (web), NativeWind preset + runtime themes (React Native), TS values, docs. Ships kit-check and kit-theme.",
+  "type": "module",
+  "license": "MIT",
+  "sideEffects": ["*.css"],
+  "exports": {
+    ".": { "types": "./dist/tokens.d.ts", "default": "./dist/tokens.js" },
+    "./kit.css": "./dist/kit.css",
+    "./native/global.css": "./dist/native/global.css",
+    "./native/preset": "./dist/native/preset.cjs",
+    "./native/themes": { "types": "./dist/native/themes.d.ts", "default": "./dist/native/themes.js" },
+    "./tokens.json": "./tokens/kit.tokens.json",
+    "./TOKENS.md": "./dist/TOKENS.md",
+    "./AGENTS.md": "./AGENTS.md",
+    "./package.json": "./package.json"
+  },
+  "bin": {
+    "kit-check": "./bin/kit-check.mjs",
+    "kit-theme": "./bin/kit-theme.mjs"
+  },
+  "files": ["dist", "bin", "scripts/*.mjs", "!scripts/*.test.mjs", "tokens", "AGENTS.md"],
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "node --test scripts/*.test.mjs",
+    "check": "node bin/kit-check.mjs scripts",
+    "theme": "node bin/kit-theme.mjs"
+  },
+  "engines": { "node": ">=20" }
+}

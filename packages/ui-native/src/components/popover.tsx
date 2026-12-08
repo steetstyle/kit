@@ -1,0 +1,25 @@
+import * as PopoverPrimitive from "@rn-primitives/popover";
+import type * as React from "react";
+import { Platform } from "react-native";
+import { cn } from "../lib/utils";
+import { TextClassContext } from "./text";
+
+export const Popover = PopoverPrimitive.Root;
+export const PopoverTrigger = PopoverPrimitive.Trigger;
+
+export function PopoverContent({ className, align = "center", sideOffset = 4, ...props }: React.ComponentProps<typeof PopoverPrimitive.Content>) {
+  return (
+    <PopoverPrimitive.Portal>
+      <PopoverPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : undefined}>
+        <TextClassContext.Provider value="text-on-surface">
+          <PopoverPrimitive.Content
+            align={align}
+            sideOffset={sideOffset}
+            className={cn("z-50 w-72 rounded-md bg-surface-1 p-4 shadow-overlay", className)}
+            {...props}
+          />
+        </TextClassContext.Provider>
+      </PopoverPrimitive.Overlay>
+    </PopoverPrimitive.Portal>
+  );
+}

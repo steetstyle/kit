@@ -1,0 +1,9 @@
+packages:
+  - apps/*
+  - packages/*
+
+# Only install versions that have been public for 7 days (supply-chain safety).
+minimumReleaseAge: 10080
+
+# Expo / React Native and the web apps use different React versions; each app keeps its own.
+dedupePeerDependents: true

@@ -1,0 +1,25 @@
+{
+  "$description": "Web and native component packages keep the same names and props. List deliberate differences here; scripts/parity.test.mjs fails on anything else.",
+  "webOnly": {
+    "components": ["kbd", "sheet", "table", "toaster", "tooltip"],
+    "exports": [
+      "DialogOverlay", "DialogPortal",
+      "DropdownMenuRadioGroup", "DropdownMenuRadioItem", "DropdownMenuSub", "DropdownMenuSubContent", "DropdownMenuSubTrigger",
+      "PopoverAnchor",
+      "stateLayer"
+    ]
+  },
+  "nativeOnly": {
+    "components": ["icon", "text"],
+    "exports": ["SelectOption", "TextClassContext", "badgeTextVariants", "buttonTextVariants"]
+  },
+  "reasons": {
+    "kbd": "No hardware keyboard hints on phones.",
+    "sheet": "Use a native bottom sheet library (e.g. @gorhom/bottom-sheet) styled with the same tokens.",
+    "table": "Use FlatList rows with h-table-row on native.",
+    "toaster": "Use sonner-native styled with the same tokens.",
+    "tooltip": "No hover on touch screens.",
+    "text": "React Native needs every string inside <Text>; colour is inherited through TextClassContext.",
+    "icon": "lucide-react-native needs cssInterop to read className."
+  }
+}

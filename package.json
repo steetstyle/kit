@@ -1,0 +1,29 @@
+{
+  "name": "kit",
+  "private": true,
+  "description": "Design system starter: one token source, shadcn-style components for React (web) and React Native.",
+  "packageManager": "pnpm@10.18.0",
+  "engines": { "node": ">=20.19" },
+  "scripts": {
+    "postinstall": "pnpm --filter @kit/tokens build",
+    "tokens": "pnpm --filter @kit/tokens build",
+    "theme": "pnpm --filter @kit/tokens theme",
+    "dev": "turbo run dev",
+    "dev:next": "pnpm --filter @kit/app-next dev",
+    "dev:vite": "pnpm --filter @kit/app-vite dev",
+    "dev:expo": "pnpm --filter @kit/app-expo start",
+    "storybook": "pnpm --filter @kit/storybook dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "lint:tokens": "turbo run lint:tokens",
+    "test": "node --test scripts/*.test.mjs && turbo run test",
+    "test:stories": "pnpm --filter @kit/storybook test:stories",
+    "registry": "node scripts/build-registry.mjs web && node scripts/build-registry.mjs native",
+    "check": "pnpm tokens && pnpm test && pnpm lint:tokens && pnpm typecheck",
+    "verify": "pnpm check && pnpm registry && pnpm build && pnpm test:stories"
+  },
+  "devDependencies": {
+    "turbo": "^2.5.8",
+    "typescript": "^5.9.3"
+  }
+}

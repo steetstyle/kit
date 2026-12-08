@@ -1,0 +1,6 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@kit/tokens/kit.css";
+
+@source "../../../packages/ui/src";
+@source "../../../packages/examples/src/web";

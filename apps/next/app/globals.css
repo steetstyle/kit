@@ -1,0 +1,7 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "@kit/tokens/kit.css";
+
+/* Tailwind scans these packages for class names. */
+@source "../../../packages/ui/src";
+@source "../../../packages/examples/src/web";

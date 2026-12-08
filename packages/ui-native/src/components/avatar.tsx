@@ -1,0 +1,22 @@
+import * as AvatarPrimitive from "@rn-primitives/avatar";
+import type * as React from "react";
+import { cn } from "../lib/utils";
+import { TextClassContext } from "./text";
+
+const SIZES = { sm: "size-control-sm", md: "size-control-md", lg: "size-control-lg", xl: "size-control-xl" } as const;
+
+export function Avatar({ className, size = "md", ...props }: React.ComponentProps<typeof AvatarPrimitive.Root> & { size?: keyof typeof SIZES }) {
+  return <AvatarPrimitive.Root className={cn("relative shrink-0 overflow-hidden rounded-full", SIZES[size], className)} {...props} />;
+}
+
+export function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>) {
+  return <AvatarPrimitive.Image className={cn("aspect-square size-full", className)} {...props} />;
+}
+
+export function AvatarFallback({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Fallback>) {
+  return (
+    <TextClassContext.Provider value="text-label text-on-surface">
+      <AvatarPrimitive.Fallback className={cn("size-full flex-row items-center justify-center rounded-full bg-neutral-subtle", className)} {...props} />
+    </TextClassContext.Provider>
+  );
+}

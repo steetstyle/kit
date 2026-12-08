@@ -1,0 +1,882 @@
+{
+  "$description": "Single source of truth for every design value. Layers: palette (raw colours) -> themes[].system (brand decisions per theme and mode) -> roles (what a colour is used for). The build resolves references like {zinc.500} or {system.accent} and emits web CSS, NativeWind config, TS and docs.",
+  "meta": {
+    "prefix": "kit",
+    "defaultTheme": "electric",
+    "defaultDensity": {
+      "web": "comfortable",
+      "native": "touch"
+    },
+    "modes": [
+      "light",
+      "dark"
+    ],
+    "densities": [
+      "compact",
+      "comfortable",
+      "touch"
+    ]
+  },
+  "palette": {
+    "white": "#ffffff",
+    "black": "#000000",
+    "steel": {
+      "50": "#f3f7fe",
+      "100": "#e6edf9",
+      "200": "#d6dde9",
+      "300": "#bac3d3",
+      "400": "#969fae",
+      "500": "#6b7382",
+      "600": "#545b69",
+      "700": "#3f4754",
+      "800": "#2a313d",
+      "900": "#191e27",
+      "950": "#0a0e16"
+    },
+    "electric": {
+      "50": "#f2f5fe",
+      "100": "#e1eaff",
+      "200": "#c9d9ff",
+      "300": "#a5bffe",
+      "400": "#789dfe",
+      "500": "#5680ff",
+      "600": "#2f54ff",
+      "700": "#2849de",
+      "800": "#1f3bb7",
+      "900": "#1c3499",
+      "950": "#102164"
+    },
+    "coral": {
+      "50": "#fff2ef",
+      "100": "#ffe3da",
+      "200": "#ffccbd",
+      "300": "#ffa78d",
+      "400": "#ff6a3d",
+      "500": "#ec4d15",
+      "600": "#c83b00",
+      "700": "#a73102",
+      "800": "#8a2601",
+      "900": "#771f00",
+      "950": "#4e1201"
+    },
+    "volt": {
+      "50": "#ecfdd4",
+      "100": "#d4fa97",
+      "200": "#b6f500",
+      "300": "#9fd600",
+      "400": "#85b405",
+      "500": "#739b07",
+      "600": "#5e8100",
+      "700": "#4e6b01",
+      "800": "#3f5801",
+      "900": "#354b00",
+      "950": "#213001"
+    },
+    "grape": {
+      "50": "#f6f4fe",
+      "100": "#ebe6fe",
+      "200": "#dbd2fe",
+      "300": "#c5b3ff",
+      "400": "#aa89fe",
+      "500": "#9865fe",
+      "600": "#8a3ffc",
+      "700": "#6f2ad1",
+      "800": "#5b22ad",
+      "900": "#4d2190",
+      "950": "#31155e"
+    },
+    "crimson": {
+      "50": "#fef2f2",
+      "100": "#ffe2e1",
+      "200": "#fecbc8",
+      "300": "#fea4a2",
+      "400": "#fe6b6e",
+      "500": "#f82f47",
+      "600": "#e5193b",
+      "700": "#b50029",
+      "800": "#950020",
+      "900": "#7f061c",
+      "950": "#530610"
+    },
+    "mint": {
+      "50": "#ebfaf1",
+      "100": "#d2f4df",
+      "200": "#aee9c7",
+      "300": "#79d7a5",
+      "400": "#40bc81",
+      "500": "#00a86b",
+      "600": "#028957",
+      "700": "#057248",
+      "800": "#025e3a",
+      "900": "#015031",
+      "950": "#01331e"
+    },
+    "sun": {
+      "50": "#fff4e4",
+      "100": "#ffe6c1",
+      "200": "#fed18b",
+      "300": "#ffb300",
+      "400": "#d49404",
+      "500": "#b77f01",
+      "600": "#986906",
+      "700": "#7f5704",
+      "800": "#684700",
+      "900": "#593c02",
+      "950": "#3a2501"
+    },
+    "azure": {
+      "50": "#f0f6fe",
+      "100": "#ddebfe",
+      "200": "#c1dcff",
+      "300": "#97c3fe",
+      "400": "#5da3fe",
+      "500": "#0a84ff",
+      "600": "#0270dc",
+      "700": "#015db9",
+      "800": "#004c99",
+      "900": "#004084",
+      "950": "#002857"
+    },
+    "ink": {
+      "a04": "#0a0e160a",
+      "a08": "#0a0e1614",
+      "a12": "#0a0e161f",
+      "a16": "#0a0e1629",
+      "a48": "#0a0e167a",
+      "a80": "#0a0e16cc"
+    },
+    "glow": {
+      "a04": "#ffffff0a",
+      "a08": "#ffffff14",
+      "a12": "#ffffff1f",
+      "a16": "#ffffff29"
+    }
+  },
+  "themes": {
+    "electric": {
+      "label": "Electric",
+      "radius": 10,
+      "fonts": {
+        "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
+        "heading": "Inter, ui-sans-serif, system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+      },
+      "system": {
+        "light": {
+          "accent": "{electric.600}",
+          "accent-hover": "{electric.700}",
+          "accent-pressed": "{electric.800}",
+          "on-accent": "{white}",
+          "accent-subtle": "{electric.100}",
+          "accent-text": "{electric.600}",
+          "accent-text-hover": "{electric.700}",
+          "accent-line": "{electric.600}",
+          "accent-mark": "{electric.600}",
+          "accent-overlay-hover": "{glow.a08}",
+          "accent-overlay-pressed": "{glow.a12}",
+          "focus": "{electric.600}"
+        },
+        "dark": {
+          "accent-subtle": "{electric.950}",
+          "accent-text": "{electric.500}",
+          "accent-text-hover": "{electric.400}",
+          "accent-line": "{electric.500}",
+          "accent-mark": "{electric.500}",
+          "focus": "{electric.500}"
+        }
+      }
+    },
+    "coral": {
+      "label": "Coral",
+      "radius": 16,
+      "fonts": {
+        "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
+        "heading": "\"Plus Jakarta Sans\", Inter, ui-sans-serif, system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+      },
+      "system": {
+        "light": {
+          "accent": "{coral.400}",
+          "accent-hover": "{coral.300}",
+          "accent-pressed": "{coral.200}",
+          "on-accent": "{steel.950}",
+          "accent-subtle": "{coral.100}",
+          "accent-text": "{coral.600}",
+          "accent-text-hover": "{coral.700}",
+          "accent-line": "{coral.600}",
+          "accent-mark": "{coral.600}",
+          "accent-overlay-hover": "{ink.a04}",
+          "accent-overlay-pressed": "{ink.a12}",
+          "focus": "{coral.600}"
+        },
+        "dark": {
+          "accent-subtle": "{coral.950}",
+          "accent-text": "{coral.400}",
+          "accent-text-hover": "{coral.300}",
+          "accent-line": "{coral.400}",
+          "accent-mark": "{coral.400}",
+          "focus": "{coral.400}"
+        }
+      }
+    },
+    "volt": {
+      "label": "Volt",
+      "radius": 4,
+      "fonts": {
+        "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
+        "heading": "\"Space Grotesk\", Inter, ui-sans-serif, system-ui, sans-serif",
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+      },
+      "system": {
+        "light": {
+          "accent": "{volt.200}",
+          "accent-hover": "{volt.300}",
+          "accent-pressed": "{volt.400}",
+          "on-accent": "{steel.950}",
+          "accent-subtle": "{volt.100}",
+          "accent-text": "{volt.700}",
+          "accent-text-hover": "{volt.800}",
+          "accent-line": "{volt.600}",
+          "accent-mark": "{volt.600}",
+          "accent-overlay-hover": "{ink.a04}",
+          "accent-overlay-pressed": "{ink.a12}",
+          "focus": "{volt.600}"
+        },
+        "dark": {
+          "accent-subtle": "{volt.950}",
+          "accent-text": "{volt.200}",
+          "accent-text-hover": "{volt.100}",
+          "accent-line": "{volt.200}",
+          "accent-mark": "{volt.200}",
+          "focus": "{volt.200}"
+        }
+      }
+    }
+  },
+  "roles": {
+    "fill": {
+      "surface-1": {
+        "light": "{white}",
+        "dark": "{steel.950}",
+        "job": "Page, card, popover, input"
+      },
+      "surface-2": {
+        "light": "{steel.50}",
+        "dark": "{steel.900}",
+        "job": "Sunken area: sidebar, code block, input add-on"
+      },
+      "surface-3": {
+        "light": "{steel.100}",
+        "dark": "{steel.800}",
+        "job": "Muted fill: skeleton, table header, kbd"
+      },
+      "inverse": {
+        "light": "{steel.900}",
+        "dark": "{steel.50}",
+        "job": "Tooltip, inverse toast"
+      },
+      "brand": {
+        "light": "{system.accent}",
+        "dark": "{system.accent}",
+        "job": "Primary button, checked control"
+      },
+      "brand-hover": {
+        "light": "{system.accent-hover}",
+        "dark": "{system.accent-hover}",
+        "job": "Hover of brand (never static)"
+      },
+      "brand-pressed": {
+        "light": "{system.accent-pressed}",
+        "dark": "{system.accent-pressed}",
+        "job": "Pressed of brand (never static)"
+      },
+      "brand-subtle": {
+        "light": "{system.accent-subtle}",
+        "dark": "{system.accent-subtle}",
+        "job": "Light brand container"
+      },
+      "brand-mark": {
+        "light": "{system.accent-mark}",
+        "dark": "{system.accent-mark}",
+        "job": "Brand mark without text: slider range, progress, switch track"
+      },
+      "neutral-subtle": {
+        "light": "{steel.100}",
+        "dark": "{steel.800}",
+        "job": "Secondary button, avatar fallback"
+      },
+      "neutral-mark": {
+        "light": "{steel.200}",
+        "dark": "{steel.800}",
+        "job": "Unfilled track of slider / progress / switch"
+      },
+      "negative": {
+        "light": "{crimson.600}",
+        "dark": "{crimson.600}",
+        "job": "Destructive button, error banner"
+      },
+      "negative-hover": {
+        "light": "{crimson.700}",
+        "dark": "{crimson.700}",
+        "job": "Hover of negative"
+      },
+      "negative-pressed": {
+        "light": "{crimson.800}",
+        "dark": "{crimson.800}",
+        "job": "Pressed of negative"
+      },
+      "negative-subtle": {
+        "light": "{crimson.50}",
+        "dark": "{crimson.950}",
+        "job": "Error alert, soft badge"
+      },
+      "positive": {
+        "light": "{mint.700}",
+        "dark": "{mint.700}",
+        "job": "Success banner, solid badge"
+      },
+      "positive-subtle": {
+        "light": "{mint.50}",
+        "dark": "{mint.950}",
+        "job": "Success alert, soft badge"
+      },
+      "warning": {
+        "light": "{sun.300}",
+        "dark": "{sun.300}",
+        "job": "Warning banner, solid badge (dark text)"
+      },
+      "warning-subtle": {
+        "light": "{sun.50}",
+        "dark": "{sun.950}",
+        "job": "Warning alert, soft badge"
+      },
+      "info": {
+        "light": "{azure.600}",
+        "dark": "{azure.600}",
+        "job": "Info banner, solid badge"
+      },
+      "info-subtle": {
+        "light": "{azure.50}",
+        "dark": "{azure.950}",
+        "job": "Info alert, soft badge"
+      },
+      "disabled": {
+        "light": "{steel.100}",
+        "dark": "{steel.800}",
+        "job": "Fill of every disabled control"
+      },
+      "selected": {
+        "light": "{steel.100}",
+        "dark": "{steel.800}",
+        "job": "Selected row, option, menu item"
+      },
+      "overlay-hover": {
+        "light": "{ink.a04}",
+        "dark": "{glow.a08}",
+        "job": "Hover layer on light fills and transparent controls"
+      },
+      "overlay-pressed": {
+        "light": "{ink.a12}",
+        "dark": "{glow.a12}",
+        "job": "Pressed layer on light fills"
+      },
+      "overlay-brand-hover": {
+        "light": "{system.accent-overlay-hover}",
+        "dark": "{system.accent-overlay-hover}",
+        "job": "Hover layer on brand fills"
+      },
+      "overlay-brand-pressed": {
+        "light": "{system.accent-overlay-pressed}",
+        "dark": "{system.accent-overlay-pressed}",
+        "job": "Pressed layer on brand fills"
+      },
+      "overlay-negative-hover": {
+        "light": "{crimson.50}",
+        "dark": "{crimson.950}",
+        "job": "Hover of ghost / outline destructive controls"
+      },
+      "overlay-negative-pressed": {
+        "light": "{crimson.100}",
+        "dark": "{crimson.900}",
+        "job": "Pressed of ghost / outline destructive controls"
+      },
+      "scrim": {
+        "light": "{ink.a48}",
+        "dark": "{ink.a80}",
+        "job": "Behind dialogs and sheets"
+      }
+    },
+    "content": {
+      "on-surface": {
+        "light": "{steel.950}",
+        "dark": "{steel.50}",
+        "job": "Primary text and icons on light fills"
+      },
+      "on-surface-subtle": {
+        "light": "{steel.700}",
+        "dark": "{steel.300}",
+        "job": "Secondary text, default icon"
+      },
+      "on-surface-subtlest": {
+        "light": "{steel.600}",
+        "dark": "{steel.400}",
+        "job": "Placeholder, meta, helper text"
+      },
+      "on-surface-brand": {
+        "light": "{system.accent-text}",
+        "dark": "{system.accent-text}",
+        "job": "Link, active tab label"
+      },
+      "on-surface-brand-hover": {
+        "light": "{system.accent-text-hover}",
+        "dark": "{system.accent-text-hover}",
+        "job": "Hover of link"
+      },
+      "on-surface-negative": {
+        "light": "{crimson.700}",
+        "dark": "{crimson.400}",
+        "job": "Error text and icon"
+      },
+      "on-surface-positive": {
+        "light": "{mint.700}",
+        "dark": "{mint.400}",
+        "job": "Success text and icon"
+      },
+      "on-surface-warning": {
+        "light": "{sun.700}",
+        "dark": "{sun.300}",
+        "job": "Warning text and icon"
+      },
+      "on-surface-info": {
+        "light": "{azure.700}",
+        "dark": "{azure.400}",
+        "job": "Info text and icon"
+      },
+      "on-disabled": {
+        "light": "{steel.400}",
+        "dark": "{steel.600}",
+        "job": "Disabled text and icons (exempt from contrast)"
+      },
+      "on-brand": {
+        "light": "{system.on-accent}",
+        "dark": "{system.on-accent}",
+        "job": "Text and icons on brand*"
+      },
+      "on-negative": {
+        "light": "{white}",
+        "dark": "{white}",
+        "job": "Text and icons on negative*"
+      },
+      "on-positive": {
+        "light": "{white}",
+        "dark": "{white}",
+        "job": "Text and icons on positive"
+      },
+      "on-warning": {
+        "light": "{steel.950}",
+        "dark": "{steel.950}",
+        "job": "Text and icons on warning"
+      },
+      "on-info": {
+        "light": "{white}",
+        "dark": "{white}",
+        "job": "Text and icons on info"
+      },
+      "on-inverse": {
+        "light": "{steel.50}",
+        "dark": "{steel.900}",
+        "job": "Primary text on inverse"
+      },
+      "on-inverse-subtle": {
+        "light": "{steel.400}",
+        "dark": "{steel.600}",
+        "job": "Secondary text on inverse"
+      }
+    },
+    "line": {
+      "line": {
+        "light": "{steel.200}",
+        "dark": "{steel.800}",
+        "job": "Decorative line: card, divider, table row"
+      },
+      "line-input": {
+        "light": "{steel.300}",
+        "dark": "{steel.700}",
+        "job": "Input, select, textarea border"
+      },
+      "line-control": {
+        "light": "{steel.600}",
+        "dark": "{steel.500}",
+        "job": "Checkbox, radio, outlined button (3:1)"
+      },
+      "line-brand": {
+        "light": "{system.accent-line}",
+        "dark": "{system.accent-line}",
+        "job": "Brand outline: selected tile"
+      },
+      "line-negative": {
+        "light": "{crimson.600}",
+        "dark": "{crimson.500}",
+        "job": "Error field"
+      },
+      "line-focus": {
+        "light": "{system.focus}",
+        "dark": "{system.focus}",
+        "job": "Focus ring (2px, 2px offset)"
+      },
+      "line-disabled": {
+        "light": "{steel.200}",
+        "dark": "{steel.800}",
+        "job": "Disabled control border"
+      }
+    },
+    "chart": {
+      "chart-1": {
+        "light": "{electric.600}",
+        "dark": "{electric.400}"
+      },
+      "chart-2": {
+        "light": "{coral.600}",
+        "dark": "{coral.400}"
+      },
+      "chart-3": {
+        "light": "{mint.600}",
+        "dark": "{mint.400}"
+      },
+      "chart-4": {
+        "light": "{grape.600}",
+        "dark": "{grape.400}"
+      },
+      "chart-5": {
+        "light": "{sun.500}",
+        "dark": "{sun.300}"
+      }
+    },
+    "shadow": {
+      "shadow-raised": {
+        "light": "0 1px 2px 0 {ink.a08}",
+        "dark": "0 1px 2px 0 {black}"
+      },
+      "shadow-overlay": {
+        "light": "0 4px 12px -2px {ink.a12}, 0 0 0 1px {ink.a04}",
+        "dark": "0 4px 12px -2px {black}, 0 0 0 1px {glow.a08}"
+      },
+      "shadow-modal": {
+        "light": "0 16px 48px -8px {ink.a16}",
+        "dark": "0 16px 48px -8px {black}"
+      }
+    }
+  },
+  "pairs": {
+    "$description": "Allowed text-on-fill pairs. kit-check reports any other on-*/fill pair on one element; the build measures every pair in every theme and mode.",
+    "text": [
+      [
+        "on-surface",
+        [
+          "surface-1",
+          "surface-2",
+          "surface-3",
+          "selected",
+          "neutral-subtle",
+          "brand-subtle",
+          "negative-subtle",
+          "positive-subtle",
+          "warning-subtle",
+          "info-subtle",
+          "disabled"
+        ]
+      ],
+      [
+        "on-surface-subtle",
+        [
+          "surface-1",
+          "surface-2",
+          "surface-3",
+          "selected",
+          "neutral-subtle"
+        ]
+      ],
+      [
+        "on-surface-subtlest",
+        [
+          "surface-1",
+          "surface-2"
+        ]
+      ],
+      [
+        "on-surface-brand",
+        [
+          "surface-1",
+          "surface-2"
+        ]
+      ],
+      [
+        "on-surface-brand-hover",
+        [
+          "surface-1",
+          "surface-2"
+        ]
+      ],
+      [
+        "on-surface-negative",
+        [
+          "surface-1",
+          "surface-2",
+          "negative-subtle"
+        ]
+      ],
+      [
+        "on-surface-positive",
+        [
+          "surface-1",
+          "positive-subtle"
+        ]
+      ],
+      [
+        "on-surface-warning",
+        [
+          "surface-1",
+          "warning-subtle"
+        ]
+      ],
+      [
+        "on-surface-info",
+        [
+          "surface-1",
+          "info-subtle"
+        ]
+      ],
+      [
+        "on-brand",
+        [
+          "brand",
+          "brand-hover",
+          "brand-pressed"
+        ]
+      ],
+      [
+        "on-negative",
+        [
+          "negative",
+          "negative-hover",
+          "negative-pressed"
+        ]
+      ],
+      [
+        "on-positive",
+        [
+          "positive"
+        ]
+      ],
+      [
+        "on-warning",
+        [
+          "warning"
+        ]
+      ],
+      [
+        "on-info",
+        [
+          "info"
+        ]
+      ],
+      [
+        "on-inverse",
+        [
+          "inverse"
+        ]
+      ],
+      [
+        "on-inverse-subtle",
+        [
+          "inverse"
+        ]
+      ]
+    ],
+    "exempt": [
+      "on-disabled"
+    ],
+    "nonText": [
+      [
+        "line-control",
+        "surface-1"
+      ],
+      [
+        "line-focus",
+        "surface-1"
+      ],
+      [
+        "line-negative",
+        "surface-1"
+      ],
+      [
+        "line-brand",
+        "surface-1"
+      ],
+      [
+        "brand-mark",
+        "surface-1"
+      ],
+      [
+        "brand-mark",
+        "neutral-mark"
+      ],
+      [
+        "chart-1",
+        "surface-1"
+      ],
+      [
+        "chart-2",
+        "surface-1"
+      ],
+      [
+        "chart-3",
+        "surface-1"
+      ],
+      [
+        "chart-4",
+        "surface-1"
+      ],
+      [
+        "chart-5",
+        "surface-1"
+      ]
+    ]
+  },
+  "density": {
+    "$description": "Sizes in px. compact = data-heavy back office, comfortable = stock shadcn (web default), touch = 44px targets (native default, and web on pointer: coarse).",
+    "compact": {
+      "control-xs": 24,
+      "control-sm": 28,
+      "control-md": 32,
+      "control-lg": 36,
+      "control-xl": 44,
+      "menu-item": 28,
+      "table-row": 36,
+      "check": 16,
+      "switch-w": 32,
+      "switch-h": 18,
+      "switch-thumb": 14,
+      "switch-travel": 14,
+      "header": 48,
+      "inset-control": 10,
+      "inset-card": 16,
+      "inset-dialog": 16,
+      "stack-page": 16,
+      "stack-form": 12
+    },
+    "comfortable": {
+      "control-xs": 24,
+      "control-sm": 32,
+      "control-md": 36,
+      "control-lg": 40,
+      "control-xl": 48,
+      "menu-item": 32,
+      "table-row": 44,
+      "check": 16,
+      "switch-w": 36,
+      "switch-h": 20,
+      "switch-thumb": 16,
+      "switch-travel": 16,
+      "header": 56,
+      "inset-control": 12,
+      "inset-card": 24,
+      "inset-dialog": 24,
+      "stack-page": 24,
+      "stack-form": 16
+    },
+    "touch": {
+      "control-xs": 32,
+      "control-sm": 40,
+      "control-md": 44,
+      "control-lg": 48,
+      "control-xl": 56,
+      "menu-item": 44,
+      "table-row": 52,
+      "check": 20,
+      "switch-w": 44,
+      "switch-h": 24,
+      "switch-thumb": 20,
+      "switch-travel": 20,
+      "header": 56,
+      "inset-control": 16,
+      "inset-card": 20,
+      "inset-dialog": 20,
+      "stack-page": 20,
+      "stack-form": 20
+    }
+  },
+  "size": {
+    "icon-sm": 14,
+    "icon-md": 16,
+    "icon-lg": 20,
+    "icon-xl": 24,
+    "dialog-sm": 384,
+    "dialog-md": 512,
+    "dialog-lg": 672,
+    "sidebar": 256
+  },
+  "typography": {
+    "display": {
+      "size": 36,
+      "lineHeight": 40,
+      "weight": 700,
+      "family": "heading"
+    },
+    "heading-lg": {
+      "size": 24,
+      "lineHeight": 32,
+      "weight": 600,
+      "family": "heading"
+    },
+    "heading-md": {
+      "size": 20,
+      "lineHeight": 28,
+      "weight": 600,
+      "family": "heading"
+    },
+    "heading-sm": {
+      "size": 16,
+      "lineHeight": 24,
+      "weight": 600,
+      "family": "heading"
+    },
+    "body-lg": {
+      "size": 16,
+      "lineHeight": 24,
+      "weight": 400,
+      "family": "sans"
+    },
+    "body-md": {
+      "size": 14,
+      "lineHeight": 20,
+      "weight": 400,
+      "family": "sans"
+    },
+    "label": {
+      "size": 14,
+      "lineHeight": 20,
+      "weight": 500,
+      "family": "sans"
+    },
+    "caption": {
+      "size": 12,
+      "lineHeight": 16,
+      "weight": 400,
+      "family": "sans"
+    },
+    "code": {
+      "size": 13,
+      "lineHeight": 20,
+      "weight": 400,
+      "family": "mono"
+    }
+  },
+  "radius": {
+    "$description": "Derived from each theme's base radius (px).",
+    "sm": -4,
+    "md": -2,
+    "lg": 0,
+    "xl": 4
+  }
+}

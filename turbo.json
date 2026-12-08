@@ -1,0 +1,15 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "ui": "tui",
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build"],
+      "inputs": ["$TURBO_DEFAULT$", "!**/*.test.*"],
+      "outputs": ["dist/**", ".next/**", "!.next/cache/**", "storybook-static/**", "registry/**"]
+    },
+    "dev": { "cache": false, "persistent": true, "dependsOn": ["@kit/tokens#build"] },
+    "typecheck": { "dependsOn": ["@kit/tokens#build"] },
+    "lint:tokens": { "dependsOn": ["@kit/tokens#build"] },
+    "test": { "dependsOn": ["@kit/tokens#build"] }
+  }
+}

@@ -1,0 +1,4 @@
+{
+  "extends": "@kit/tsconfig/react-native-library.json",
+  "include": ["src", "nativewind-env.d.ts"]
+}

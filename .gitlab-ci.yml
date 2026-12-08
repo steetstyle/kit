@@ -1,0 +1,40 @@
+# Same jobs as .github/workflows/ci.yml for GitLab.
+default:
+  image: node:22
+  before_script:
+    - corepack enable
+    - pnpm install --frozen-lockfile
+  cache:
+    key: { files: [pnpm-lock.yaml] }
+    paths: [.pnpm-store]
+
+variables:
+  PNPM_STORE_DIR: .pnpm-store
+
+stages: [check, build, test]
+
+check:
+  stage: check
+  script:
+    - pnpm check
+    - pnpm registry
+  artifacts:
+    paths: [packages/ui/registry, packages/ui-native/registry]
+
+build:
+  stage: build
+  script:
+    - pnpm turbo run build --filter=@kit/app-next --filter=@kit/app-vite --filter=@kit/storybook
+  artifacts:
+    paths: [apps/storybook/storybook-static]
+
+story-tests:
+  stage: test
+  image: mcr.microsoft.com/playwright:v1.55.0-noble
+  script:
+    - pnpm test:stories
+
+expo-web-export:
+  stage: test
+  script:
+    - pnpm --filter @kit/app-expo exec expo export --platform web

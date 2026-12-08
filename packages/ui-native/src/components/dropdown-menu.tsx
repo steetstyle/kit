@@ -1,0 +1,59 @@
+import * as MenuPrimitive from "@rn-primitives/dropdown-menu";
+import { CheckIcon } from "lucide-react-native";
+import type * as React from "react";
+import { Platform, View } from "react-native";
+import { cn } from "../lib/utils";
+import { Icon } from "./icon";
+import { Text, TextClassContext } from "./text";
+
+export const DropdownMenu = MenuPrimitive.Root;
+export const DropdownMenuTrigger = MenuPrimitive.Trigger;
+export const DropdownMenuGroup = MenuPrimitive.Group;
+
+const fullScreen = Platform.OS !== "web" ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 } : undefined;
+const item = "relative min-h-menu-item flex-row items-center gap-2 rounded-sm px-2 active:bg-overlay-pressed web:hover:bg-overlay-hover";
+
+export function DropdownMenuContent({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Content>) {
+  return (
+    <MenuPrimitive.Portal>
+      <MenuPrimitive.Overlay style={fullScreen}>
+        <TextClassContext.Provider value="text-body-md text-on-surface">
+          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-1 p-1 shadow-overlay", className)} {...props} />
+        </TextClassContext.Provider>
+      </MenuPrimitive.Overlay>
+    </MenuPrimitive.Portal>
+  );
+}
+
+export function DropdownMenuItem({ className, variant = "default", ...props }: React.ComponentProps<typeof MenuPrimitive.Item> & { variant?: "default" | "destructive" }) {
+  return (
+    <TextClassContext.Provider value={cn("text-body-md", variant === "destructive" ? "text-on-surface-negative" : "text-on-surface", props.disabled && "text-on-disabled")}>
+      <MenuPrimitive.Item className={cn(item, variant === "destructive" && "active:bg-overlay-negative-pressed", className)} {...props} />
+    </TextClassContext.Provider>
+  );
+}
+
+export function DropdownMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
+  return (
+    <MenuPrimitive.CheckboxItem className={cn(item, "pl-8", className)} {...props}>
+      <View className="absolute left-2 size-icon-md items-center justify-center">
+        <MenuPrimitive.ItemIndicator>
+          <Icon as={CheckIcon} />
+        </MenuPrimitive.ItemIndicator>
+      </View>
+      {children}
+    </MenuPrimitive.CheckboxItem>
+  );
+}
+
+export function DropdownMenuLabel({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Label>) {
+  return <MenuPrimitive.Label className={cn("px-2 py-1.5 text-caption text-on-surface-subtlest", className)} {...props} />;
+}
+
+export function DropdownMenuSeparator({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Separator>) {
+  return <MenuPrimitive.Separator className={cn("-mx-1 my-1 border-t border-line", className)} {...props} />;
+}
+
+export function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<typeof Text>) {
+  return <Text className={cn("ml-auto text-caption text-on-surface-subtlest", className)} {...props} />;
+}

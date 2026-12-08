@@ -1,0 +1,14 @@
+node_modules
+dist
+.next
+.expo
+.turbo
+storybook-static
+coverage
+*.tsbuildinfo
+.DS_Store
+.env*
+!.env.example
+ios
+android
+packages/*/registry
