@@ -28,8 +28,12 @@ export function SelectTrigger({ className, children, size = "md", ...props }: Re
       )}
       {...props}
     >
-      {children}
-      <Icon as={ChevronDownIcon} className="text-on-surface-subtle" />
+      {(state) => (
+        <>
+          {typeof children === "function" ? children(state) : children}
+          <Icon as={ChevronDownIcon} className="text-on-surface-subtle" />
+        </>
+      )}
     </SelectPrimitive.Trigger>
   );
 }

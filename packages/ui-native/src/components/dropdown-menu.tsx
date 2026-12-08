@@ -36,12 +36,16 @@ export function DropdownMenuItem({ className, variant = "default", ...props }: R
 export function DropdownMenuCheckboxItem({ className, children, ...props }: React.ComponentProps<typeof MenuPrimitive.CheckboxItem>) {
   return (
     <MenuPrimitive.CheckboxItem className={cn(item, "pl-8", className)} {...props}>
-      <View className="absolute left-2 size-icon-md items-center justify-center">
-        <MenuPrimitive.ItemIndicator>
-          <Icon as={CheckIcon} />
-        </MenuPrimitive.ItemIndicator>
-      </View>
-      {children}
+      {(state) => (
+        <>
+          <View className="absolute left-2 size-icon-md items-center justify-center">
+            <MenuPrimitive.ItemIndicator>
+              <Icon as={CheckIcon} />
+            </MenuPrimitive.ItemIndicator>
+          </View>
+          {typeof children === "function" ? children(state) : children}
+        </>
+      )}
     </MenuPrimitive.CheckboxItem>
   );
 }
