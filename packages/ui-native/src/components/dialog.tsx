@@ -1,10 +1,16 @@
 import * as DialogPrimitive from "@rn-primitives/dialog";
 import { XIcon } from "lucide-react-native";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform, View } from "react-native";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { Text, TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(DialogPrimitive.Overlay, { className: { target: "style" } });
+cssInterop(DialogPrimitive.Content, { className: { target: "style" } });
+cssInterop(DialogPrimitive.Close, { className: { target: "style" } });
 
 export const Dialog = DialogPrimitive.Root;
 export const DialogTrigger = DialogPrimitive.Trigger;

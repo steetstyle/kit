@@ -1,8 +1,13 @@
 import * as CheckboxPrimitive from "@rn-primitives/checkbox";
 import { CheckIcon } from "lucide-react-native";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
 import { Icon } from "./icon";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(CheckboxPrimitive.Root, { className: { target: "style" } });
+cssInterop(CheckboxPrimitive.Indicator, { className: { target: "style" } });
 
 export function Checkbox({ className, checked, ...props }: React.ComponentProps<typeof CheckboxPrimitive.Root>) {
   return (

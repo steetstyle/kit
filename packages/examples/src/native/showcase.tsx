@@ -55,7 +55,7 @@ import * as React from "react";
 import { ScrollView, View } from "react-native";
 
 const themeNames = Object.keys(tokens.themes) as ThemeName[];
-const densities = Object.keys(tokens.density) as Density[];
+const densities = (Object.keys(tokens.density) as Density[]).filter((d) => !d.startsWith("$"));
 
 function Chooser<T extends string>({ label, value, options, onChange }: { label: string; value: T; options: { value: T; label: string }[]; onChange: (v: T) => void }) {
   return (

@@ -1,0 +1,14 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    // Shared packages (@kit/examples) must see this app's React and React Native, not their own copies.
+    // These paths must not live in tsconfig.json: Expo turns them into Metro aliases, and the app
+    // would then load the @types package instead of React.
+    "paths": {
+      "react": ["./node_modules/@types/react"],
+      "react/*": ["./node_modules/@types/react/*"],
+      "react-native": ["./node_modules/react-native"],
+      "react-native/*": ["./node_modules/react-native/*"]
+    }
+  }
+}

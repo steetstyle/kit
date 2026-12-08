@@ -4,7 +4,7 @@ import { tokens, type Density, type ThemeName } from "@kit/tokens";
 import { Label, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, useTheme, type Mode } from "@kit/ui";
 
 const themeNames = Object.keys(tokens.themes) as ThemeName[];
-const densities = Object.keys(tokens.density) as Density[];
+const densities = (Object.keys(tokens.density) as Density[]).filter((d) => !d.startsWith("$"));
 
 /** Theme, mode and density pickers. Every value comes from the token file. */
 export function ThemeSwitcher() {

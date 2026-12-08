@@ -1,7 +1,13 @@
 import * as TabsPrimitive from "@rn-primitives/tabs";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
 import { TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(TabsPrimitive.Root, { className: { target: "style" } });
+cssInterop(TabsPrimitive.List, { className: { target: "style" } });
+cssInterop(TabsPrimitive.Trigger, { className: { target: "style" } });
 
 export const Tabs = ({ className, ...props }: React.ComponentProps<typeof TabsPrimitive.Root>) => (
   <TabsPrimitive.Root className={cn("gap-3", className)} {...props} />

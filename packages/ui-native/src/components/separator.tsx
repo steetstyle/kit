@@ -1,6 +1,10 @@
 import * as SeparatorPrimitive from "@rn-primitives/separator";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { cn } from "../lib/utils";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(SeparatorPrimitive.Root, { className: { target: "style" } });
 
 export function Separator({ className, orientation = "horizontal", decorative = true, ...props }: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
   return (

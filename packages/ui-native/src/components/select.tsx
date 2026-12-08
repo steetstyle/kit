@@ -1,10 +1,21 @@
 import * as SelectPrimitive from "@rn-primitives/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react-native";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform, ScrollView } from "react-native";
 import { cn, focusRing } from "../lib/utils";
 import { Icon } from "./icon";
 import { TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(SelectPrimitive.Trigger, { className: { target: "style" } });
+cssInterop(SelectPrimitive.Value, { className: { target: "style" } });
+cssInterop(SelectPrimitive.Content, { className: { target: "style" } });
+cssInterop(SelectPrimitive.Item, { className: { target: "style" } });
+cssInterop(SelectPrimitive.ItemText, { className: { target: "style" } });
+cssInterop(SelectPrimitive.ItemIndicator, { className: { target: "style" } });
+cssInterop(SelectPrimitive.Label, { className: { target: "style" } });
+cssInterop(SelectPrimitive.Separator, { className: { target: "style" } });
 
 export type SelectOption = SelectPrimitive.Option;
 

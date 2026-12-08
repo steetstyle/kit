@@ -1,6 +1,12 @@
 import * as SwitchPrimitive from "@rn-primitives/switch";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { cn, focusRing } from "../lib/utils";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+// Imported from react-native-css-interop itself: the nativewind copy has its own registry in pnpm.
+cssInterop(SwitchPrimitive.Root, { className: { target: "style" } });
+cssInterop(SwitchPrimitive.Thumb, { className: { target: "style" } });
 
 /** The thumb moves by justify-content, so no measured translate is needed on native. */
 export function Switch({ className, checked, ...props }: React.ComponentProps<typeof SwitchPrimitive.Root>) {

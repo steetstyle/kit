@@ -1,7 +1,11 @@
 import * as ProgressPrimitive from "@rn-primitives/progress";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { View } from "react-native";
 import { cn } from "../lib/utils";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(ProgressPrimitive.Root, { className: { target: "style" } });
 
 export function Progress({ className, value, ...props }: React.ComponentProps<typeof ProgressPrimitive.Root>) {
   return (

@@ -1,8 +1,12 @@
 import * as PopoverPrimitive from "@rn-primitives/popover";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform } from "react-native";
 import { cn } from "../lib/utils";
 import { TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(PopoverPrimitive.Content, { className: { target: "style" } });
 
 export const Popover = PopoverPrimitive.Root;
 export const PopoverTrigger = PopoverPrimitive.Trigger;

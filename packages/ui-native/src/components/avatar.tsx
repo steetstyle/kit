@@ -1,7 +1,13 @@
 import * as AvatarPrimitive from "@rn-primitives/avatar";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { cn } from "../lib/utils";
 import { TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(AvatarPrimitive.Root, { className: { target: "style" } });
+cssInterop(AvatarPrimitive.Image, { className: { target: "style" } });
+cssInterop(AvatarPrimitive.Fallback, { className: { target: "style" } });
 
 const SIZES = { sm: "size-control-sm", md: "size-control-md", lg: "size-control-lg", xl: "size-control-xl" } as const;
 

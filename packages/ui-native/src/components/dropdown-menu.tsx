@@ -1,10 +1,18 @@
 import * as MenuPrimitive from "@rn-primitives/dropdown-menu";
 import { CheckIcon } from "lucide-react-native";
+import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform, View } from "react-native";
 import { cn } from "../lib/utils";
 import { Icon } from "./icon";
 import { Text, TextClassContext } from "./text";
+
+// Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
+cssInterop(MenuPrimitive.Content, { className: { target: "style" } });
+cssInterop(MenuPrimitive.Item, { className: { target: "style" } });
+cssInterop(MenuPrimitive.CheckboxItem, { className: { target: "style" } });
+cssInterop(MenuPrimitive.Label, { className: { target: "style" } });
+cssInterop(MenuPrimitive.Separator, { className: { target: "style" } });
 
 export const DropdownMenu = MenuPrimitive.Root;
 export const DropdownMenuTrigger = MenuPrimitive.Trigger;
