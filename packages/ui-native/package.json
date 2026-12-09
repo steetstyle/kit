@@ -53,7 +53,7 @@
     "lucide-react-native": "^0.544.0",
     "nativewind": "^4.2.1",
     "react": "19.1.0",
-    "react-native": "0.81.4",
+    "react-native": "0.81.5",
     "react-native-svg": "15.12.1",
     "typescript": "~5.9.2"
   }

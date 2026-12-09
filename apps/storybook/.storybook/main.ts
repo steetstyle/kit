@@ -7,6 +7,8 @@ const config: StorybookConfig = {
   framework: { name: "@storybook/react-vite", options: {} },
   async viteFinal(cfg) {
     cfg.plugins = [...(cfg.plugins ?? []), tailwindcss()];
+    // @kit/examples pins the Expo app's React; one React copy (this app's) must serve every package.
+    cfg.resolve = { ...cfg.resolve, dedupe: [...(cfg.resolve?.dedupe ?? []), "react", "react-dom"] };
     return cfg;
   },
 };

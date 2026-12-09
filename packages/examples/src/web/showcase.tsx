@@ -90,6 +90,8 @@ export function Showcase() {
         </div>
         <ThemeSwitcher />
       </header>
+      {/* Card titles are h3; this keeps the heading order h1 → h2 → h3 for screen readers. */}
+      <h2 className="sr-only">Bileşenler</h2>
 
       <Card>
         <CardHeader action={<Button size="sm"><PlusIcon />Yeni sipariş</Button>}>
@@ -194,7 +196,7 @@ export function Showcase() {
                 ))}
               </div>
               <div className="flex items-center gap-3">
-                <Progress value={progress} className="flex-1" />
+                <Progress value={progress} aria-label="Yükleme durumu" className="flex-1" />
                 <Button size="xs" variant="outline" onClick={() => setProgress((p) => (p >= 100 ? 0 : p + 12))}>+12</Button>
               </div>
               <div className="flex gap-2">

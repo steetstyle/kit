@@ -20,12 +20,27 @@ export const Fields: StoryObj = {
       <Field label="Not">
         <Textarea />
       </Field>
+      <Field label="Teslimat şehri" required error="Bir şehir seçin.">
+        <Select>
+          <SelectTrigger><SelectValue placeholder="Şehir seçin" /></SelectTrigger>
+          <SelectContent>
+            <SelectItem value="istanbul">İstanbul</SelectItem>
+            <SelectItem value="izmir">İzmir</SelectItem>
+          </SelectContent>
+        </Select>
+      </Field>
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const email = within(canvasElement).getByLabelText("E-posta");
+    const canvas = within(canvasElement);
+    const email = canvas.getByLabelText("E-posta");
     await expect(email).toHaveAttribute("aria-invalid", "true");
     await expect(email).toHaveAccessibleDescription("Geçerli bir e-posta adresi yazın.");
+    // Field reaches the Select trigger through Select.
+    const city = canvas.getByRole("combobox", { name: /Teslimat şehri/ });
+    await expect(city).toHaveAttribute("aria-invalid", "true");
+    await expect(city).toHaveAttribute("aria-required", "true");
+    await expect(city).toHaveAccessibleDescription("Bir şehir seçin.");
   },
 };
 

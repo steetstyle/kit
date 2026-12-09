@@ -190,7 +190,7 @@ export function Showcase() {
                 ))}
               </View>
               <View className="flex-row items-center gap-3">
-                <Progress value={progress} className="flex-1" />
+                <Progress value={progress} aria-label="Yükleme durumu" className="flex-1" />
                 <Button size="xs" variant="outline" onPress={() => setProgress((p) => (p >= 100 ? 0 : p + 12))}><Text>+12</Text></Button>
               </View>
               <View className="flex-row items-center gap-2">

@@ -2,17 +2,39 @@
 
 import { CheckIcon, ChevronDownIcon, ChevronUpIcon } from "lucide-react";
 import { Select as SelectPrimitive } from "radix-ui";
-import type * as React from "react";
+import * as React from "react";
 import { cn } from "../lib/utils";
 import { inputClasses } from "./input";
 
-export const Select = (props: React.ComponentProps<typeof SelectPrimitive.Root>) => <SelectPrimitive.Root data-slot="select" {...props} />;
+/** What Field gives its control. Select has no element of its own, so SelectTrigger receives these. */
+type SelectFieldProps = Pick<React.ComponentProps<"button">, "id" | "aria-describedby" | "aria-invalid" | "aria-required">;
+const SelectFieldContext = React.createContext<SelectFieldProps>({});
+
+export function Select({
+  id,
+  "aria-describedby": describedBy,
+  "aria-invalid": invalid,
+  "aria-required": required,
+  ...props
+}: React.ComponentProps<typeof SelectPrimitive.Root> & SelectFieldProps) {
+  const field = React.useMemo(
+    () => ({ id, "aria-describedby": describedBy, "aria-invalid": invalid, "aria-required": required }),
+    [id, describedBy, invalid, required],
+  );
+  return (
+    <SelectFieldContext.Provider value={field}>
+      <SelectPrimitive.Root data-slot="select" {...props} />
+    </SelectFieldContext.Provider>
+  );
+}
 export const SelectGroup = (props: React.ComponentProps<typeof SelectPrimitive.Group>) => <SelectPrimitive.Group data-slot="select-group" {...props} />;
 export const SelectValue = (props: React.ComponentProps<typeof SelectPrimitive.Value>) => <SelectPrimitive.Value data-slot="select-value" {...props} />;
 
 export function SelectTrigger({ className, size = "md", children, ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: "sm" | "md" }) {
+  const field = React.useContext(SelectFieldContext);
   return (
     <SelectPrimitive.Trigger
+      {...field}
       data-slot="select-trigger"
       data-size={size}
       className={cn(

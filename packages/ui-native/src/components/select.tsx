@@ -1,7 +1,7 @@
 import * as SelectPrimitive from "@rn-primitives/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react-native";
 import { cssInterop } from "react-native-css-interop";
-import type * as React from "react";
+import * as React from "react";
 import { Platform, ScrollView } from "react-native";
 import { cn, focusRing } from "../lib/utils";
 import { Icon } from "./icon";
@@ -9,9 +9,13 @@ import { TextClassContext } from "./text";
 
 // Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
 cssInterop(SelectPrimitive.Trigger, { className: { target: "style" } });
-cssInterop(SelectPrimitive.Value, { className: { target: "style" } });
 cssInterop(SelectPrimitive.Content, { className: { target: "style" } });
-cssInterop(SelectPrimitive.Item, { className: { target: "style" } });
+// On web, Value and Item put their props on Radix DOM elements: a NativeWind style object there is
+// an invalid inline style, while the plain className works. Register them on native only.
+if (Platform.OS !== "web") {
+  cssInterop(SelectPrimitive.Value, { className: { target: "style" } });
+  cssInterop(SelectPrimitive.Item, { className: { target: "style" } });
+}
 cssInterop(SelectPrimitive.ItemText, { className: { target: "style" } });
 cssInterop(SelectPrimitive.ItemIndicator, { className: { target: "style" } });
 cssInterop(SelectPrimitive.Label, { className: { target: "style" } });
@@ -19,7 +23,22 @@ cssInterop(SelectPrimitive.Separator, { className: { target: "style" } });
 
 export type SelectOption = SelectPrimitive.Option;
 
-export const Select = SelectPrimitive.Root;
+/** What Field gives its control. Select has no view of its own, so SelectTrigger receives these. */
+interface SelectFieldProps {
+  nativeID?: string;
+  "aria-labelledby"?: string;
+  invalid?: boolean;
+}
+const SelectFieldContext = React.createContext<SelectFieldProps>({});
+
+export function Select({ nativeID, "aria-labelledby": labelledBy, invalid, ...props }: React.ComponentProps<typeof SelectPrimitive.Root> & SelectFieldProps) {
+  const field = React.useMemo(() => ({ nativeID, "aria-labelledby": labelledBy, invalid }), [nativeID, labelledBy, invalid]);
+  return (
+    <SelectFieldContext.Provider value={field}>
+      <SelectPrimitive.Root {...props} />
+    </SelectFieldContext.Provider>
+  );
+}
 export const SelectGroup = SelectPrimitive.Group;
 
 export function SelectValue({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
@@ -28,12 +47,16 @@ export function SelectValue({ className, ...props }: React.ComponentProps<typeof
 }
 
 export function SelectTrigger({ className, children, size = "md", ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: "sm" | "md" }) {
+  const { invalid, ...field } = React.useContext(SelectFieldContext);
   return (
     <SelectPrimitive.Trigger
+      {...field}
+      aria-invalid={invalid || undefined}
       className={cn(
         "w-full flex-row items-center justify-between gap-2 rounded-md border border-line-input bg-surface-1 px-inset-control",
         focusRing,
         size === "sm" ? "h-control-sm" : "h-control-md",
+        invalid && "border-line-negative",
         props.disabled && "border-line-disabled bg-disabled",
         className,
       )}
@@ -77,7 +100,7 @@ export function SelectItem({ className, ...props }: React.ComponentProps<typeof 
   return (
     <SelectPrimitive.Item
       className={cn(
-        "relative min-h-menu-item w-full flex-row items-center gap-2 rounded-sm py-1 pr-8 pl-2 active:bg-overlay-pressed web:hover:bg-overlay-hover",
+        "relative min-h-menu-item w-full flex-row items-center web:flex gap-2 rounded-sm py-1 pr-8 pl-2 active:bg-overlay-pressed web:hover:bg-overlay-hover",
         props.disabled && "opacity-100",
         className,
       )}

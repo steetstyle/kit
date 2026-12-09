@@ -5,8 +5,14 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 ## Unreleased
 
 - Fix: `@kit/examples` has its own `tsconfig.json` (extends `@kit/tsconfig/react-library.json`), so Vite compiles its JSX with the automatic runtime. The Storybook stories "Patterns / Screens / Sign in" and "All Components" no longer fail with "React is not defined".
-- Fix: `@kit/examples` declares `react` and `@types/react` as dev dependencies, so the web apps type-check its screens.
-- Fix: `apps/expo` maps `react` and `react-native` to its own copies in `tsconfig.json`, so shared packages type-check against the same React Native as the app. Native showcase avatars have `alt` text.
+- Fix: `@kit/examples` declares `react` 19.1.0, `@types/react` ~19.1.10 and `react-native` 0.81.5 as dev dependencies (the Expo app's versions), so its screens type-check and Expo does not load a second React. The web apps still bundle their own React 19.3; Storybook dedupes `react` and `react-dom` so story tests run on one copy.
+- `react-native` 0.81.4 → 0.81.5 in `apps/expo` and `@kit/ui-native` (the version Expo SDK 54 expects).
+- Fix: `Field` now reaches the `Select` trigger on both platforms. `Select` takes the props `Field` gives its control (web: `id`, `aria-describedby`, `aria-invalid`, `aria-required`; native: `nativeID`, `aria-labelledby`, `invalid`) and passes them to `SelectTrigger`, so the label, description and error are announced and the invalid border shows. Before, they were dropped on `Select`.
+- Fix: `@kit/ui-native` `SelectItem` and `SelectValue` are registered with `cssInterop` on native only. On web they render Radix DOM elements, where the style object was an invalid inline style ("Unsupported style property") and the items lost their classes.
+- Examples: the showcase progress bar is labelled "Yükleme durumu", and a hidden "Bileşenler" heading keeps the heading order h1 → h2 → h3. All 20 story tests (render, play, axe) pass.
+- Fix: `apps/expo` type-checks with `tsconfig.typecheck.json`, which maps `react` and `react-native` to the app's own copies, so shared packages are checked against the same React Native as the app. The paths are not in `tsconfig.json` because Expo turns them into Metro aliases.
+- Fix: `@kit/ui` `Spinner` takes its props from the icon component; `@kit/ui-native` `SelectTrigger` and `DropdownMenuCheckboxItem` accept function children with the press state, as `Button` does.
+- Fix: `@kit/ui-native` registers NativeWind's `cssInterop` for every primitive that takes a `className` (Avatar, Checkbox, Dialog, DropdownMenu, Label, Popover, Progress, RadioGroup, Select, Separator, Switch, Tabs), so they are styled in the Expo app. Native showcase avatars have `alt` text.
 
 ## 0.2.0 — new palette
 
