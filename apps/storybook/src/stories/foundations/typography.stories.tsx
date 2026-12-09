@@ -1,5 +1,7 @@
 import { tokens } from "@kit/tokens";
+import { Text, type TextVariant } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
+import { expect, within } from "storybook/test";
 
 const meta = { title: "Foundations/Typography" } satisfies Meta;
 export default meta;
@@ -30,4 +32,27 @@ export const Styles: StoryObj = {
       ))}
     </div>
   ),
+};
+
+const VARIANTS: TextVariant[] = ["display", "h1", "h2", "h3", "lead", "body", "label", "caption", "code"];
+
+/** The Text component (shadcn "typography"): the same variants as the native Text. */
+export const TextComponent: StoryObj = {
+  name: "Text component",
+  render: () => (
+    <div className="flex flex-col gap-3">
+      {VARIANTS.map((v) => (
+        <div key={v} className="flex items-baseline gap-4">
+          <span className="w-16 shrink-0 text-caption text-on-surface-subtlest">{v}</span>
+          <Text variant={v}>{v === "code" ? "pnpm tokens" : SAMPLE}</Text>
+        </div>
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // The element follows the variant, so the heading outline is right without extra props.
+    await expect(canvas.getAllByRole("heading", { level: 1 })).toHaveLength(2);
+    await expect(canvas.getByRole("heading", { level: 3 })).toBeInTheDocument();
+  },
 };

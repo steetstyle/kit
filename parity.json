@@ -1,17 +1,36 @@
 {
   "$description": "Web and native component packages keep the same names and props. List deliberate differences here; scripts/parity.test.mjs fails on anything else.",
   "webOnly": {
-    "components": ["kbd", "sheet", "table", "toaster", "tooltip"],
+    "components": [
+      "kbd",
+      "sheet",
+      "table",
+      "toaster",
+      "tooltip"
+    ],
     "exports": [
-      "DialogOverlay", "DialogPortal",
-      "DropdownMenuRadioGroup", "DropdownMenuRadioItem", "DropdownMenuSub", "DropdownMenuSubContent", "DropdownMenuSubTrigger",
+      "DialogOverlay",
+      "DialogPortal",
+      "DropdownMenuRadioGroup",
+      "DropdownMenuRadioItem",
+      "DropdownMenuSub",
+      "DropdownMenuSubContent",
+      "DropdownMenuSubTrigger",
       "PopoverAnchor",
+      "ScrollBar",
       "stateLayer"
     ]
   },
   "nativeOnly": {
-    "components": ["icon", "text"],
-    "exports": ["SelectOption", "TextClassContext", "badgeTextVariants", "buttonTextVariants"]
+    "components": [
+      "icon"
+    ],
+    "exports": [
+      "SelectOption",
+      "TextClassContext",
+      "badgeTextVariants",
+      "buttonTextVariants"
+    ]
   },
   "reasons": {
     "kbd": "No hardware keyboard hints on phones.",
@@ -19,7 +38,8 @@
     "table": "Use FlatList rows with h-table-row on native.",
     "toaster": "Use sonner-native styled with the same tokens.",
     "tooltip": "No hover on touch screens.",
-    "text": "React Native needs every string inside <Text>; colour is inherited through TextClassContext.",
-    "icon": "lucide-react-native needs cssInterop to read className."
+    "icon": "lucide-react-native needs cssInterop to read className.",
+    "TextClassContext": "React Native needs every string inside <Text>; colour is inherited through TextClassContext. Web inherits colour through CSS.",
+    "ScrollBar": "Native platforms draw their own scroll indicators."
   }
 }

@@ -4,6 +4,10 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- New components on web and native (shadcn group A): `Accordion`, `AlertDialog`, `AspectRatio`, `Breadcrumb`, `ButtonGroup`, `Collapsible`, `Empty`, `InputGroup`, `Item`, `Pagination`, `ScrollArea`, `Slider`, `Toggle`, `ToggleGroup`. Each one has a story with a play test, a registry entry and a place in the native showcase. Native adds `@rn-primitives/accordion`, `alert-dialog`, `aspect-ratio`, `collapsible`, `slider`, `toggle` and `toggle-group`.
+- `@kit/ui` gets `Text` (shadcn "typography") with the same variants as the native `Text`: `display`, `h1`–`h3`, `lead`, `body`, `label`, `caption`, `code`. Headings render as `h1`–`h3`, so the outline follows the variant. `text` is no longer native-only in `parity.json`.
+- `InputGroup` works inside `Field` on both platforms: it passes the label, description and error props to `InputGroupInput`.
+- Native `ScrollArea` is a `ScrollView`; the platform draws the scroll bars, so `ScrollBar` is web-only (`parity.json`). Native `Slider` has one thumb; screen readers change it by `step`.
 - Fix: `@kit/examples` has its own `tsconfig.json` (extends `@kit/tsconfig/react-library.json`), so Vite compiles its JSX with the automatic runtime. The Storybook stories "Patterns / Screens / Sign in" and "All Components" no longer fail with "React is not defined".
 - Fix: `@kit/examples` declares `react` 19.1.0, `@types/react` ~19.1.10 and `react-native` 0.81.5 as dev dependencies (the Expo app's versions), so its screens type-check and Expo does not load a second React. The web apps still bundle their own React 19.3; Storybook dedupes `react` and `react-dom` so story tests run on one copy.
 - `react-native` 0.81.4 → 0.81.5 in `apps/expo` and `@kit/ui-native` (the version Expo SDK 54 expects).

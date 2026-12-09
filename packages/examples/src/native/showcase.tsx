@@ -1,12 +1,42 @@
 import { tokens, type Density, type ThemeName } from "@kit/tokens";
 import {
+  Tabs,
+  TabsContent,
+  TabsList,
+  TabsTrigger,
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  PaginationLink,
+  PaginationNext,
+  PaginationPrevious,
   Alert,
   AlertDescription,
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
   AlertTitle,
   Avatar,
   AvatarFallback,
   Badge,
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
   Button,
+  ButtonGroup,
   Card,
   CardContent,
   CardDescription,
@@ -30,10 +60,28 @@ import {
   Field,
   Icon,
   Input,
+  InputGroup,
+  InputGroupAddon,
+  InputGroupInput,
+  InputGroupText,
+  Item,
+  ItemContent,
+  ItemDescription,
+  ItemMedia,
+  ItemTitle,
   Label,
-  Progress,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+  Toggle,
+  ToggleGroup,
+  ToggleGroupItem,
   RadioGroup,
   RadioGroupItem,
+  Progress,
+  ScrollArea,
   Select,
   SelectContent,
   SelectItem,
@@ -41,16 +89,13 @@ import {
   SelectValue,
   Separator,
   Skeleton,
+  Slider,
   Switch,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
+  useTheme,
   Text,
   Textarea,
-  useTheme,
 } from "@kit/ui-native";
-import { PlusIcon, Trash2Icon } from "lucide-react-native";
+import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 
@@ -80,6 +125,7 @@ export function Showcase() {
   const [ship, setShip] = React.useState("standard");
   const [tab, setTab] = React.useState("form");
   const [progress, setProgress] = React.useState(64);
+  const [volume, setVolume] = React.useState([40]);
 
   return (
     <ScrollView className="flex-1 bg-surface-2" contentContainerClassName="gap-stack-page p-4 pb-16">
@@ -237,6 +283,102 @@ export function Showcase() {
               <DropdownMenuItem variant="destructive"><Text>Sil</Text></DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="destructive-outline"><Text>Mağazayı sil</Text></Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Mağaza silinsin mi?</AlertDialogTitle>
+                <AlertDialogDescription>Ürünler ve siparişler kalıcı olarak silinir.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel><Text>Vazgeç</Text></AlertDialogCancel>
+                <AlertDialogAction variant="destructive"><Text>Kalıcı olarak sil</Text></AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </CardContent>
+      </Card>
+      <Card>
+        <CardHeader>
+          <CardTitle>Gezinme ve listeler</CardTitle>
+          <CardDescription>Web ile aynı adlar ve props.</CardDescription>
+        </CardHeader>
+        <CardContent className="gap-stack-form">
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink onPress={() => {}}><Text>Siparişler</Text></BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator />
+              <BreadcrumbItem>
+                <BreadcrumbPage>Sipariş no. 1042</BreadcrumbPage>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+          <InputGroup>
+            <InputGroupAddon><Icon as={SearchIcon} /></InputGroupAddon>
+            <InputGroupInput placeholder="Sipariş ara…" aria-label="Sipariş ara" />
+          </InputGroup>
+          <InputGroup>
+            <InputGroupText>₺</InputGroupText>
+            <InputGroupInput keyboardType="decimal-pad" defaultValue="1.240,00" aria-label="Tutar" />
+          </InputGroup>
+          <View className="gap-2">
+            <Label nativeID="volume">Ses düzeyi: {volume[0]}</Label>
+            <Slider value={volume} onValueChange={setVolume} aria-labelledby="volume" />
+          </View>
+          <View className="flex-row flex-wrap items-center gap-3">
+            <ToggleGroup type="single" defaultValue="sol" variant="outline">
+              <ToggleGroupItem value="sol" aria-label="Sola hizala"><Icon as={AlignLeftIcon} /></ToggleGroupItem>
+              <ToggleGroupItem value="orta" aria-label="Ortala"><Icon as={AlignCenterIcon} /></ToggleGroupItem>
+              <ToggleGroupItem value="sag" aria-label="Sağa hizala"><Icon as={AlignRightIcon} /></ToggleGroupItem>
+            </ToggleGroup>
+            <Toggle aria-label="Kalın"><Icon as={BoldIcon} /></Toggle>
+            <Toggle defaultPressed aria-label="İtalik"><Icon as={ItalicIcon} /></Toggle>
+            <ButtonGroup aria-label="Görünüm">
+              <Button variant="outline" size="sm"><Text>Liste</Text></Button>
+              <Button variant="outline" size="sm"><Text>Kart</Text></Button>
+            </ButtonGroup>
+          </View>
+          <Accordion type="single" collapsible defaultValue="kargo">
+            <AccordionItem value="kargo">
+              <AccordionTrigger><Text>Kargo ne kadar sürer?</Text></AccordionTrigger>
+              <AccordionContent><Text>İstanbul içi ertesi gün, diğer şehirler 2–3 iş günü.</Text></AccordionContent>
+            </AccordionItem>
+            <AccordionItem value="iade">
+              <AccordionTrigger><Text>İade nasıl yapılır?</Text></AccordionTrigger>
+              <AccordionContent><Text>14 gün içinde ücretsiz iade edebilirsiniz.</Text></AccordionContent>
+            </AccordionItem>
+          </Accordion>
+          <Item variant="outline" onPress={() => {}}>
+            <ItemMedia><Icon as={PackageIcon} /></ItemMedia>
+            <ItemContent>
+              <ItemTitle>Sipariş no. 1042 kargoda</ItemTitle>
+              <ItemDescription>Şule Yılmaz · İzmir · 2 ürün</ItemDescription>
+            </ItemContent>
+          </Item>
+          <ScrollArea horizontal contentContainerClassName="gap-2">
+            {["Ankara", "Çanakkale", "İstanbul", "İzmir", "Muğla", "Şanlıurfa", "Uşak"].map((c) => (
+              <Badge key={c} tone="neutral"><Text>{c}</Text></Badge>
+            ))}
+          </ScrollArea>
+          <Pagination>
+            <PaginationContent>
+              <PaginationItem><PaginationPrevious onPress={() => {}}>Önceki</PaginationPrevious></PaginationItem>
+              <PaginationItem><PaginationLink onPress={() => {}}><Text>1</Text></PaginationLink></PaginationItem>
+              <PaginationItem><PaginationLink isActive onPress={() => {}}><Text>2</Text></PaginationLink></PaginationItem>
+              <PaginationItem><PaginationNext onPress={() => {}}>Sonraki</PaginationNext></PaginationItem>
+            </PaginationContent>
+          </Pagination>
+          <Empty className="border border-line">
+            <EmptyHeader>
+              <EmptyMedia><Icon as={InboxIcon} /></EmptyMedia>
+              <EmptyTitle>Henüz mesaj yok</EmptyTitle>
+              <EmptyDescription>Müşteriler yazdığında burada görünür.</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
         </CardContent>
       </Card>
       <Separator />
