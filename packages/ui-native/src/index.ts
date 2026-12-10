@@ -10,6 +10,7 @@ export * from "./components/button-group";
 export * from "./components/calendar";
 export * from "./components/card";
 export * from "./components/carousel";
+export * from "./components/chart";
 export * from "./components/checkbox";
 export * from "./components/collapsible";
 export * from "./components/combobox";

@@ -47,7 +47,18 @@ export interface CarouselProps extends React.ComponentProps<typeof View> {
 export function Carousel({ orientation = "horizontal", opts, setApi, className, children, onLayout, ...props }: CarouselProps) {
   const [size, setSize] = React.useState(0);
   const [index, setIndex] = React.useState(opts?.startIndex ?? 0);
-  const [count, setCount] = React.useState(0);
+  const [count, setCountState] = React.useState(0);
+  // CarouselContent reports its slide count from an effect, which runs before this component has mounted.
+  const mounted = React.useRef(false);
+  const pendingCount = React.useRef(0);
+  React.useEffect(() => {
+    mounted.current = true;
+    setCountState(pendingCount.current);
+  }, []);
+  const setCount = React.useCallback((n: number) => {
+    pendingCount.current = n;
+    if (mounted.current) setCountState(n);
+  }, []);
   const scrollRef = React.useRef<ScrollViewRef>(null);
   const horizontal = orientation === "horizontal";
 

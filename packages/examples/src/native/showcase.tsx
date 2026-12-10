@@ -157,6 +157,18 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarTrigger,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  type ChartConfig,
+  ChartContainer,
+  ChartLegend,
+  ChartLegendContent,
+  ChartTooltip,
+  ChartTooltipContent,
+  Line,
+  LineChart,
+  XAxis,
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
@@ -446,6 +458,7 @@ export function Showcase() {
       </Card>
       <FormExtras />
       <ShellExtras />
+      <ChartExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
     </ScrollView>
@@ -642,6 +655,50 @@ function ShellExtras() {
           </SidebarProvider>
         </View>
         <DataTable aria-label="Siparişler" locale="tr-TR" columns={ORDER_COLUMNS} data={ORDERS} pageSize={3} getRowId={(r) => r.id} />
+      </CardContent>
+    </Card>
+  );
+}
+
+const CHART_DATA = [
+  { ay: "Ağustos", satis: 186, iade: 80 },
+  { ay: "Eylül", satis: 305, iade: 200 },
+  { ay: "Ekim", satis: 237, iade: 120 },
+  { ay: "Kasım", satis: 273, iade: 190 },
+  { ay: "Aralık", satis: 209, iade: 130 },
+];
+const CHART_CONFIG = {
+  satis: { label: "Satış", color: "chart-1" },
+  iade: { label: "İade", color: "chart-2" },
+} satisfies ChartConfig;
+
+/** Bar and line chart; press a bar or point to see its values. */
+function ChartExtras() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Grafikler</CardTitle>
+        <CardDescription>Bir sütuna veya noktaya dokunun.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <ChartContainer config={CHART_CONFIG} className="h-56">
+          <BarChart data={CHART_DATA} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="ay" tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(0, 3)} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Bar dataKey="satis" fill="var(--color-satis)" radius={4} />
+            <Bar dataKey="iade" fill="var(--color-iade)" radius={4} />
+          </BarChart>
+        </ChartContainer>
+        <ChartContainer config={CHART_CONFIG} className="h-56">
+          <LineChart data={CHART_DATA} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="ay" tickLine={false} axisLine={false} tickFormatter={(v: string) => v.slice(0, 3)} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Line dataKey="satis" type="monotone" stroke="var(--color-satis)" strokeWidth={2} dot={false} />
+          </LineChart>
+        </ChartContainer>
       </CardContent>
     </Card>
   );

@@ -35,10 +35,16 @@ export function Command({ className, filter = defaultFilter, ...props }: Command
   const [search, setSearch] = React.useState("");
   const visible = React.useRef(new Map<string, boolean>());
   const [, force] = React.useReducer((n: number) => n + 1, 0);
+  const mounted = React.useRef(false);
+  // Items report from their effects, which run before this component has mounted; re-render once it has.
+  React.useEffect(() => {
+    mounted.current = true;
+    force();
+  }, []);
   const report = React.useCallback((id: string, v: boolean) => {
     if (visible.current.get(id) === v) return;
     visible.current.set(id, v);
-    force();
+    if (mounted.current) force();
   }, []);
   const ctx = React.useMemo(() => ({ search, setSearch, filter, report }), [search, filter, report]);
   const anyVisible = [...visible.current.values()].some(Boolean);

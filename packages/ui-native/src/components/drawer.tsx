@@ -35,8 +35,9 @@ const OVERLAY: Record<Direction, string> = {
 const PANEL: Record<Direction, string> = {
   bottom: "w-full max-h-4/5 rounded-t-xl border-t border-line",
   top: "w-full max-h-4/5 rounded-b-xl border-b border-line",
-  left: "h-full w-3/4 max-w-dialog-sm border-r border-line",
-  right: "h-full w-3/4 max-w-dialog-sm border-l border-line",
+  // A percentage width would be taken from the shrink-wrapped portal wrapper, so side drawers use a fixed width.
+  left: "h-full w-72 max-w-full border-r border-line",
+  right: "h-full w-72 max-w-full border-l border-line",
 };
 
 export function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {

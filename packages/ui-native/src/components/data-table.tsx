@@ -1,6 +1,5 @@
 import {
   type ColumnDef,
-  flexRender,
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
@@ -44,8 +43,12 @@ export interface DataTableProps<TData> {
   "aria-label"?: string;
 }
 
-/** A cell may return a plain string or number (as on web); React Native needs it inside Text. */
-function content(node: React.ReactNode, className?: string) {
+/**
+ * Renders a column's `header` / `cell`. A plain string or number (as on web) is wrapped in Text, because React Native
+ * cannot show bare text. `cell` and `header` functions are called directly, so keep them free of hooks.
+ */
+function content<C>(def: unknown, ctx: C, fallback: () => React.ReactNode, className?: string): React.ReactNode {
+  const node = (typeof def === "function" ? (def as (c: C) => React.ReactNode)(ctx) : (def ?? fallback())) as React.ReactNode;
   return typeof node === "string" || typeof node === "number" ? <Text className={className}>{node}</Text> : node;
 }
 
@@ -75,7 +78,7 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
           <View key={group.id} role="row" className="flex-row border-b border-line">
             {group.headers.map((header) => {
               const sorted = header.column.getIsSorted();
-              const label = header.isPlaceholder ? null : content(flexRender(header.column.columnDef.header, header.getContext()), "text-label text-on-surface-subtle");
+              const label = header.isPlaceholder ? null : content(header.column.columnDef.header, header.getContext(), () => header.column.id, "text-label text-on-surface-subtle");
               return (
                 <View key={header.id} role="columnheader" aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="h-table-row min-w-24 flex-1 justify-center px-3">
                   {header.column.getCanSort() ? (
@@ -106,7 +109,7 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
             >
               {row.getVisibleCells().map((cell) => (
                 <View key={cell.id} role="cell" className="h-table-row min-w-24 flex-1 justify-center px-3">
-                  {content(flexRender(cell.column.columnDef.cell, cell.getContext()))}
+                  {content(cell.column.columnDef.cell, cell.getContext(), () => String(cell.getValue() ?? ""))}
                 </View>
               ))}
             </Pressable>

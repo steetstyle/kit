@@ -120,8 +120,22 @@ export const MenubarStory: StoryObj = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "Dosya" }));
+    const canvas = within(canvasElement);
+    await userEvent.click(canvas.getByRole("menuitem", { name: "Dosya" }));
     await waitFor(async () => expect(await screen.findByRole("menuitem", { name: /Yeni sipariş/ })).toBeVisible());
+    await userEvent.keyboard("{Escape}");
+  },
+};
+
+export const MenubarCheckboxStory: StoryObj = {
+  name: "Menubar checkbox items",
+  render: MenubarStory.render,
+  play: async ({ canvasElement }) => {
+    await userEvent.click(within(canvasElement).getByRole("menuitem", { name: "Görünüm" }));
+    const side = await screen.findByRole("menuitemcheckbox", { name: "Kenar çubuğu" });
+    await waitFor(() => expect(side).toBeVisible());
+    await expect(side).toHaveAttribute("aria-checked", "true");
+    await expect(screen.getByRole("menuitemcheckbox", { name: "Kompakt yoğunluk" })).toHaveAttribute("aria-checked", "false");
     await userEvent.keyboard("{Escape}");
   },
 };

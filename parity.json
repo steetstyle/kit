@@ -2,7 +2,6 @@
   "$description": "Web and native component packages keep the same names and props. List deliberate differences here; scripts/parity.test.mjs fails on anything else.",
   "webOnly": {
     "components": [
-      "chart",
       "kbd",
       "sheet",
       "table",
@@ -27,8 +26,14 @@
       "icon"
     ],
     "exports": [
+      "Bar",
+      "BarChart",
+      "CartesianGrid",
+      "Line",
+      "LineChart",
       "SelectOption",
       "TextClassContext",
+      "XAxis",
       "badgeTextVariants",
       "buttonTextVariants"
     ]
@@ -41,7 +46,6 @@
     "tooltip": "No hover on touch screens.",
     "icon": "lucide-react-native needs cssInterop to read className.",
     "TextClassContext": "React Native needs every string inside <Text>; colour is inherited through TextClassContext. Web inherits colour through CSS.",
-    "ScrollBar": "Native platforms draw their own scroll indicators.",
-    "chart": "Recharts draws DOM SVG. On native use victory-native or react-native-svg with the same chart-1 … chart-5 colour roles."
+    "ScrollBar": "Native platforms draw their own scroll indicators."
   }
 }

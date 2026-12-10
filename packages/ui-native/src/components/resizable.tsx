@@ -143,7 +143,7 @@ export function ResizableHandle({ withHandle, className, ...props }: React.Compo
       <View className={cn("border-line", horizontal ? "h-full w-0 border-l" : "h-0 w-full border-t")} />
       {withHandle ? (
         <View className="absolute h-5 w-3 items-center justify-center rounded-sm border border-line bg-surface-1">
-          <Icon as={GripVerticalIcon} size="sm" className="text-on-surface-subtle" />
+          <Icon as={GripVerticalIcon} className="size-icon-sm text-on-surface-subtle" />
         </View>
       ) : null}
     </View>
