@@ -125,6 +125,38 @@ import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  type ColumnDef,
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuLabel,
+  ContextMenuTrigger,
+  DataTable,
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+  Menubar,
+  MenubarContent,
+  MenubarItem,
+  MenubarMenu,
+  MenubarTrigger,
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  Sidebar,
+  SidebarContent,
+  SidebarGroup,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarInset,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  SidebarProvider,
+  SidebarTrigger,
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
@@ -413,6 +445,7 @@ export function Showcase() {
         </CardContent>
       </Card>
       <FormExtras />
+      <ShellExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
     </ScrollView>
@@ -513,6 +546,102 @@ function FormExtras() {
             </ResizablePanel>
           </ResizablePanelGroup>
         </View>
+      </CardContent>
+    </Card>
+  );
+}
+
+interface Order {
+  id: string;
+  musteri: string;
+  sehir: string;
+}
+
+const ORDERS: Order[] = [
+  { id: "1042", musteri: "Şule Yılmaz", sehir: "İzmir" },
+  { id: "1043", musteri: "Çağla Işık", sehir: "Çanakkale" },
+  { id: "1044", musteri: "Ömer Şahin", sehir: "Şanlıurfa" },
+  { id: "1045", musteri: "Gül Uçar", sehir: "Uşak" },
+];
+
+const ORDER_COLUMNS: ColumnDef<Order>[] = [
+  { accessorKey: "id", header: "No" },
+  { accessorKey: "musteri", header: "Müşteri" },
+  { accessorKey: "sehir", header: "Şehir" },
+];
+
+/** Hover card, context menu, menubar, navigation menu, sidebar and data table. */
+function ShellExtras() {
+  const [menu, setMenu] = React.useState<string | undefined>();
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Menüler ve tablo</CardTitle>
+        <CardDescription>Önizleme kartı, bağlam menüsü, menü çubuğu, gezinme menüsü, kenar çubuğu, veri tablosu.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <HoverCard>
+          <HoverCardTrigger asChild>
+            <Button variant="link" className="self-start"><Text>@şule.yılmaz</Text></Button>
+          </HoverCardTrigger>
+          <HoverCardContent>
+            <Text variant="label">Şule Yılmaz</Text>
+            <Text className="text-on-surface-subtle">İzmir · 42 sipariş</Text>
+          </HoverCardContent>
+        </HoverCard>
+        <ContextMenu>
+          <ContextMenuTrigger>
+            <View className="h-24 items-center justify-center rounded-md border border-dashed border-line">
+              <Text className="text-on-surface-subtle">Siparişe basılı tutun</Text>
+            </View>
+          </ContextMenuTrigger>
+          <ContextMenuContent className="w-56">
+            <ContextMenuLabel>Sipariş 1042</ContextMenuLabel>
+            <ContextMenuItem><Text>Ayrıntıları aç</Text></ContextMenuItem>
+            <ContextMenuItem variant="destructive"><Text>Siparişi iptal et</Text></ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+        <Menubar>
+          <MenubarMenu value="dosya">
+            <MenubarTrigger><Text>Dosya</Text></MenubarTrigger>
+            <MenubarContent>
+              <MenubarItem><Text>Yeni sipariş</Text></MenubarItem>
+              <MenubarItem><Text>Dışa aktar</Text></MenubarItem>
+            </MenubarContent>
+          </MenubarMenu>
+        </Menubar>
+        <NavigationMenu value={menu} onValueChange={setMenu}>
+          <NavigationMenuList>
+            <NavigationMenuItem value="urunler">
+              <NavigationMenuTrigger><Text>Ürünler</Text></NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <NavigationMenuLink><Text>Çekirdek kahve</Text></NavigationMenuLink>
+                <NavigationMenuLink><Text>Rize çayı</Text></NavigationMenuLink>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+          </NavigationMenuList>
+        </NavigationMenu>
+        <View className="h-64 overflow-hidden rounded-md border border-line">
+          <SidebarProvider>
+            <Sidebar label="Ana gezinme" className="w-48">
+              <SidebarContent>
+                <SidebarGroup>
+                  <SidebarGroupLabel>Yönetim</SidebarGroupLabel>
+                  <SidebarGroupContent>
+                    <SidebarMenu>
+                      <SidebarMenuItem><SidebarMenuButton isActive><Icon as={PackageIcon} /><Text>Siparişler</Text></SidebarMenuButton></SidebarMenuItem>
+                      <SidebarMenuItem><SidebarMenuButton><Icon as={SearchIcon} /><Text>Arama</Text></SidebarMenuButton></SidebarMenuItem>
+                    </SidebarMenu>
+                  </SidebarGroupContent>
+                </SidebarGroup>
+              </SidebarContent>
+            </Sidebar>
+            <SidebarInset className="p-2">
+              <SidebarTrigger />
+            </SidebarInset>
+          </SidebarProvider>
+        </View>
+        <DataTable aria-label="Siparişler" locale="tr-TR" columns={ORDER_COLUMNS} data={ORDERS} pageSize={3} getRowId={(r) => r.id} />
       </CardContent>
     </Card>
   );

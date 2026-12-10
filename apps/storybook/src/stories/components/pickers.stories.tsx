@@ -180,7 +180,7 @@ export const InputOTPStory: StoryObj = {
         </InputOTP>
       </Field>
       <Field label="Hatalı kod" error="Kod yanlış, tekrar deneyin.">
-        <InputOTP maxLength={4} defaultValue="1234" aria-invalid>
+        <InputOTP maxLength={4} value="1234" onChange={() => {}} aria-invalid>
           <InputOTPGroup>
             {[0, 1, 2, 3].map((i) => (
               <InputOTPSlot key={i} index={i} aria-invalid />
