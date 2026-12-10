@@ -2,7 +2,7 @@ import { Label, Slider } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, userEvent, within } from "storybook/test";
 
-const meta = { title: "Components/Slider" } satisfies Meta;
+const meta = { title: "Primitives/Slider" } satisfies Meta;
 export default meta;
 
 export const SliderStory: StoryObj = {

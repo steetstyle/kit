@@ -2,7 +2,7 @@ import { Kbd } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
-const meta = { title: "Components/Kbd" } satisfies Meta;
+const meta = { title: "Primitives/Kbd" } satisfies Meta;
 export default meta;
 
 export const KbdStory: StoryObj = {

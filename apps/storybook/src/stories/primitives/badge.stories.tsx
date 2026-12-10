@@ -1,7 +1,7 @@
 import { Badge } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "Components/Badge" } satisfies Meta;
+const meta = { title: "Primitives/Badge" } satisfies Meta;
 export default meta;
 
 const TONES = ["neutral", "brand", "positive", "warning", "negative", "info"] as const;

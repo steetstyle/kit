@@ -45,7 +45,7 @@ const preview: Preview = {
     controls: { expanded: true },
     // Story tests fail on accessibility violations (axe).
     a11y: { test: "error" },
-    options: { storySort: { order: ["Foundations", "Components", "Patterns", "Pages"] } },
+    options: { storySort: { order: ["Foundations", "Primitives", "Components", "Patterns", "Screens"] } },
   },
 };
 

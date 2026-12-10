@@ -1,7 +1,7 @@
 import { Progress, Skeleton, Spinner } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "Components/Loading" } satisfies Meta;
+const meta = { title: "Primitives/Loading" } satisfies Meta;
 export default meta;
 
 export const Loading: StoryObj = {

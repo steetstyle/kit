@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const REFERENCE = JSON.parse(readFileSync(new URL("../../storybook/src/stories/pages/assistant-reference.json", import.meta.url), "utf8"));
+const REFERENCE = JSON.parse(readFileSync(new URL("../../storybook/src/stories/screens/assistant-reference.json", import.meta.url), "utf8"));
 
 const T = { timeout: 4000 };
 const text = (page, t) => page.getByText(t, { exact: true }).first();

@@ -4,7 +4,7 @@ import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-const meta = { title: "Components/A2UI" } satisfies Meta;
+const meta = { title: "Patterns/A2UI" } satisfies Meta;
 export default meta;
 
 const outbox: RendererMessage[] = [];

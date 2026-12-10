@@ -2,7 +2,7 @@ import { Separator } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
 
-const meta = { title: "Components/Separator" } satisfies Meta;
+const meta = { title: "Primitives/Separator" } satisfies Meta;
 export default meta;
 
 export const SeparatorStory: StoryObj = {

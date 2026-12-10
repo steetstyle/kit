@@ -37,7 +37,7 @@ function TopBar({ children, floating }: { children?: React.ReactNode; floating?:
 }
 
 /**
- * An assistant app laid out like the reference app (December 2026; measurements in apps/storybook/src/stories/pages/assistant-reference.json):
+ * An assistant app laid out like the reference app (December 2026; measurements in apps/storybook/src/stories/screens/assistant-reference.json):
  * resizable sidebar with the main links and recent chats, the new-chat screen, conversations with A2UI cards, and the
  * Projeler, Çıktılar, Zamanlanmış, Son sohbetler and Eklentiler pages. Use it with the "reading" theme and compact density.
  */

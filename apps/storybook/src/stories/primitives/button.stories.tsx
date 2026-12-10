@@ -4,7 +4,7 @@ import { PlusIcon } from "lucide-react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
 const meta = {
-  title: "Components/Button",
+  title: "Primitives/Button",
   component: Button,
   args: { children: "Kaydet", onClick: fn() },
   argTypes: {

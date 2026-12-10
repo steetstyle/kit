@@ -1,7 +1,7 @@
 import { AspectRatio } from "@kit/ui";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 
-const meta = { title: "Components/Aspect ratio" } satisfies Meta;
+const meta = { title: "Primitives/Aspect ratio" } satisfies Meta;
 export default meta;
 
 export const AspectRatioStory: StoryObj = {

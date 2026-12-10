@@ -4,7 +4,7 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
 /** The assistant app (reference layout) with every page. The play functions click through it like a user would. */
 const meta = {
-  title: "Pages/Assistant",
+  title: "Screens/Assistant",
   parameters: { layout: "fullscreen", bleed: true },
   globals: { theme: "reading", density: "compact" },
 } satisfies Meta;
