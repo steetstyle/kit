@@ -1,9 +1,9 @@
 import type { Density, Mode as ResolvedMode, ThemeName } from "@kit/tokens/native/themes";
 import { defaultDensity as tokenDefaultDensity, defaultTheme as tokenDefaultTheme, densities, themes } from "@kit/tokens/native/themes";
 import { PortalHost } from "@rn-primitives/portal";
-import { useColorScheme, vars } from "nativewind";
+import { vars } from "nativewind";
 import * as React from "react";
-import { View } from "react-native";
+import { useColorScheme, View } from "react-native";
 
 export type Mode = ResolvedMode | "system";
 
@@ -36,13 +36,10 @@ export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defa
   const [theme, setTheme] = React.useState<ThemeName>(defaultTheme);
   const [mode, setMode] = React.useState<Mode>(defaultMode);
   const [density, setDensity] = React.useState<Density>(defaultDensity);
-  const { colorScheme, setColorScheme } = useColorScheme();
-
-  React.useEffect(() => {
-    setColorScheme(mode);
-  }, [mode, setColorScheme]);
-
-  const resolvedMode: ResolvedMode = colorScheme === "dark" ? "dark" : "light";
+  // Modes come from the token variables below, never from `dark:` classes, so the system scheme is read from
+  // React Native directly. (NativeWind's own setColorScheme made React warn about components that had not mounted yet.)
+  const system = useColorScheme();
+  const resolvedMode: ResolvedMode = (mode === "system" ? system : mode) === "dark" ? "dark" : "light";
 
   React.useEffect(() => {
     onChange?.({ theme, mode, density });

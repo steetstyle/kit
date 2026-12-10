@@ -33,7 +33,12 @@ const preview: Preview = {
     mode: { description: "Mode", toolbar: { icon: "contrast", items: ["light", "dark"], dynamicTitle: true } },
     density: { description: "Density", toolbar: { icon: "component", items: ["auto", ...densities], dynamicTitle: true } },
   },
-  initialGlobals: { theme: themes[0], mode: "light", density: "comfortable" },
+  // scripts/matrix.mjs sets VITE_KIT_* to run every story in each theme, mode and density.
+  initialGlobals: {
+    theme: import.meta.env.VITE_KIT_THEME ?? themes[0],
+    mode: import.meta.env.VITE_KIT_MODE ?? "light",
+    density: import.meta.env.VITE_KIT_DENSITY ?? "comfortable",
+  },
   parameters: {
     layout: "fullscreen",
     controls: { expanded: true },

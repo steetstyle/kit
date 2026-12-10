@@ -34,7 +34,7 @@ Set theme, mode and density on `<html>` (`ThemeProvider` does): dialogs, menus a
 
 ## Native
 
-NativeWind compiles `tailwind.config.js` with the token preset: colours are `rgb(var(--kit-<role>) / <alpha-value>)`, sizes `var(--kit-<key>)`. `ThemeProvider` (in `@kit/ui-native`) puts `vars({...themes[theme][mode], ...densities[density]})` on a root `View` and renders the `PortalHost` inside it, so portalled overlays get the same variables. Mode follows `useColorScheme()` from NativeWind.
+NativeWind compiles `tailwind.config.js` with the token preset: colours are `rgb(var(--kit-<role>) / <alpha-value>)`, sizes `var(--kit-<key>)`. `ThemeProvider` (in `@kit/ui-native`) puts `vars({...themes[theme][mode], ...densities[density]})` on a root `View` and renders the `PortalHost` inside it, so portalled overlays get the same variables. Mode follows `useColorScheme()` from React Native (not NativeWind: components use token variables, never `dark:` classes).
 
 React Native has no inherited text colour: components that own text (`Button`, `Badge`, `Card`, `Alert`) put their text classes on `TextClassContext`, and `Text` / `Icon` read it.
 

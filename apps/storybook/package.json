@@ -8,7 +8,8 @@
     "build": "storybook build -o storybook-static",
     "test:stories": "vitest run --project=storybook",
     "typecheck": "tsc --noEmit",
-    "lint:tokens": "kit-check src"
+    "lint:tokens": "kit-check src",
+    "test:stories:matrix": "node scripts/matrix.mjs"
   },
   "dependencies": {
     "@kit/examples": "workspace:*",
