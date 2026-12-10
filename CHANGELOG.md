@@ -4,6 +4,9 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **Expo SDK 54 → 58.** `apps/expo` moves to `expo` ~58.1, `expo-router` ~58.0.33, React Native 0.88.1 and React 19.3.0, with the native modules SDK 58 lists (Reanimated 4.7.1, Worklets 0.13.0, Screens ~4.30.1, Safe Area Context ~5.11.1, SVG 15.16.0, react-native-web ~0.21.4) and TypeScript ~6.0.3. `@expo/metro-runtime` is now a direct dependency, so pnpm cannot keep the SDK 54 copy. `@kit/ui-native` and `@kit/examples` develop against the same React Native and React. Patch releases newer than 7 days (`expo` 58.1.2, `react-native` 0.88.2 …) wait for `minimumReleaseAge`.
+- Fix: `apps/expo/tsconfig.typecheck.json` maps `react-native` to `types_generated/index.d.ts`. React Native 0.88 declares its types only in `exports`, which a `paths` entry to the folder does not read.
+- Fix: native `AlertDialog` registers `Overlay` and `Content` with `cssInterop` on native only. On web they are Radix DOM elements, and the style conversion turned Radix's unset `pointerEvents` into a "styleq" error.
 - New components on web and native (shadcn group A): `Accordion`, `AlertDialog`, `AspectRatio`, `Breadcrumb`, `ButtonGroup`, `Collapsible`, `Empty`, `InputGroup`, `Item`, `Pagination`, `ScrollArea`, `Slider`, `Toggle`, `ToggleGroup`. Each one has a story with a play test, a registry entry and a place in the native showcase. Native adds `@rn-primitives/accordion`, `alert-dialog`, `aspect-ratio`, `collapsible`, `slider`, `toggle` and `toggle-group`.
 - `@kit/ui` gets `Text` (shadcn "typography") with the same variants as the native `Text`: `display`, `h1`–`h3`, `lead`, `body`, `label`, `caption`, `code`. Headings render as `h1`–`h3`, so the outline follows the variant. `text` is no longer native-only in `parity.json`.
 - `InputGroup` works inside `Field` on both platforms: it passes the label, description and error props to `InputGroupInput`.

@@ -7,8 +7,11 @@ import { buttonTextVariants, buttonVariants } from "./button";
 import { Text, TextClassContext } from "./text";
 
 // Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
-cssInterop(AlertDialogPrimitive.Overlay, { className: { target: "style" } });
-cssInterop(AlertDialogPrimitive.Content, { className: { target: "style" } });
+// On web the overlay and content are Radix DOM elements that set pointer-events in style; they take className as is.
+if (Platform.OS !== "web") {
+  cssInterop(AlertDialogPrimitive.Overlay, { className: { target: "style" } });
+  cssInterop(AlertDialogPrimitive.Content, { className: { target: "style" } });
+}
 cssInterop(AlertDialogPrimitive.Action, { className: { target: "style" } });
 cssInterop(AlertDialogPrimitive.Cancel, { className: { target: "style" } });
 
