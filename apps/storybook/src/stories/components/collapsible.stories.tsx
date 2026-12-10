@@ -7,7 +7,7 @@ const meta = { title: "Components/Collapsible" } satisfies Meta;
 export default meta;
 
 export const CollapsibleStory: StoryObj = {
-  name: "Collapsible",
+  name: "Overview",
   render: () => (
     <Collapsible className="flex max-w-sm flex-col gap-2">
       <div className="flex items-center justify-between gap-4">

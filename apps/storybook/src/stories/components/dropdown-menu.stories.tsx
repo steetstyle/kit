@@ -5,6 +5,7 @@ const meta = { title: "Components/Dropdown menu" } satisfies Meta;
 export default meta;
 
 export const Menu: StoryObj = {
+  name: "Overview",
   render: () => (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

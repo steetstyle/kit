@@ -7,7 +7,7 @@ const meta = { title: "Primitives/Toggle" } satisfies Meta;
 export default meta;
 
 export const ToggleStory: StoryObj = {
-  name: "Toggle",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-4">
       {(["default", "outline"] as const).map((variant) => (

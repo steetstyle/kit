@@ -6,7 +6,7 @@ const meta = { title: "Components/Drawer" } satisfies Meta;
 export default meta;
 
 export const DrawerStory: StoryObj = {
-  name: "Drawer",
+  name: "Overview",
   render: () => (
     <div className="flex gap-2">
       {(["bottom", "right", "left", "top"] as const).map((direction) => (

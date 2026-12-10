@@ -7,7 +7,7 @@ const meta = { title: "Components/Button group" } satisfies Meta;
 export default meta;
 
 export const ButtonGroupStory: StoryObj = {
-  name: "Button group",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-4">
       <ButtonGroup aria-label="Sipariş işlemleri">

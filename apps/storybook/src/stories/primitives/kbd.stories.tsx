@@ -6,7 +6,7 @@ const meta = { title: "Primitives/Kbd" } satisfies Meta;
 export default meta;
 
 export const KbdStory: StoryObj = {
-  name: "Kbd",
+  name: "Overview",
   render: () => (
     <p className="text-body-md text-on-surface">
       Komut paletini açmak için <Kbd>⌘</Kbd> + <Kbd>K</Kbd>, kenar çubuğu için <Kbd>Ctrl</Kbd> + <Kbd>B</Kbd> tuşlarına basın.

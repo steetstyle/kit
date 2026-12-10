@@ -32,7 +32,7 @@ const NAV = [
 ];
 
 export const SidebarStory: StoryObj = {
-  name: "Sidebar",
+  name: "Overview",
   render: () => (
     <SidebarProvider className="h-96 min-h-0 overflow-hidden rounded-md border border-line">
       <Sidebar label="Ana gezinme" className="h-full">

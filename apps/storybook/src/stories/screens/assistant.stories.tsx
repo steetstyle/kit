@@ -1,4 +1,4 @@
-import { AssistantApp as ChatScreen } from "@kit/examples/web";
+import { AssistantApp } from "@kit/examples/web";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
@@ -26,7 +26,7 @@ const strip = ({ $why: _, ...v }: Record<string, string>) => v;
 
 export const Conversation: StoryObj = {
   globals: { theme: "reading", mode: "light", density: "compact" },
-  render: () => <ChatScreen history instant />,
+  render: () => <AssistantApp history instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const thread = canvas.getByRole("log", { name: "Sohbet" });
@@ -79,7 +79,7 @@ export const Phone: StoryObj = {
   parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => (
     <div className="w-96">
-      <ChatScreen history instant />
+      <AssistantApp history instant />
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -92,7 +92,7 @@ export const Phone: StoryObj = {
 export const NewChat: StoryObj = {
   name: "New chat (dark)",
   globals: { theme: "reading", mode: "dark", density: "compact" },
-  render: () => <ChatScreen instant />,
+  render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const heading = canvas.getByRole("heading", {
@@ -111,7 +111,7 @@ export const NewChat: StoryObj = {
 export const BookingFlow: StoryObj = {
   name: "Booking flow (A2UI round trip)",
   globals: { theme: "reading" },
-  render: () => <ChatScreen instant />,
+  render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("textbox", { name: "Size nasıl yardımcı olabilirim?" }), "Yarın akşam için masa{Enter}");
@@ -131,7 +131,7 @@ export const BookingFlow: StoryObj = {
 export const Navigation: StoryObj = {
   name: "Sidebar: navigate, search, collapse",
   globals: { theme: "reading", mode: "light", density: "compact" },
-  render: () => <ChatScreen instant />,
+  render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const sidebar = () => canvas.queryByRole("complementary", { name: "Kenar çubuğu" });
@@ -177,7 +177,7 @@ export const Navigation: StoryObj = {
 
 export const Projects: StoryObj = {
   name: "Projeler",
-  render: () => <ChatScreen instant initialPage="projects" />,
+  render: () => <AssistantApp instant initialPage="projects" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const title = canvas.getByRole("heading", { level: 1, name: "Projeler" });
@@ -193,7 +193,7 @@ export const Projects: StoryObj = {
 
 export const Artifacts: StoryObj = {
   name: "Çıktılar",
-  render: () => <ChatScreen instant initialPage="artifacts" />,
+  render: () => <AssistantApp instant initialPage="artifacts" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByRole("tab", { name: "Tümü" })).toHaveAttribute("aria-selected", "true");
@@ -205,7 +205,7 @@ export const Artifacts: StoryObj = {
 
 export const Scheduled: StoryObj = {
   name: "Zamanlanmış",
-  render: () => <ChatScreen instant initialPage="scheduled" />,
+  render: () => <AssistantApp instant initialPage="scheduled" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Henüz zamanlanmış görev yok.")).toBeVisible();
@@ -222,7 +222,7 @@ export const Scheduled: StoryObj = {
 
 export const Recents: StoryObj = {
   name: "Son sohbetler",
-  render: () => <ChatScreen instant initialPage="recents" />,
+  render: () => <AssistantApp instant initialPage="recents" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const list = canvas.getByRole("list", { name: "Sohbetler" });
@@ -234,7 +234,7 @@ export const Recents: StoryObj = {
 
 export const Plugins: StoryObj = {
   name: "Eklentiler",
-  render: () => <ChatScreen instant initialPage="plugins" />,
+  render: () => <AssistantApp instant initialPage="plugins" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     await userEvent.type(canvas.getByRole("textbox", { name: "Eklentilerde ara" }), "posta");

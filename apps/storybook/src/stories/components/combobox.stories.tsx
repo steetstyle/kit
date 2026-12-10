@@ -12,7 +12,7 @@ const CITIES = ["Adana", "Ankara", "Çanakkale", "İstanbul", "İzmir", "Muğla"
 }));
 
 export const ComboboxStory: StoryObj = {
-  name: "Combobox",
+  name: "Overview",
   render: () => (
     <div className="flex w-72 flex-col gap-stack-form">
       <Field label="Şehir" description="Yazarak arayın.">

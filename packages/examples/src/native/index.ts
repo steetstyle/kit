@@ -1,2 +1,2 @@
 export { Showcase } from "./showcase";
-export { AssistantApp, ChatScreen } from "./chat";
+export { AssistantApp, type AssistantAppProps } from "./assistant/app";

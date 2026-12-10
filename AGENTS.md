@@ -10,7 +10,7 @@ Kit UI is a design-system starter: one token file drives shadcn-style components
 | `packages/ui` | Web components: React 19, Radix (`radix-ui`), Tailwind v4, cva. Registry build → `registry/` |
 | `packages/ui-native` | Native components: NativeWind v4, `@rn-primitives/*`, the same names and props as `packages/ui` |
 | `packages/a2ui` | A2UI (Agent to UI) renderer: protocol core (`/core`), Kit catalog for web (`/web`) and native (`/native`). See `docs/a2ui.md` |
-| `packages/examples` | Example screens shared by every app and Storybook (`/web`, `/native`), including the Assistant-style `ChatScreen` |
+| `packages/examples` | Example screens shared by every app and Storybook (`/web`, `/native`), including the reference-style `AssistantApp` |
 | `packages/tsconfig` | Shared TypeScript configs |
 | `apps/next`, `apps/vite` | Web demo apps (Next.js App Router, Vite SPA) |
 | `apps/expo` | Native demo app (Expo Router; also runs on web through react-native-web) |

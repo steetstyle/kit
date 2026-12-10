@@ -6,7 +6,7 @@ const meta = { title: "Components/Carousel" } satisfies Meta;
 export default meta;
 
 export const CarouselStory: StoryObj = {
-  name: "Carousel",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-10 px-14">
       <Carousel className="w-full max-w-xs" aria-label="Ürünler">

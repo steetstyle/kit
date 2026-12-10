@@ -28,7 +28,7 @@ const CITIES = [
 ];
 
 export const ScrollAreaStory: StoryObj = {
-  name: "Scroll area",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-4">
       <ScrollArea className="h-64 w-48 rounded-md border border-line">

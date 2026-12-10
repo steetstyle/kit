@@ -15,7 +15,7 @@ const meta = { title: "Components/Context menu" } satisfies Meta;
 export default meta;
 
 export const ContextMenuStory: StoryObj = {
-  name: "Context menu",
+  name: "Overview",
   render: () => (
     <ContextMenu>
       <ContextMenuTrigger className="flex h-32 w-72 items-center justify-center rounded-md border border-dashed border-line text-body-md text-on-surface-subtle">

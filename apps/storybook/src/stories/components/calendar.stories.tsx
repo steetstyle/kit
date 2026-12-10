@@ -9,7 +9,7 @@ const meta = { title: "Components/Calendar" } satisfies Meta;
 export default meta;
 
 export const CalendarStory: StoryObj = {
-  name: "Calendar",
+  name: "Overview",
   render: function Render() {
     const [day, setDay] = React.useState<Date | undefined>(new Date(2026, 11, 10));
     const [range, setRange] = React.useState<DateRange | undefined>({

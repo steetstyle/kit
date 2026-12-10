@@ -6,7 +6,7 @@ const meta = { title: "Components/Empty" } satisfies Meta;
 export default meta;
 
 export const EmptyStory: StoryObj = {
-  name: "Empty",
+  name: "Overview",
   render: () => (
     <Empty className="max-w-lg border border-dashed border-line">
       <EmptyHeader>

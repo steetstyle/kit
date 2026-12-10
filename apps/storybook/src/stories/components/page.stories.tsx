@@ -24,7 +24,7 @@ const meta = {
 export default meta;
 
 export const PageStory: StoryObj = {
-  name: "Page",
+  name: "Overview",
   render: () => (
     <Page>
       <PageHeader>

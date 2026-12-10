@@ -1,4 +1,4 @@
-import { ChatScreen } from "@kit/examples/native";
+import { AssistantApp } from "@kit/examples/native";
 import { useTheme } from "@kit/ui-native";
 import { useLocalSearchParams } from "expo-router";
 import * as React from "react";
@@ -17,7 +17,7 @@ export default function Chat() {
   }, []);
   return (
     <SafeAreaView className="flex-1 bg-surface-2" edges={["top", "bottom"]}>
-      <ChatScreen history={history === "1"} instant={instant === "1"} />
+      <AssistantApp history={history === "1"} instant={instant === "1"} />
     </SafeAreaView>
   );
 }

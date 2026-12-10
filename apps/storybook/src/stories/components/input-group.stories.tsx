@@ -7,7 +7,7 @@ const meta = { title: "Components/Input group" } satisfies Meta;
 export default meta;
 
 export const InputGroupStory: StoryObj = {
-  name: "Input group",
+  name: "Overview",
   render: () => (
     <div className="flex max-w-sm flex-col gap-stack-form">
       <InputGroup>

@@ -14,7 +14,7 @@ const meta = { title: "Components/Navigation menu" } satisfies Meta;
 export default meta;
 
 export const NavigationMenuStory: StoryObj = {
-  name: "Navigation menu",
+  name: "Overview",
   render: () => (
     <div className="h-64">
       <NavigationMenu>

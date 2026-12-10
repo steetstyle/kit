@@ -17,7 +17,7 @@ const meta = { title: "Components/Alert dialog" } satisfies Meta;
 export default meta;
 
 export const AlertDialogStory: StoryObj = {
-  name: "Alert dialog",
+  name: "Overview",
   render: () => (
     <AlertDialog>
       <AlertDialogTrigger asChild>

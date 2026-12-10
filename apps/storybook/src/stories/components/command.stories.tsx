@@ -19,7 +19,7 @@ const meta = { title: "Components/Command" } satisfies Meta;
 export default meta;
 
 export const CommandStory: StoryObj = {
-  name: "Command",
+  name: "Overview",
   render: function Render() {
     const [open, setOpen] = React.useState(false);
     return (

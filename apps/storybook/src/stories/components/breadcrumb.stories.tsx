@@ -6,7 +6,7 @@ const meta = { title: "Components/Breadcrumb" } satisfies Meta;
 export default meta;
 
 export const BreadcrumbStory: StoryObj = {
-  name: "Breadcrumb",
+  name: "Overview",
   render: () => (
     <Breadcrumb aria-label="Konum">
       <BreadcrumbList>

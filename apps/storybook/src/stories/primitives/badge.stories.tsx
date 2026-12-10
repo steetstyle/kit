@@ -7,6 +7,7 @@ export default meta;
 const TONES = ["neutral", "brand", "positive", "warning", "negative", "info"] as const;
 
 export const Badges: StoryObj = {
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-3">
       {(["soft", "solid", "outline"] as const).map((a) => (

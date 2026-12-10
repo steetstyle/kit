@@ -6,7 +6,7 @@ const meta = { title: "Components/Sheet" } satisfies Meta;
 export default meta;
 
 export const SheetStory: StoryObj = {
-  name: "Sheet",
+  name: "Overview",
   render: () => (
     <div className="flex gap-2">
       {(["right", "left", "top", "bottom"] as const).map((side) => (

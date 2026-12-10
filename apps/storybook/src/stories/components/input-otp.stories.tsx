@@ -6,7 +6,7 @@ const meta = { title: "Components/Input OTP" } satisfies Meta;
 export default meta;
 
 export const InputOTPStory: StoryObj = {
-  name: "Input OTP",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-stack-form">
       <Field label="Doğrulama kodu" description="SMS ile gelen 6 haneli kod.">

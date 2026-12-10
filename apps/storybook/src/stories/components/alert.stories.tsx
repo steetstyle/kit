@@ -5,6 +5,7 @@ const meta = { title: "Components/Alert" } satisfies Meta;
 export default meta;
 
 export const Alerts: StoryObj = {
+  name: "Overview",
   render: () => (
     <div className="flex max-w-xl flex-col gap-3">
       {(["neutral", "info", "positive", "warning", "negative"] as const).map((t) => (

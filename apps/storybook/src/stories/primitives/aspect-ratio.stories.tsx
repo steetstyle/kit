@@ -5,7 +5,7 @@ const meta = { title: "Primitives/Aspect ratio" } satisfies Meta;
 export default meta;
 
 export const AspectRatioStory: StoryObj = {
-  name: "Aspect ratio",
+  name: "Overview",
   render: () => (
     <div className="grid max-w-lg grid-cols-2 gap-4">
       <AspectRatio ratio={16 / 9} className="flex items-center justify-center rounded-lg bg-surface-3 text-caption text-on-surface-subtle">

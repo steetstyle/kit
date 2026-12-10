@@ -6,7 +6,7 @@ const meta = { title: "Components/Accordion" } satisfies Meta;
 export default meta;
 
 export const AccordionStory: StoryObj = {
-  name: "Accordion",
+  name: "Overview",
   render: () => (
     <Accordion type="single" collapsible defaultValue="kargo" className="max-w-lg">
       <AccordionItem value="kargo">

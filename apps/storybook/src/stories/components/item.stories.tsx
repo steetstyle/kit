@@ -7,7 +7,7 @@ const meta = { title: "Components/Item" } satisfies Meta;
 export default meta;
 
 export const ItemStory: StoryObj = {
-  name: "Item",
+  name: "Overview",
   render: () => (
     <div className="flex max-w-lg flex-col gap-3">
       {(["default", "outline", "muted"] as const).map((variant) => (

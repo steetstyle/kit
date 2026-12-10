@@ -5,7 +5,7 @@ const meta = { title: "Components/Tooltip" } satisfies Meta;
 export default meta;
 
 export const TooltipStory: StoryObj = {
-  name: "Tooltip",
+  name: "Overview",
   render: () => (
     <Tooltip>
       <TooltipTrigger asChild>

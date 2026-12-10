@@ -6,7 +6,7 @@ const meta = { title: "Components/Menubar" } satisfies Meta;
 export default meta;
 
 export const MenubarStory: StoryObj = {
-  name: "Menubar",
+  name: "Overview",
   render: () => (
     <div className="h-48">
       <Menubar aria-label="Uygulama menüsü">

@@ -6,7 +6,7 @@ const meta = { title: "Primitives/Separator" } satisfies Meta;
 export default meta;
 
 export const SeparatorStory: StoryObj = {
-  name: "Separator",
+  name: "Overview",
   render: () => (
     <div className="flex w-72 flex-col gap-3 text-body-md">
       <p>Sipariş 1042</p>

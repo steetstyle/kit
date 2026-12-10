@@ -20,7 +20,7 @@ const chartConfig = {
 } satisfies ChartConfig;
 
 export const ChartStory: StoryObj = {
-  name: "Chart",
+  name: "Overview",
   render: () => (
     <div className="grid max-w-3xl gap-8 sm:grid-cols-2">
       <ChartContainer config={chartConfig} className="h-56 w-full" role="img" aria-label="Aylık satış ve iade, sütun grafik">

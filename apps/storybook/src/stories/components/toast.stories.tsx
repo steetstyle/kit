@@ -5,6 +5,7 @@ const meta = { title: "Components/Toast" } satisfies Meta;
 export default meta;
 
 export const Toasts: StoryObj = {
+  name: "Overview",
   render: () => (
     <div className="flex gap-2">
       <Button onClick={() => toast("Taslak kaydedildi")}>Bilgi</Button>

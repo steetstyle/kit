@@ -6,7 +6,7 @@ const meta = { title: "Components/Hover card" } satisfies Meta;
 export default meta;
 
 export const HoverCardStory: StoryObj = {
-  name: "Hover card",
+  name: "Overview",
   render: () => (
     <div className="flex h-40 items-start">
       <HoverCard openDelay={0} closeDelay={0}>

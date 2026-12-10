@@ -7,7 +7,7 @@ const meta = { title: "Components/Date picker" } satisfies Meta;
 export default meta;
 
 export const DatePickerStory: StoryObj = {
-  name: "Date picker",
+  name: "Overview",
   render: () => (
     <div className="flex w-72 flex-col gap-stack-form">
       <Field label="Teslim tarihi" description="Kargo bu tarihte çıkar.">

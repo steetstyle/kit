@@ -72,7 +72,7 @@ const columns: ColumnDef<Order>[] = [
 ];
 
 export const DataTableStory: StoryObj = {
-  name: "Data table",
+  name: "Overview",
   render: () => (
     <div className="flex max-w-3xl flex-col gap-8">
       <DataTable aria-label="Siparişler" locale="tr-TR" columns={columns} data={ORDERS} pageSize={3} getRowId={(r) => r.id} />

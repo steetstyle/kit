@@ -6,7 +6,7 @@ const meta = { title: "Components/Resizable" } satisfies Meta;
 export default meta;
 
 export const ResizableStory: StoryObj = {
-  name: "Resizable",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-6">
       <ResizablePanelGroup orientation="horizontal" className="h-40 max-w-xl rounded-md border border-line">

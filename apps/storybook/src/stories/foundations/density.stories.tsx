@@ -7,6 +7,7 @@ export default meta;
 
 /** The same controls in every density; data-density on a container is fine when no portal is involved. */
 export const SideBySide: StoryObj = {
+  name: "Overview",
   render: () => (
     <div className="grid gap-6 lg:grid-cols-3">
       {Object.keys(tokens.density).map((d) => (

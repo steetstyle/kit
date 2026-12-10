@@ -6,7 +6,7 @@ const meta = { title: "Components/Tabs" } satisfies Meta;
 export default meta;
 
 export const TabsStory: StoryObj = {
-  name: "Tabs",
+  name: "Overview",
   render: () => (
     <Tabs defaultValue="siparisler" className="w-96">
       <TabsList>

@@ -6,7 +6,7 @@ const meta = { title: "Components/Dialog" } satisfies Meta;
 export default meta;
 
 export const DialogStory: StoryObj = {
-  name: "Dialog",
+  name: "Overview",
   render: () => (
     <Dialog>
       <DialogTrigger asChild>

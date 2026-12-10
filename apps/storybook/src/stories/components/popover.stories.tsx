@@ -5,7 +5,7 @@ const meta = { title: "Components/Popover" } satisfies Meta;
 export default meta;
 
 export const PopoverStory: StoryObj = {
-  name: "Popover",
+  name: "Overview",
   render: () => (
     <Popover>
       <PopoverTrigger asChild>

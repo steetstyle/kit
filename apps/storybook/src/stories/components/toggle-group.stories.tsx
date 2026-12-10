@@ -7,7 +7,7 @@ const meta = { title: "Components/Toggle group" } satisfies Meta;
 export default meta;
 
 export const ToggleGroupStory: StoryObj = {
-  name: "Toggle group",
+  name: "Overview",
   render: () => (
     <div className="flex flex-col gap-4">
       <ToggleGroup type="single" defaultValue="sol" aria-label="Hizalama">

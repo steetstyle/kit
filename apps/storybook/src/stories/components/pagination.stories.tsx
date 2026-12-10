@@ -6,7 +6,7 @@ const meta = { title: "Components/Pagination" } satisfies Meta;
 export default meta;
 
 export const PaginationStory: StoryObj = {
-  name: "Pagination",
+  name: "Overview",
   render: () => (
     <Pagination aria-label="Sayfalar">
       <PaginationContent>

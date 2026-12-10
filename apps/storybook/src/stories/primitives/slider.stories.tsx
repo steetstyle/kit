@@ -6,7 +6,7 @@ const meta = { title: "Primitives/Slider" } satisfies Meta;
 export default meta;
 
 export const SliderStory: StoryObj = {
-  name: "Slider",
+  name: "Overview",
   render: () => (
     <div className="flex max-w-sm flex-col gap-stack-form">
       <div className="flex flex-col gap-2">
