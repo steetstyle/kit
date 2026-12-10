@@ -26,7 +26,7 @@ export function AccordionTrigger({ className, children, ...props }: React.Compon
   const { value } = AccordionPrimitive.useItemContext();
   const isOpen = Array.isArray(open) ? open.includes(value) : open === value;
   return (
-    <TextClassContext.Provider value={cn("text-label font-medium text-on-surface", props.disabled && "text-on-disabled")}>
+    <TextClassContext.Provider value={cn("text-label text-on-surface", props.disabled && "text-on-disabled")}>
       <AccordionPrimitive.Header className="flex-row">
         <AccordionPrimitive.Trigger
           className={cn("min-h-menu-item flex-1 flex-row items-center justify-between gap-4 rounded-sm py-3", focusRing, className)}

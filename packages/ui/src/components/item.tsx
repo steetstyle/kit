@@ -28,7 +28,7 @@ export function Item({ className, variant, size, asChild = false, ...props }: Re
     <Comp
       data-slot="item"
       data-variant={variant ?? "default"}
-      className={cn(itemVariants({ variant, size }), asChild && ["hover:bg-overlay-hover active:bg-overlay-pressed", focusRing], className)}
+      className={cn(itemVariants({ variant, size }), asChild && ["text-left hover:bg-overlay-hover active:bg-overlay-pressed", focusRing], className)}
       {...props}
     />
   );

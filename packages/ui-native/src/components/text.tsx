@@ -1,20 +1,20 @@
 import { Slot } from "@rn-primitives/slot";
 import * as React from "react";
 import { Text as RNText } from "react-native";
-import { type FontRole, useFontFamily } from "../lib/fonts";
+import { type FontRole, useFontFamily, useTextWeight } from "../lib/fonts";
 import { cn } from "../lib/utils";
 
 /** Parents (Button, Badge …) set the text style of the Text inside them; React Native has no inherited colour. */
 export const TextClassContext = React.createContext<string | undefined>(undefined);
 
 const VARIANTS = {
-  display: "text-display font-bold",
-  h1: "text-heading-lg font-semibold",
-  h2: "text-heading-md font-semibold",
-  h3: "text-heading-sm font-semibold",
+  display: "text-display",
+  h1: "text-heading-lg",
+  h2: "text-heading-md",
+  h3: "text-heading-sm",
   body: "text-body-md",
   lead: "text-body-lg text-on-surface-subtle",
-  label: "text-label font-medium",
+  label: "text-label",
   caption: "text-caption text-on-surface-subtlest",
   code: "text-code font-mono",
 } as const;
@@ -41,5 +41,8 @@ export function Text({ className, variant = "body", asChild = false, style, ...p
   // The theme's font (NativeWind has no per-theme font family): headings and font-heading → heading, code / font-mono → mono,
   // text-reading → reading (unless font-sans asks for the interface font), the rest → sans.
   const family = useFontFamily(fontRoleFor(classes, heading));
-  return <Comp role={heading ? "heading" : undefined} className={classes} style={family ? [{ fontFamily: family }, style] : style} {...props} />;
+  // The theme's weight for the text style (NativeWind bakes the default weight into text-<style>).
+  const fontWeight = useTextWeight(classes) as "400" | undefined;
+  const themed = family || fontWeight ? { ...(family ? { fontFamily: family } : null), ...(fontWeight ? { fontWeight } : null) } : undefined;
+  return <Comp role={heading ? "heading" : undefined} className={classes} style={themed ? [themed, style] : style} {...props} />;
 }

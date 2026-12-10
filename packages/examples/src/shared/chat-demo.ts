@@ -158,6 +158,21 @@ export function sampleConversation(): { turns: DemoTurn[]; messages: AgentMessag
   };
 }
 
+/** A short finished exchange for the conversations other than the first (which is sampleConversation). */
+export function conversationTurns(index: number): DemoTurn[] {
+  const q: Record<number, [string, string]> = {
+    1: ["Cumartesi akşamı dört kişilik masa var mı?", "Cumartesi 20:00 için dört kişilik iki masa boş: biri teras, biri salonda. Hangisini ayırayım?"],
+    2: ["İade süresi kaç gün?", "Ürünü teslim aldıktan sonra **14 gün** içinde iade edebilirsiniz. Kargo ücreti bizden."],
+    3: ["Sabahları ne içmeliyim?", "Hafif içimli bir **Etiyopya** filtre kahve ya da sütlü bir **flat white** güne iyi başlatır."],
+    4: ["Fatura adresimi değiştirmek istiyorum.", "Hesabım › Adresler sayfasından yeni adres ekleyip **Fatura adresi** olarak işaretleyebilirsiniz."],
+  };
+  const [u, a] = q[index] ?? q[2]!;
+  return [
+    { id: `h${index}u`, from: "user", text: u },
+    { id: `h${index}a`, from: "assistant", text: a },
+  ];
+}
+
 export const CONVERSATIONS = ["Sipariş 1042 kargo durumu", "Cumartesi masa rezervasyonu", "İade politikası", "Kahve önerileri", "Fatura adresi değişikliği"];
 export const MODELS = [
   { id: "derin", label: "Derin 5.5", description: "En yetenekli model" },

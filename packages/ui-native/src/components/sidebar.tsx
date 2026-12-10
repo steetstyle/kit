@@ -5,11 +5,14 @@ import { Pressable, useWindowDimensions, View } from "react-native";
 import { cn, focusRing } from "../lib/utils";
 import { Button } from "./button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerHeader, DrawerTitle } from "./drawer";
-import { Icon } from "./icon";
+import { Icon, IconClassContext } from "./icon";
 import { Text, TextClassContext } from "./text";
 
 interface SidebarContextValue {
   state: "expanded" | "collapsed";
+  /** Width in dp; undefined keeps the `sidebar` size token. Native has no drag handle, so only the app sets it. */
+  width: number | undefined;
+  setWidth: (width: number | undefined) => void;
   open: boolean;
   setOpen: (open: boolean) => void;
   isMobile: boolean;
@@ -30,12 +33,32 @@ export interface SidebarProviderProps extends React.ComponentProps<typeof View> 
   defaultOpen?: boolean;
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Starting width in dp; without it the `sidebar` size token applies. */
+  defaultWidth?: number;
+  onWidthChange?: (width: number) => void;
 }
 
 /** Holds the open / closed state. Below 768 dp wide the sidebar becomes a drawer. Put Sidebar and SidebarInset inside. */
-export function SidebarProvider({ defaultOpen = true, open: openProp, onOpenChange, className, children, ...props }: SidebarProviderProps) {
-  const { width } = useWindowDimensions();
-  const isMobile = width < 768;
+export function SidebarProvider({
+  defaultOpen = true,
+  open: openProp,
+  onOpenChange,
+  defaultWidth,
+  onWidthChange,
+  className,
+  children,
+  ...props
+}: SidebarProviderProps) {
+  const { width: windowWidth } = useWindowDimensions();
+  const isMobile = windowWidth < 768;
+  const [width, setInnerWidth] = React.useState(defaultWidth);
+  const setWidth = React.useCallback(
+    (next: number | undefined) => {
+      setInnerWidth(next);
+      if (next !== undefined) onWidthChange?.(next);
+    },
+    [onWidthChange],
+  );
   const [openMobile, setOpenMobile] = React.useState(false);
   const [inner, setInner] = React.useState(defaultOpen);
   const open = openProp ?? inner;
@@ -48,8 +71,8 @@ export function SidebarProvider({ defaultOpen = true, open: openProp, onOpenChan
   );
   const toggleSidebar = React.useCallback(() => (isMobile ? setOpenMobile((o) => !o) : setOpen(!open)), [isMobile, open, setOpen]);
   const value = React.useMemo<SidebarContextValue>(
-    () => ({ state: open ? "expanded" : "collapsed", open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar }),
-    [open, setOpen, isMobile, openMobile, toggleSidebar],
+    () => ({ state: open ? "expanded" : "collapsed", width, setWidth, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar }),
+    [open, width, setWidth, setOpen, isMobile, openMobile, toggleSidebar],
   );
   return (
     <SidebarContext.Provider value={value}>
@@ -68,9 +91,9 @@ export interface SidebarProps extends React.ComponentProps<typeof View> {
   label?: string;
 }
 
-export function Sidebar({ side = "left", collapsible = "offcanvas", label = "Sidebar", className, children, ...props }: SidebarProps) {
+export function Sidebar({ side = "left", collapsible = "offcanvas", label = "Sidebar", className, style, children, ...props }: SidebarProps) {
   const ctx = useSidebar();
-  const { isMobile, state, openMobile, setOpenMobile } = ctx;
+  const { isMobile, state, openMobile, setOpenMobile, width } = ctx;
 
   if (isMobile && collapsible !== "none") {
     return (
@@ -94,7 +117,8 @@ export function Sidebar({ side = "left", collapsible = "offcanvas", label = "Sid
     <View
       role="navigation"
       aria-label={label}
-      className={cn("w-64 shrink-0 bg-surface-2", side === "left" ? "border-r border-line" : "order-last border-l border-line", className)}
+      className={cn("w-sidebar shrink-0 bg-surface-2", side === "left" ? "border-r border-line" : "order-last border-l border-line", className)}
+      style={width === undefined ? style : [{ width }, style]}
       {...props}
     >
       <TextClassContext.Provider value="text-on-surface">{children}</TextClassContext.Provider>
@@ -103,12 +127,13 @@ export function Sidebar({ side = "left", collapsible = "offcanvas", label = "Sid
 }
 
 export function SidebarTrigger({ className, onPress, ...props }: React.ComponentProps<typeof Button>) {
-  const { toggleSidebar } = useSidebar();
+  const { toggleSidebar, isMobile, open, openMobile } = useSidebar();
   return (
     <Button
       variant="ghost"
       size="icon-sm"
       aria-label="Toggle sidebar"
+      aria-expanded={isMobile ? openMobile : open}
       className={className}
       onPress={(e) => {
         onPress?.(e);
@@ -116,7 +141,7 @@ export function SidebarTrigger({ className, onPress, ...props }: React.Component
       }}
       {...props}
     >
-      <Icon as={PanelLeftIcon} />
+      <Icon as={PanelLeftIcon} className="size-icon-lg" />
     </Button>
   );
 }
@@ -171,7 +196,7 @@ export function SidebarMenuButton({
 }: React.ComponentProps<typeof Pressable> & { asChild?: boolean; isActive?: boolean }) {
   const Comp = asChild ? Slot : Pressable;
   return (
-    <TextClassContext.Provider value={cn("text-body-md text-on-surface", isActive && "font-medium", props.disabled && "text-on-disabled")}>
+    <TextClassContext.Provider value={cn("text-body-md text-on-surface", props.disabled && "text-on-disabled")}>
       <Comp
         role="button"
         aria-current={isActive ? "page" : undefined}
@@ -183,8 +208,22 @@ export function SidebarMenuButton({
         )}
         {...(props as object)}
       >
-        {children as React.ReactNode}
+        <IconClassContext.Provider value="size-icon-lg">{children as React.ReactNode}</IconClassContext.Provider>
       </Comp>
     </TextClassContext.Provider>
   );
+}
+
+/** A small pill after the label: "Beta", a count. */
+export function SidebarMenuBadge({ className, children, ...props }: React.ComponentProps<typeof View>) {
+  return (
+    <View className={cn("shrink-0 rounded-full bg-surface-3 px-1.5", className)} {...props}>
+      <Text className="text-caption text-on-surface-subtle">{children as React.ReactNode}</Text>
+    </View>
+  );
+}
+
+/** The keyboard shortcut at the end of a row ("⌘K"). Pushes itself to the right edge. */
+export function SidebarMenuShortcut({ className, ...props }: React.ComponentProps<typeof Text>) {
+  return <Text className={cn("ml-auto shrink-0 px-1 text-caption text-on-surface-subtle", className)} {...props} />;
 }

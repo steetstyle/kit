@@ -30,6 +30,7 @@ export * from "./components/input";
 export * from "./components/input-group";
 export * from "./components/input-otp";
 export * from "./components/item";
+export * from "./components/page";
 export * from "./components/label";
 export * from "./components/menubar";
 export * from "./components/navigation-menu";

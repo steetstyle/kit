@@ -95,7 +95,7 @@ export function ChartTooltipContent({
       data-slot="chart-tooltip"
       className={cn("grid min-w-32 items-start gap-1.5 rounded-md bg-surface-popover px-2.5 py-1.5 text-caption text-on-surface shadow-overlay", className)}
     >
-      {!hideLabel && label != null && <div className="text-label font-medium">{label}</div>}
+      {!hideLabel && label != null && <div className="text-label">{label}</div>}
       <div className="grid gap-1.5">
         {payload.map((item) => {
           const key = String(item.dataKey ?? item.name ?? "value");

@@ -44,7 +44,7 @@ const item = "relative min-h-menu-item flex-row items-center gap-2 rounded-sm px
 
 export function MenubarTrigger({ className, children, ...props }: React.ComponentProps<typeof MenuPrimitive.Trigger>) {
   return (
-    <TextClassContext.Provider value="text-label font-medium text-on-surface">
+    <TextClassContext.Provider value="text-label text-on-surface">
       <MenuPrimitive.Trigger
         className={cn("min-h-control-xs items-center justify-center rounded-sm px-2 active:bg-overlay-pressed web:hover:bg-overlay-hover", className)}
         {...props}

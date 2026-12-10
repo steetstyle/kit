@@ -18,6 +18,7 @@
       "DropdownMenuSubTrigger",
       "PopoverAnchor",
       "ScrollBar",
+      "SidebarRail",
       "stateLayer"
     ]
   },
@@ -29,6 +30,7 @@
       "Bar",
       "BarChart",
       "CartesianGrid",
+      "IconClassContext",
       "Line",
       "LineChart",
       "SelectOption",
@@ -46,6 +48,8 @@
     "tooltip": "No hover on touch screens.",
     "icon": "lucide-react-native needs cssInterop to read className.",
     "TextClassContext": "React Native needs every string inside <Text>; colour is inherited through TextClassContext. Web inherits colour through CSS.",
-    "ScrollBar": "Native platforms draw their own scroll indicators."
+    "ScrollBar": "Native platforms draw their own scroll indicators.",
+    "SidebarRail": "Resizing by drag needs a pointer; native apps set the width with SidebarProvider defaultWidth.",
+    "IconClassContext": "Web sizes child icons with [&>svg] selectors; native passes the default size through context."
   }
 }

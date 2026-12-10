@@ -50,4 +50,4 @@ Pass `catalog={{ OrderTimeline: (props) => … }}` to `A2uiSurface` to add compo
 
 ## Tests
 
-`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions). The Storybook stories `Components/A2UI` and `Patterns/Chat` and the native end-to-end cases render every catalog component and run an action round trip.
+`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions). The Storybook stories `Components/A2UI` and `Pages/Assistant` and the native end-to-end cases render every catalog component and run an action round trip.

@@ -17,7 +17,8 @@ const withTheme: Decorator = (Story, ctx) => {
       persist={false}
     >
       <TooltipProvider>
-        <div className="min-h-dvh bg-surface-1 p-6 text-on-surface">
+        {/* parameters.bleed: full-page screens (app shells) draw edge to edge, like the real app. */}
+        <div className={ctx.parameters.bleed ? "min-h-dvh bg-surface-1 text-on-surface" : "min-h-dvh bg-surface-1 p-6 text-on-surface"}>
           <Story />
         </div>
         <Toaster />
@@ -44,7 +45,7 @@ const preview: Preview = {
     controls: { expanded: true },
     // Story tests fail on accessibility violations (axe).
     a11y: { test: "error" },
-    options: { storySort: { order: ["Foundations", "Components", "Patterns"] } },
+    options: { storySort: { order: ["Foundations", "Components", "Patterns", "Pages"] } },
   },
 };
 

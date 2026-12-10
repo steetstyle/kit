@@ -305,7 +305,8 @@
         "Measured from the reference assistant app (web, December 2026): neutral surfaces, near-black / near-white primary buttons, blue (#257de0) focus, links and selection. Translucent text and line colours are flattened onto the page colour.",
         "Deviations for WCAG: input and control borders are darker than the reference app's 12% hairline (3:1 non-text contrast); dark mode selected / secondary fills are #333333 instead of #414141 / #3c3c3c and placeholder text is #9c9c9c instead of #828282 so secondary text keeps 4.5:1.",
         "Radius base 10: buttons and menu rows 8 (rounded-md), icon buttons 6 (rounded-sm), the composer 14 (rounded-xl). the reference app's 12px bubbles and cards are drawn 14 (rounded-xl).",
-        "Dark secondary text is #acacac (reference app: white at 60%, about #a3a3a3) so shortcuts stay 4.5:1 on a hovered menu row (#303030 + 7.5% white)."
+        "Dark secondary text is #acacac (reference app: white at 60%, about #a3a3a3) so shortcuts stay 4.5:1 on a hovered menu row (#303030 + 7.5% white).",
+        "Weights: the reference app draws buttons, menus and nav rows at about 435 and page titles at 500 in its own variable font; with system fonts that is label 400 and headings 500."
       ],
       "overrides": {
         "light": {
@@ -334,7 +335,8 @@
           "shadow-modal": "0 4px 8px 0 #0b0b0b14, 0 12px 28px -2px #0b0b0b14",
           "on-surface-mark": "#c6613f",
           "shadow-float": "0 4px 20px 0 #00000013",
-          "on-disabled": "#999999"
+          "on-disabled": "#999999",
+          "line-selected": "#191919"
         },
         "dark": {
           "surface-1": "#191919",
@@ -362,7 +364,8 @@
           "shadow-modal": "0 4px 8px 0 #0b0b0b14, 0 12px 28px -2px #0000003d",
           "on-surface-mark": "#d97757",
           "shadow-float": "0 4px 20px 0 #00000013",
-          "on-disabled": "#838383"
+          "on-disabled": "#838383",
+          "line-selected": "#efefef"
         }
       },
       "fonts": {
@@ -370,6 +373,20 @@
         "heading": "ui-serif, Georgia, \"Times New Roman\", serif",
         "mono": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
         "reading": "ui-serif, Georgia, \"Times New Roman\", serif"
+      },
+      "typography": {
+        "heading-lg": {
+          "weight": 500
+        },
+        "heading-md": {
+          "weight": 500
+        },
+        "heading-sm": {
+          "weight": 500
+        },
+        "label": {
+          "weight": 400
+        }
       }
     }
   },
@@ -654,6 +671,11 @@
         "dark": "{system.focus}",
         "job": "Focus ring (2px, 2px offset)"
       },
+      "line-selected": {
+        "light": "{system.accent-line}",
+        "dark": "{system.accent-line}",
+        "job": "Underline or edge of the selected item: line tabs, selected list rows (3:1)"
+      },
       "line-disabled": {
         "light": "{steel.200}",
         "dark": "{steel.800}",
@@ -883,6 +905,10 @@
       [
         "on-surface-mark",
         "surface-1"
+      ],
+      [
+        "line-selected",
+        "surface-1"
       ]
     ]
   },
@@ -957,7 +983,9 @@
     "dialog-sm": 384,
     "dialog-md": 512,
     "dialog-lg": 672,
-    "sidebar": 256
+    "sidebar": 288,
+    "sidebar-min": 232,
+    "sidebar-max": 420
   },
   "typography": {
     "display": {

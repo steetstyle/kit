@@ -33,7 +33,7 @@ export const buttonVariants = cva(
   },
 );
 
-export const buttonTextVariants = cva("text-label font-medium", {
+export const buttonTextVariants = cva("text-label", {
   variants: {
     variant: {
       primary: "text-on-brand",

@@ -26,7 +26,7 @@ export function NavigationMenuItem({ className, ...props }: React.ComponentProps
 
 export const navigationMenuTriggerStyle = cva(
   [
-    "inline-flex h-control-md w-max items-center justify-center gap-1 rounded-md bg-transparent px-3 text-label font-medium text-on-surface outline-none transition-colors",
+    "inline-flex h-control-md w-max items-center justify-center gap-1 rounded-md bg-transparent px-3 text-label text-on-surface outline-none transition-colors",
     "hover:bg-overlay-hover focus-visible:outline-2 focus-visible:outline-line-focus data-[state=open]:bg-overlay-hover data-[active=true]:bg-overlay-hover disabled:pointer-events-none disabled:text-on-disabled",
   ].join(" "),
 );

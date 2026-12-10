@@ -26,7 +26,7 @@ export function Calendar({ className, classNames, showOutsideDays = true, ...pro
         months: "relative flex flex-col gap-4 sm:flex-row",
         month: "flex w-full flex-col gap-3",
         month_caption: "flex h-control-sm items-center justify-center",
-        caption_label: "text-label font-medium",
+        caption_label: "text-label",
         nav: "absolute inset-x-0 top-0 flex h-control-sm items-center justify-between",
         button_previous: nav,
         button_next: nav,

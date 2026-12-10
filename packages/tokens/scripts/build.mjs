@@ -87,6 +87,7 @@ export function buildWebCss(model) {
     for (const r of model.allRoles) lines.push(`${D(r)}: ${t.modes.dark.roles[r]};`);
     for (const [k, val] of Object.entries(t.radius)) lines.push(`${v(`radius-${k}`)}: ${px(val)};`);
     for (const [k, val] of Object.entries(t.fonts)) lines.push(`${v(`font-${k}`)}: ${val};`);
+    for (const [k, val] of Object.entries(t.weights)) lines.push(`${v(`weight-${k}`)}: ${val};`);
     out.push(block(sel, lines));
   }
 
@@ -129,7 +130,7 @@ export function buildWebCss(model) {
   for (const [k, s] of Object.entries(model.typography)) {
     theme.push(`--text-${k}: ${px(s.size)};`);
     theme.push(`--text-${k}--line-height: ${px(s.lineHeight)};`);
-    theme.push(`--text-${k}--font-weight: ${s.weight};`);
+    theme.push(`--text-${k}--font-weight: var(${v(`weight-${k}`)});`);
   }
   for (const r of model.roleNames.shadow) theme.push(`--${r}: var(${v(r)});`);
   out.push("/* 5. Tailwind utilities: bg-brand, text-on-surface, border-line, h-control-md, p-inset-card, text-body-md, shadow-overlay … */\n");
@@ -145,6 +146,8 @@ export function buildWebCss(model) {
   *, ::before, ::after { border-color: var(${v("line")}); }
   html { -webkit-text-size-adjust: 100%; }
   body {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
     background-color: var(${v("surface-1")});
     color: var(${v("on-surface")});
     font-family: var(${v("font-sans")});
@@ -254,7 +257,7 @@ export function buildJs(model) {
     themes: Object.fromEntries(
       model.themeNames.map((n) => {
         const t = model.themes[n];
-        return [n, { label: t.label, radius: t.radius, fonts: t.fonts, light: t.modes.light.roles, dark: t.modes.dark.roles }];
+        return [n, { label: t.label, radius: t.radius, fonts: t.fonts, weights: t.weights, light: t.modes.light.roles, dark: t.modes.dark.roles }];
       }),
     ),
     density: model.density,
@@ -273,6 +276,7 @@ export interface ThemeTokens {
   label: string;
   radius: Record<string, number>;
   fonts: Record<string, string>;
+  weights: Record<string, number>;
   light: Record<Role, string>;
   dark: Record<Role, string>;
 }

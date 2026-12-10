@@ -5,7 +5,7 @@ import { PortalHost } from "@rn-primitives/portal";
 import { vars } from "nativewind";
 import * as React from "react";
 import { useColorScheme, View } from "react-native";
-import { FontContext, resolveFontStack, type ResolvedFonts } from "../lib/fonts";
+import { FontContext, resolveFontStack, WeightContext, type ResolvedFonts } from "../lib/fonts";
 
 export type Mode = ResolvedMode | "system";
 
@@ -57,7 +57,10 @@ export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defa
     return { sans: resolveFontStack(f.sans, fontFamilies), heading: resolveFontStack(f.heading, fontFamilies), mono: resolveFontStack(f.mono, fontFamilies), reading: resolveFontStack(f.reading ?? f.sans, fontFamilies) };
   }, [theme, fontFamilies]);
 
+  const weights = React.useMemo(() => (tokens.themes as Record<string, { weights?: Record<string, number> }>)[theme]?.weights ?? {}, [theme]);
+
   return (
+    <WeightContext.Provider value={weights}>
     <FontContext.Provider value={fonts}>
     <ThemeContext.Provider value={value}>
       <View style={[{ flex: 1 }, style]} className="bg-surface-1">
@@ -66,6 +69,7 @@ export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defa
       </View>
     </ThemeContext.Provider>
     </FontContext.Provider>
+    </WeightContext.Provider>
   );
 }
 

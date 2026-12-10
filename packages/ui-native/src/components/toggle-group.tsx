@@ -52,7 +52,7 @@ export function ToggleGroupItem({ className, variant, size, ...props }: React.Co
   const on = Array.isArray(root.value) ? root.value.includes(props.value) : root.value === props.value;
   const v = ctx.variant ?? variant;
   return (
-    <TextClassContext.Provider value={cn("text-label font-medium", on ? "text-on-surface" : "text-on-surface-subtle", props.disabled && "text-on-disabled")}>
+    <TextClassContext.Provider value={cn("text-label", on ? "text-on-surface" : "text-on-surface-subtle", props.disabled && "text-on-disabled")}>
       <ToggleGroupPrimitive.Item
         className={cn(
           toggleVariants({ variant: v, size: ctx.size ?? size }),

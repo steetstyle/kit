@@ -36,7 +36,7 @@ export interface ToggleProps
 export function Toggle({ className, variant, size, pressed, defaultPressed = false, onPressedChange, ...props }: ToggleProps) {
   const [on, setOn] = useControllable(pressed, defaultPressed, onPressedChange);
   return (
-    <TextClassContext.Provider value={cn("text-label font-medium", on ? "text-on-surface" : "text-on-surface-subtle", props.disabled && "text-on-disabled")}>
+    <TextClassContext.Provider value={cn("text-label", on ? "text-on-surface" : "text-on-surface-subtle", props.disabled && "text-on-disabled")}>
       <TogglePrimitive.Root
         pressed={on}
         onPressedChange={setOn}

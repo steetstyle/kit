@@ -47,7 +47,7 @@ export function NavigationMenuTrigger({ className, children, ...props }: React.C
   const { value: itemValue } = NavPrimitive.useItemContext();
   const open = value !== undefined && value === itemValue;
   return (
-    <TextClassContext.Provider value="text-label font-medium text-on-surface">
+    <TextClassContext.Provider value="text-label text-on-surface">
       <NavPrimitive.Trigger className={cn(navigationMenuTriggerStyle(), open && "bg-overlay-pressed", className)} {...props}>
         {(state) => (
           <>

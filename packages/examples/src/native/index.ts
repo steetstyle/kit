@@ -1,2 +1,2 @@
 export { Showcase } from "./showcase";
-export { ChatScreen } from "./chat";
+export { AssistantApp, ChatScreen } from "./chat";

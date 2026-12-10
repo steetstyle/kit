@@ -1,0 +1,114 @@
+// Synthetic content for the assistant app example (sidebar, list pages). Turkish, exercises ç ğ ı İ ö ş ü.
+
+/** Pages of the assistant app. "chat" is an open conversation; the rest are sidebar destinations. */
+export type AssistantPage = "new" | "chat" | "projects" | "artifacts" | "scheduled" | "recents" | "plugins" | "explore";
+
+export const PAGE_TITLES: Record<Exclude<AssistantPage, "new" | "chat">, string> = {
+  projects: "Projeler",
+  artifacts: "Çıktılar",
+  scheduled: "Zamanlanmış görevler",
+  recents: "Son sohbetler",
+  plugins: "Eklentiler",
+  explore: "Keşfet",
+};
+
+export interface Project {
+  id: string;
+  name: string;
+  description: string;
+  updated: string;
+}
+
+export const PROJECTS: Project[] = [
+  { id: "p1", name: "Kış kampanyası", description: "İçerik takvimi, görseller ve e-posta metinleri", updated: "2 gün önce" },
+  { id: "p2", name: "Müşteri destek kılavuzu", description: "İade, kargo ve fatura soruları için yanıtlar", updated: "1 hafta önce" },
+  { id: "p3", name: "Çağla'nın tez çalışması", description: "Kaynakça ve bölüm taslakları", updated: "3 hafta önce" },
+];
+
+export interface ArtifactKind {
+  id: string;
+  label: string;
+  beta?: boolean;
+}
+
+export const ARTIFACT_KINDS: ArtifactKind[] = [
+  { id: "doc", label: "Belge" },
+  { id: "slides", label: "Sunum" },
+  { id: "sheet", label: "Tablo", beta: true },
+  { id: "design", label: "Tasarım" },
+  { id: "data", label: "Veri" },
+  { id: "board", label: "Beyaz tahta", beta: true },
+];
+
+export interface Artifact {
+  id: string;
+  title: string;
+  date: string;
+  kind: string;
+  /** First lines of the document, drawn as the thumbnail. */
+  preview: string[];
+}
+
+export const ARTIFACTS: Artifact[] = [
+  { id: "a1", title: "Kahve menüsü: kış seçkisi", date: "7 Ara", kind: "doc", preview: ["Kış seçkisi", "Türk kahvesi · Salep · Sıcak çikolata", "Fiyatlar 1 Aralık'tan geçerlidir."] },
+  { id: "a2", title: "Sipariş raporu, Kasım", date: "2 Ara", kind: "data", preview: ["Kasım özeti", "1.248 sipariş · ₺312.450", "İade oranı %2,4"] },
+  { id: "a3", title: "Mağaza açılış sunumu", date: "28 Kas", kind: "slides", preview: ["İzmir şubesi", "Açılış: 15 Ocak", "Ekip, bütçe ve takvim"] },
+];
+
+export interface TaskTemplate {
+  id: string;
+  title: string;
+  description: string;
+  schedule: string;
+  icon: "sun" | "inbox" | "calendar" | "list" | "lightbulb" | "binoculars";
+}
+
+export const TASK_TEMPLATES: TaskTemplate[] = [
+  { id: "t1", title: "Günlük özet", description: "Takvim, e-posta ve mesajlarda bugün ilgilenmen gerekenler.", schedule: "Hafta içi 08:00", icon: "sun" },
+  { id: "t2", title: "Gelen kutusu düzeni", description: "Gelen kutunu sınıflandırır, acil olanlara yanıt taslağı hazırlar.", schedule: "Hafta içi 08:00", icon: "inbox" },
+  { id: "t3", title: "Toplantı hazırlığı", description: "Her toplantıdan önce katılımcılar, bağlam ve gündem için kısa not.", schedule: "Hafta içi 08:00", icon: "calendar" },
+  { id: "t4", title: "Haftalık değerlendirme", description: "Bu hafta olanların cuma günü özeti.", schedule: "Her cuma 16:00", icon: "list" },
+  { id: "t5", title: "İçerik fikirleri", description: "Sektördeki son haberlerden her hafta birkaç gönderi fikri.", schedule: "Her pazartesi 09:00", icon: "lightbulb" },
+  { id: "t6", title: "Konu takibi", description: "Bir konu, rakip veya anahtar kelime için haber ve anmaları izler.", schedule: "Her gün 09:00", icon: "binoculars" },
+];
+
+export interface Recent {
+  title: string;
+  when: string;
+  /** Index into CONVERSATIONS in chat-demo. */
+  conversation: number;
+  archived?: boolean;
+  shared?: boolean;
+}
+
+export const RECENTS: Recent[] = [
+  { title: "Sipariş 1042 kargo durumu", when: "Şimdi", conversation: 0 },
+  { title: "Cumartesi masa rezervasyonu", when: "2 saat önce", conversation: 1 },
+  { title: "İade politikası", when: "Dün", conversation: 2, shared: true },
+  { title: "Kahve önerileri", when: "3 gün önce", conversation: 3 },
+  { title: "Fatura adresi değişikliği", when: "22 Kas", conversation: 4 },
+  { title: "Şubat stok sayımı", when: "12 Kas", conversation: 4, archived: true },
+];
+
+export interface Plugin {
+  id: string;
+  name: string;
+  description: string;
+  kind: "Bağlayıcı" | "Beceri";
+  by: string;
+  icon: "calendar" | "mail" | "folder" | "table" | "note" | "palette" | "chat" | "chart" | "database" | "code";
+  installed?: boolean;
+}
+
+export const PLUGINS: Plugin[] = [
+  { id: "calendar", name: "Takvim", description: "Etkinlikleri oku, toplantı ayarla ve uygun saatleri bul", kind: "Bağlayıcı", by: "Kit", icon: "calendar", installed: true },
+  { id: "mail", name: "Posta", description: "E-postaları ara, özetle ve yanıt taslağı hazırla", kind: "Bağlayıcı", by: "Kit", icon: "mail" },
+  { id: "drive", name: "Dosyalar", description: "Paylaşılan klasörlerde ara, dosya oku ve yükle", kind: "Bağlayıcı", by: "Kit", icon: "folder", installed: true },
+  { id: "sheets", name: "Tablolar", description: "Tabloları oku, çözümle ve güncelle", kind: "Bağlayıcı", by: "Kit", icon: "table" },
+  { id: "notes", name: "Notlar", description: "Not defterinde ara, sayfa oluştur ve düzenle", kind: "Bağlayıcı", by: "Örnek Yazılım", icon: "note" },
+  { id: "design", name: "Tasarım", description: "Tasarım dosyalarından bileşen ve renk bilgisi çıkar", kind: "Bağlayıcı", by: "Örnek Yazılım", icon: "palette" },
+  { id: "chat", name: "Ekip sohbeti", description: "Kanallara mesaj gönder ve konuşmaları özetle", kind: "Bağlayıcı", by: "Kit", icon: "chat" },
+  { id: "reports", name: "Raporlar", description: "Satış ve stok verisinden haftalık rapor üret", kind: "Beceri", by: "Kit", icon: "chart" },
+  { id: "db", name: "Veritabanı", description: "Tabloları sorgula, şema ve kayıtları incele", kind: "Bağlayıcı", by: "Örnek Yazılım", icon: "database" },
+  { id: "review", name: "Kod incelemesi", description: "Değişiklikleri hatalar ve stil kuralları için incele", kind: "Beceri", by: "Kit", icon: "code" },
+];

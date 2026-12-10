@@ -29,7 +29,7 @@ export function MenubarTrigger({ className, ...props }: React.ComponentProps<typ
     <MenuPrimitive.Trigger
       data-slot="menubar-trigger"
       className={cn(
-        "flex min-h-control-xs items-center rounded-sm px-2 text-label font-medium text-on-surface outline-none select-none",
+        "flex min-h-control-xs items-center rounded-sm px-2 text-label text-on-surface outline-none select-none",
         "hover:bg-overlay-hover focus-visible:outline-2 focus-visible:outline-line-focus data-[state=open]:bg-overlay-hover",
         className,
       )}

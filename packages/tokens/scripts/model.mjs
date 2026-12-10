@@ -89,7 +89,17 @@ export function buildModel(src) {
       );
       modes[mode] = { roles, system: resolvedSystem };
     }
-    themes[name] = { label: t.label ?? name, fonts, radius, radiusBase, modes };
+    // A theme may change the weight of a text style (e.g. lighter labels); size and line height stay global.
+    const weights = {};
+    for (const [k, style] of Object.entries(src.typography)) {
+      if (k.startsWith("$")) continue;
+      const w = t.typography?.[k]?.weight;
+      if (t.typography?.[k] && Object.keys(t.typography[k]).some((key) => key !== "weight")) {
+        throw new Error(`Theme "${name}" typography.${k}: only "weight" can change per theme`);
+      }
+      weights[k] = w ?? style.weight;
+    }
+    themes[name] = { label: t.label ?? name, fonts, radius, radiusBase, weights, modes };
   }
 
   const densityNames = meta.densities;

@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const REFERENCE = JSON.parse(readFileSync(new URL("../../storybook/src/stories/patterns/assistant-reference.json", import.meta.url), "utf8"));
+const REFERENCE = JSON.parse(readFileSync(new URL("../../storybook/src/stories/pages/assistant-reference.json", import.meta.url), "utf8"));
 
 const T = { timeout: 4000 };
 const text = (page, t) => page.getByText(t, { exact: true }).first();
@@ -329,6 +329,28 @@ export const cases = [
     await confirm.click(T);
     await visible(page.getByText(/Rezervasyonunuz alındı/).first());
     await visible(page.getByText(/teras\. Onay SMS/).first());
+  } },
+  { id: "assistant sidebar opens every page and a recent chat", covers: ["sidebar", "page", "tabs", "item", "empty"], run: async ({ page }) => {
+    await openChat(page);
+    // 430px wide: the sidebar is a drawer, opened from the top bar and closed again by each link.
+    const sidebar = page.getByRole("dialog");
+    const go = async (link) => {
+      await page.getByRole("button", { name: "Kenar çubuğunu aç" }).click(T);
+      await sidebar.getByText(link, { exact: true }).click(T);
+      await sidebar.waitFor({ state: "hidden", ...T });
+    };
+    for (const [link, title] of [["Projeler", "Projeler"], ["Çıktılar", "Çıktılar"], ["Zamanlanmış", "Zamanlanmış görevler"], ["Eklentiler", "Eklentiler"], ["Tümünü gör", "Son sohbetler"]]) {
+      await go(link);
+      await visible(page.getByText(title, { exact: true }).last());
+    }
+    await text(page, "Arşiv").click(T);
+    await visible(page.getByText("Şubat stok sayımı").last());
+    await go("İade politikası");
+    await visible(text(page, "İade süresi kaç gün?"));
+    await go("Zamanlanmış");
+    await visible(text(page, "Henüz zamanlanmış görev yok."));
+    await page.getByText("Günlük özet").first().click(T);
+    await visible(page.getByText("Kaldır", { exact: true }));
   } },
   { id: "chat streams a reply and can be stopped", covers: ["chat"], run: async ({ page }) => {
     await openChat(page, { instant: false });
