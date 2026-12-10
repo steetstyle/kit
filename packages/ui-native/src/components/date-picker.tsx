@@ -19,6 +19,9 @@ export interface DatePickerProps {
   invalid?: boolean;
   className?: string;
   id?: string;
+  /** Set by Field. */
+  nativeID?: string;
+  "aria-labelledby"?: string;
   "aria-label"?: string;
   "aria-describedby"?: string;
 }

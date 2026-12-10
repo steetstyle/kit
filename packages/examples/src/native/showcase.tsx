@@ -169,6 +169,14 @@ import {
   Line,
   LineChart,
   XAxis,
+  AspectRatio,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+  Spinner,
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
@@ -459,6 +467,7 @@ export function Showcase() {
       <FormExtras />
       <ShellExtras />
       <ChartExtras />
+      <BasicsExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
     </ScrollView>
@@ -699,6 +708,43 @@ function ChartExtras() {
             <Line dataKey="satis" type="monotone" stroke="var(--color-satis)" strokeWidth={2} dot={false} />
           </LineChart>
         </ChartContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Aspect ratio, collapsible, popover and spinner. */
+function BasicsExtras() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Temel parçalar</CardTitle>
+        <CardDescription>Oran kutusu, açılır bölüm, açılır pencere, dönen gösterge.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <AspectRatio ratio={16 / 9} className="items-center justify-center rounded-md bg-neutral-subtle">
+          <Text variant="label">16 / 9</Text>
+        </AspectRatio>
+        <Collapsible>
+          <CollapsibleTrigger asChild>
+            <Button variant="outline" className="self-start"><Text>Kargo ayrıntıları</Text></Button>
+          </CollapsibleTrigger>
+          <CollapsibleContent className="pt-2">
+            <Text className="text-on-surface-subtle">İstanbul içi ertesi gün, diğer şehirler 2–3 iş günü.</Text>
+          </CollapsibleContent>
+        </Collapsible>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button variant="outline" className="self-start"><Text>Notu göster</Text></Button>
+          </PopoverTrigger>
+          <PopoverContent>
+            <Text>Kapıda ödeme istiyorum.</Text>
+          </PopoverContent>
+        </Popover>
+        <View className="flex-row items-center gap-3">
+          <Spinner />
+          <Text className="text-on-surface-subtle">Yükleniyor…</Text>
+        </View>
       </CardContent>
     </Card>
   );

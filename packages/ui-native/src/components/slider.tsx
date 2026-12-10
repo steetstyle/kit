@@ -56,6 +56,17 @@ export function Slider({ className, value, defaultValue, onValueChange, onValueC
     [disabled, toValue, update, onValueCommit],
   );
 
+  // Keyboard on web (arrow keys, Home / End, Page Up / Down), like the Radix slider. Native screen readers use the actions below.
+  const onKeyDown = (e: { key: string; preventDefault: () => void }) => {
+    if (disabled) return;
+    const jump = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: step * 10, PageDown: -step * 10 }[e.key];
+    const next = e.key === "Home" ? min : e.key === "End" ? max : jump === undefined ? undefined : clamp(current + jump, min, max);
+    if (next === undefined) return;
+    e.preventDefault();
+    update(next);
+    onValueCommit?.([next]);
+  };
+
   const percent = max > min ? ((current - min) / (max - min)) * 100 : 0;
   return (
     <View
@@ -72,6 +83,8 @@ export function Slider({ className, value, defaultValue, onValueChange, onValueC
         update(next);
         onValueCommit?.([next]);
       }}
+      tabIndex={disabled ? -1 : 0}
+      {...({ onKeyDown } as object)}
       onLayout={(e: LayoutChangeEvent) => {
         width.current = e.nativeEvent.layout.width;
       }}

@@ -40,6 +40,6 @@ Density (`compact`, `comfortable`, `touch`) is a separate axis: control sizes an
 - Language: code, comments, docs, story titles in English. Sample content inside examples is Turkish, synthetic, and exercises Turkish characters (ç ğ ı İ ö ş ü).
 - A component change ships with: web + native implementation (or a `parity.json` entry), a story showing every variant and state, a line in `registry-descriptions.json`. Checklist: `docs/adding-a-component.md`.
 - A design change starts in `tokens/kit.tokens.json` or with `pnpm theme add|import-shadcn` (`docs/theming.md`), never in component classes.
-- Before finishing: `pnpm check` (tokens build, all unit tests, kit-check, typecheck). Before a release: `pnpm verify` (adds registry, app builds and story tests).
+- Before finishing: `pnpm check` (tokens build, all unit tests, kit-check, typecheck). Before a release: `pnpm verify` (adds registry, app builds, story tests, the 18-way theme × mode × density story matrix and the native end-to-end tests in Chromium).
 - Dependencies are exact-range and at least 7 days old (`minimumReleaseAge` in `pnpm-workspace.yaml`).
 - Record breaking changes (renamed roles, props, components) in `CHANGELOG.md`.

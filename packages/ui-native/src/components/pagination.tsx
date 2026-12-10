@@ -29,7 +29,7 @@ export function PaginationLink({ className, isActive, size = "icon", ...props }:
   const variant = isActive ? "outline" : "ghost";
   return (
     <TextClassContext.Provider value={buttonTextVariants({ variant })}>
-      <Pressable role="link" aria-selected={isActive || undefined} className={cn(buttonVariants({ variant, size }), className)} {...props} />
+      <Pressable role="link" aria-selected={isActive || undefined} aria-current={isActive ? "page" : undefined} className={cn(buttonVariants({ variant, size }), className)} {...props} />
     </TextClassContext.Provider>
   );
 }
