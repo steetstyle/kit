@@ -309,3 +309,140 @@ export function ChartStat({
     </div>
   );
 }
+
+/**
+ * Adds a trailing moving average of `key` over `window` rows to each row, as `as` (default `${key}Ort`).
+ * The first `window - 1` rows have no average (undefined), as in trading charts.
+ */
+export function movingAverage<T extends Record<string, unknown>>(data: T[], key: keyof T & string, window: number, as = `${key}Ort`): (T & Record<string, number | undefined>)[] {
+  return data.map((row, i) => {
+    if (i + 1 < window) return { ...row, [as]: undefined };
+    let sum = 0;
+    for (let j = i + 1 - window; j <= i; j++) sum += Number(data[j]![key]) || 0;
+    return { ...row, [as]: Math.round((sum / window) * 100) / 100 };
+  });
+}
+
+export type FunnelStep = { label: string; value: number };
+
+/** Conversion of each step against the first one and the loss from the step before; the largest absolute loss is marked. */
+export function funnelStats(steps: FunnelStep[]) {
+  const first = steps[0]?.value || 1;
+  const drops = steps.map((s, i) => (i ? steps[i - 1]!.value - s.value : 0));
+  const largest = drops.reduce((best, d, i) => (d > (drops[best] ?? 0) ? i : best), 0);
+  return steps.map((s, i) => ({
+    ...s,
+    share: s.value / first,
+    fromPrevious: i ? s.value / (steps[i - 1]!.value || 1) : 1,
+    drop: drops[i]!,
+    largest: i > 0 && i === largest,
+  }));
+}
+
+const pct = (v: number) => `%${(v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+
+/**
+ * A funnel as rows (Amplitude / Mixpanel style): each step's count, its conversion from the first step and the loss from
+ * the step before. The largest loss is marked in words and colour.
+ */
+export function FunnelSteps({
+  steps,
+  conversionLabel = "conversion",
+  dropLabel = "lost",
+  largestDropLabel = "Largest drop-off",
+  className,
+}: {
+  steps: FunnelStep[];
+  conversionLabel?: string;
+  dropLabel?: string;
+  largestDropLabel?: string;
+  className?: string;
+}) {
+  const rows = funnelStats(steps);
+  return (
+    <ol data-slot="funnel-steps" className={cn("flex flex-col gap-3", className)}>
+      {rows.map((r, i) => (
+        <li key={r.label} className="flex flex-col gap-1">
+          {i > 0 ? (
+            <span data-largest={r.largest || undefined} className={cn("text-caption tabular-nums", r.largest ? "text-on-surface-negative" : "text-on-surface-subtle")}>
+              ↓ {r.drop.toLocaleString("tr-TR")} {dropLabel} ({pct(1 - r.fromPrevious)}){r.largest ? ` · ${largestDropLabel}` : ""}
+            </span>
+          ) : null}
+          <div className="flex items-baseline justify-between gap-3 text-body">
+            <span className="text-on-surface">{r.label}</span>
+            <span className="text-on-surface tabular-nums">
+              {r.value.toLocaleString("tr-TR")} <span className="text-on-surface-subtle">· {pct(r.share)} {conversionLabel}</span>
+            </span>
+          </div>
+          <div
+            role="meter"
+            aria-label={r.label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(r.share * 100)}
+            className="h-2 overflow-hidden rounded-full bg-neutral-subtle"
+          >
+            <div className="h-full rounded-full bg-chart-1" style={{ width: `${r.share * 100}%` }} />
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+export type RetentionCohort = { label: string; size: number; values: (number | null)[] };
+
+/**
+ * A cohort retention table: one row per install cohort, one column per period, each cell the share (0–100) still active.
+ * Cell fill deepens with the share (chart-1 mixed into the surface, at most 45%, so the text keeps its contrast).
+ */
+export function RetentionGrid({
+  cohorts,
+  periods,
+  cohortLabel = "Cohort",
+  sizeLabel = "Users",
+  className,
+}: {
+  cohorts: RetentionCohort[];
+  periods: string[];
+  cohortLabel?: string;
+  sizeLabel?: string;
+  className?: string;
+}) {
+  return (
+    <div className={cn("overflow-x-auto", className)}>
+      <table data-slot="retention-grid" className="w-full border-separate border-spacing-0.5 text-caption tabular-nums">
+        <thead>
+          <tr>
+            <th scope="col" className="px-2 py-1 text-left font-medium text-on-surface-subtle">{cohortLabel}</th>
+            <th scope="col" className="px-2 py-1 text-right font-medium text-on-surface-subtle">{sizeLabel}</th>
+            {periods.map((p) => (
+              <th key={p} scope="col" className="px-2 py-1 text-center font-medium text-on-surface-subtle">{p}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {cohorts.map((c) => (
+            <tr key={c.label}>
+              <th scope="row" className="px-2 py-1 text-left font-medium text-on-surface">{c.label}</th>
+              <td className="px-2 py-1 text-right text-on-surface-subtle">{c.size.toLocaleString("tr-TR")}</td>
+              {periods.map((p, i) => {
+                const v = c.values[i];
+                return (
+                  <td
+                    key={p}
+                    className="rounded-sm px-2 py-1 text-center text-on-surface"
+                    // kit-allow: heat cell, the chart-1 role mixed into surface-1 in proportion to the value
+                    style={v == null ? undefined : { background: `color-mix(in oklab, var(--kit-chart-1) ${Math.round(v * 0.45)}%, var(--kit-surface-1))` }}
+                  >
+                    {v == null ? "" : `%${v}`}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}

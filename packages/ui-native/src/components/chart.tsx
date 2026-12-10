@@ -1,6 +1,6 @@
 import { themes } from "@kit/tokens/native/themes";
 import * as React from "react";
-import { type LayoutChangeEvent, Pressable, View } from "react-native";
+import { type LayoutChangeEvent, Platform, Pressable, ScrollView, View } from "react-native";
 import Svg, { Circle, G, Line as SvgLine, Path, Polygon, Rect, Text as SvgText } from "react-native-svg";
 import { cn, focusRing } from "../lib/utils";
 import { Text } from "./text";
@@ -230,7 +230,7 @@ export function Candlestick(_props: { open?: string; high?: string; low?: string
   return null;
 }
 
-type Datum = Record<string, string | number>;
+type Datum = Record<string, string | number | null | undefined>;
 
 interface CartesianProps {
   data?: Datum[];
@@ -238,6 +238,8 @@ interface CartesianProps {
   layout?: "horizontal" | "vertical";
   /** Accepted for the same API as web; the chart is always exposed as one labelled group with a press target per category. */
   accessibilityLayer?: boolean;
+  /** Accepted for the same API as web: stacks always grow up from zero for positive values and down for negative ones. */
+  stackOffset?: "sign";
   children?: React.ReactNode;
 }
 
@@ -293,10 +295,12 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   const scatterMode = scatters.length > 0;
   const points: Datum[] = scatterMode ? scatters.flatMap((sc) => sc.data ?? data) : data;
 
-  // Stacked series add up per category; the stack's running total is the base of the next segment.
+  // Stacked series add up per category; the stack's running total is the base of the next segment. Positive and
+  // negative values keep separate totals, so a negative series hangs below zero (Recharts stackOffset="sign").
   const stackBase = new Map<string, number[]>();
   const base = (stackId: string | undefined, key: string, i: number, v: number) => {
     if (!stackId) return [0, v] as const;
+    stackId = `${stackId}:${v < 0 ? "-" : "+"}`;
     const arr = stackBase.get(stackId) ?? data.map(() => 0);
     const from = arr[i]!;
     arr[i] = from + v;
@@ -310,7 +314,7 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   const xKey = xAxis?.dataKey ?? "x";
   const values = [
     ...[...stacked.values()].flatMap((arr) => arr.map(([, t]) => t)),
-    ...lines.flatMap((l) => data.map((d) => num(d[l.dataKey]))),
+    ...lines.flatMap((l) => data.filter((d) => d[l.dataKey] != null).map((d) => num(d[l.dataKey]))),
     ...(candle ? data.flatMap((d) => [num(d[ck.low]), num(d[ck.high])]) : []),
     ...(scatterMode ? points.map((d) => num(d[yKey])) : []),
     ...refs.filter((r) => r.y != null).map((r) => r.y!),
@@ -322,6 +326,13 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   let lo = typeof yAxis?.domain?.[0] === "number" ? yAxis.domain[0] : auto ? dataMin - spread * 0.05 : Math.min(0, dataMin);
   let hi = typeof yAxis?.domain?.[1] === "number" ? yAxis.domain[1] : auto ? dataMax + spread * 0.05 : niceMax(dataMax);
   if (hi === lo) hi = lo + 1;
+  // Values below zero (a lifecycle's dormant users): round both ends to a nice step so zero is a tick.
+  let tickStep = 0;
+  if (!auto && yAxis?.domain == null && dataMin < 0) {
+    tickStep = niceMax((dataMax - dataMin) / 5);
+    lo = Math.floor(dataMin / tickStep) * tickStep;
+    hi = Math.ceil(dataMax / tickStep) * tickStep;
+  }
 
   const legendHeight = legend ? 28 : 0;
   const yAxisW = yAxis && !yAxis.hide ? (yAxis.width ?? 40) : 0;
@@ -355,8 +366,8 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   const payload = (i: number): Payload[] => {
     const d = data[i]!;
     if (candle)
-      return [ck.open, ck.high, ck.low, ck.close].map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k], color: resolve(num(d[ck.close]) >= num(d[ck.open]) ? ck.upColor : ck.downColor) }));
-    return seriesKeys.map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k], color: colorOfKey(k) }));
+      return [ck.open, ck.high, ck.low, ck.close].map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k] ?? "–", color: resolve(num(d[ck.close]) >= num(d[ck.open]) ? ck.upColor : ck.downColor) }));
+    return seriesKeys.map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k] ?? "–", color: colorOfKey(k) }));
   };
   const describe = (d: Datum, i: number) =>
     candle
@@ -365,7 +376,9 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
 
   const groups = bars.reduce<string[]>((acc, b) => (acc.includes(b.stackId ?? b.dataKey) ? acc : [...acc, b.stackId ?? b.dataKey]), []);
   const barW = Math.min(40, (band * 0.7) / Math.max(1, groups.length));
-  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
+  const ticks = tickStep
+    ? Array.from({ length: Math.round((hi - lo) / tickStep) + 1 }, (_, k) => lo + k * tickStep)
+    : [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
   const yTick = (v: number, i: number) => (yAxis?.tickFormatter ? yAxis.tickFormatter(v, i) : fmt(v));
 
   return (
@@ -408,12 +421,12 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
             return stacked.get(b.dataKey)!.map(([from, to], i) => {
               const off = barW * gi - (barW * groups.length) / 2;
               if (horizontalBars) {
-                const x0 = v2p(from);
-                const len = v2p(to) - x0;
+                const x0 = Math.min(v2p(from), v2p(to));
+                const len = Math.abs(v2p(to) - v2p(from));
                 return <Rect key={`${b.dataKey}-${i}`} x={x0} y={c2p(i) + off + 1} width={Math.max(0, len)} height={Math.max(1, barW - 2)} rx={Math.min(b.radius ?? 0, barW / 2, len)} fill={color} />;
               }
-              const y0 = v2p(to);
-              const len = v2p(from) - y0;
+              const y0 = Math.min(v2p(to), v2p(from));
+              const len = Math.abs(v2p(from) - v2p(to));
               return <Rect key={`${b.dataKey}-${i}`} x={c2p(i) + off + 1} y={y0} width={Math.max(1, barW - 2)} height={Math.max(0, len)} rx={Math.min(b.radius ?? 0, barW / 2, len)} fill={color} />;
             });
           })}
@@ -433,12 +446,14 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
               })
             : null}
           {lines.map((l) => {
-            const pts = data.map((d, i) => [c2p(i), v2p(num(d[l.dataKey]))] as const);
+            // Rows without a value (a moving average's first days) are skipped, not drawn at zero.
+            const at = data.flatMap((d, i) => (d[l.dataKey] == null ? [] : [i]));
+            const pts = at.map((i) => [c2p(i), v2p(num(data[i]![l.dataKey]))] as const);
             const color = resolve(l.stroke);
             return (
               <G key={l.dataKey}>
                 <Path d={curve(pts, l.type)} stroke={color} strokeWidth={l.strokeWidth ?? 2} strokeDasharray={l.strokeDasharray} fill="none" strokeLinecap="round" />
-                {pts.map(([px, py], i) => (l.dot === false && active !== i ? null : <Circle key={i} cx={px} cy={py} r={active === i ? 4 : 3} fill={color} />))}
+                {pts.map(([px, py], k) => (l.dot === false && active !== at[k] ? null : <Circle key={k} cx={px} cy={py} r={active === at[k] ? 4 : 3} fill={color} />))}
               </G>
             );
           })}
@@ -592,12 +607,13 @@ export function PieChart({ children }: { children?: React.ReactNode; accessibili
               fill={colorOf(d, i)}
               stroke={resolve("surface-1")}
               strokeWidth={1}
-              onPress={() => setActive((cur) => (cur === i ? null : i))}
+              // react-native-svg on web cannot take press handlers; there the slice buttons below take the press.
+              onPress={Platform.OS === "web" ? undefined : () => setActive((cur) => (cur === i ? null : i))}
             />
           ))}
         </Svg>
-        {/* Keyboard and screen-reader targets, one per slice; pointers press the slices themselves. */}
-        <View className="absolute flex-row" style={{ left: 0, top: 0, width: w, height: h }} pointerEvents="none">
+        {/* Keyboard and screen-reader targets, one per slice; on iOS and Android pointers press the slices themselves. */}
+        <View className="absolute flex-row" style={{ left: 0, top: 0, width: w, height: h }} pointerEvents={Platform.OS === "web" ? "box-none" : "none"}>
           {slices.map(({ d, i }) => (
             <Pressable
               key={i}
@@ -815,5 +831,141 @@ export function ChartStat({
         </View>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * Adds a trailing moving average of `key` over `window` rows to each row, as `as` (default `${key}Ort`).
+ * The first `window - 1` rows have no average (undefined), as in trading charts.
+ */
+export function movingAverage<T extends Record<string, unknown>>(data: T[], key: keyof T & string, window: number, as = `${key}Ort`): (T & Record<string, number | undefined>)[] {
+  return data.map((row, i) => {
+    if (i + 1 < window) return { ...row, [as]: undefined };
+    let sum = 0;
+    for (let j = i + 1 - window; j <= i; j++) sum += Number(data[j]![key]) || 0;
+    return { ...row, [as]: Math.round((sum / window) * 100) / 100 };
+  });
+}
+
+export type FunnelStep = { label: string; value: number };
+
+/** Conversion of each step against the first one and the loss from the step before; the largest absolute loss is marked. */
+export function funnelStats(steps: FunnelStep[]) {
+  const first = steps[0]?.value || 1;
+  const drops = steps.map((s, i) => (i ? steps[i - 1]!.value - s.value : 0));
+  const largest = drops.reduce((best, d, i) => (d > (drops[best] ?? 0) ? i : best), 0);
+  return steps.map((s, i) => ({
+    ...s,
+    share: s.value / first,
+    fromPrevious: i ? s.value / (steps[i - 1]!.value || 1) : 1,
+    drop: drops[i]!,
+    largest: i > 0 && i === largest,
+  }));
+}
+
+const pct = (v: number) => `%${(v * 100).toLocaleString("tr-TR", { maximumFractionDigits: 1 })}`;
+
+/** A funnel as rows: count, conversion from the first step, loss from the step before; the largest loss is marked (see web). */
+export function FunnelSteps({
+  steps,
+  conversionLabel = "conversion",
+  dropLabel = "lost",
+  largestDropLabel = "Largest drop-off",
+  className,
+}: {
+  steps: FunnelStep[];
+  conversionLabel?: string;
+  dropLabel?: string;
+  largestDropLabel?: string;
+  className?: string;
+}) {
+  const rows = funnelStats(steps);
+  return (
+    <View role="list" className={cn("gap-3", className)}>
+      {rows.map((r, i) => (
+        <View key={r.label} role="listitem" className="gap-1">
+          {i > 0 ? (
+            <Text className={cn("text-caption", r.largest ? "text-on-surface-negative" : "text-on-surface-subtle")}>
+              ↓ {r.drop.toLocaleString("tr-TR")} {dropLabel} ({pct(1 - r.fromPrevious)}){r.largest ? ` · ${largestDropLabel}` : ""}
+            </Text>
+          ) : null}
+          <View className="flex-row items-baseline justify-between gap-3">
+            <Text className="text-body text-on-surface">{r.label}</Text>
+            <Text className="text-body text-on-surface">
+              {r.value.toLocaleString("tr-TR")} <Text className="text-on-surface-subtle">· {pct(r.share)} {conversionLabel}</Text>
+            </Text>
+          </View>
+          <View
+            role="meter"
+            aria-label={r.label}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={Math.round(r.share * 100)}
+            className="h-2 overflow-hidden rounded-full bg-neutral-subtle"
+          >
+            <View className="h-full rounded-full bg-chart-1" style={{ width: `${r.share * 100}%` }} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+export type RetentionCohort = { label: string; size: number; values: (number | null)[] };
+
+/** A cohort retention table; each cell mixes chart-1 into surface-1 in proportion to its share, at most 45% (see web). */
+export function RetentionGrid({
+  cohorts,
+  periods,
+  cohortLabel = "Cohort",
+  sizeLabel = "Users",
+  className,
+}: {
+  cohorts: RetentionCohort[];
+  periods: string[];
+  cohortLabel?: string;
+  sizeLabel?: string;
+  className?: string;
+}) {
+  const { theme, resolvedMode } = useTheme();
+  const vars = themes[theme][resolvedMode] as Record<string, string>;
+  // kit-allow: fallback triplet when a theme lacks the role
+  const channels = (role: string) => (vars[`--kit-${role}`] ?? "0 0 0").trim().split(/\s+/).map(Number);
+  const [a, b] = [channels("chart-1"), channels("surface-1")];
+  // kit-allow: heat cell, the chart-1 role mixed into surface-1 in proportion to the value
+  const mix = (v: number) => `rgb(${a.map((x, k) => Math.round(x * (v * 0.0045) + b[k]! * (1 - v * 0.0045))).join(",")})`;
+  const cell = "w-14 rounded-sm px-1 py-1";
+  return (
+    <ScrollView horizontal className={className}>
+      <View role="table" className="gap-0.5">
+        <View role="row" className="flex-row gap-0.5">
+          <Text role="columnheader" className={cn(cell, "w-20 text-caption text-on-surface-subtle")}>{cohortLabel}</Text>
+          <Text role="columnheader" className={cn(cell, "text-right text-caption text-on-surface-subtle")}>{sizeLabel}</Text>
+          {periods.map((p) => (
+            <Text key={p} role="columnheader" className={cn(cell, "text-center text-caption text-on-surface-subtle")}>{p}</Text>
+          ))}
+        </View>
+        {cohorts.map((c) => (
+          <View key={c.label} role="row" className="flex-row gap-0.5">
+            <Text role="rowheader" className={cn(cell, "w-20 text-caption")}>{c.label}</Text>
+            <Text role="cell" className={cn(cell, "text-right text-caption text-on-surface-subtle")}>{c.size.toLocaleString("tr-TR")}</Text>
+            {periods.map((p, i) => {
+              const v = c.values[i];
+              return (
+                <Text
+                  key={p}
+                  role="cell"
+                  aria-label={v == null ? undefined : `${c.label}, ${p}: %${v}`}
+                  className={cn(cell, "text-center text-caption")}
+                  style={v == null ? undefined : { backgroundColor: mix(v) }}
+                >
+                  {v == null ? "" : `%${v}`}
+                </Text>
+              );
+            })}
+          </View>
+        ))}
+      </View>
+    </ScrollView>
   );
 }

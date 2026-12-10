@@ -16,6 +16,9 @@ import {
   ComposedChart,
   Funnel,
   FunnelChart,
+  FunnelSteps,
+  movingAverage,
+  RetentionGrid,
   LabelList,
   Line,
   LineChart,
@@ -35,6 +38,14 @@ import {
 import {
   CHANNELS,
   channelConfig,
+  DEPTH,
+  depthConfig,
+  FUNNEL_STEPS,
+  LIFECYCLE,
+  lifecycleConfig,
+  maConfig,
+  RETENTION,
+  RETENTION_PERIODS,
   FUNNEL,
   funnelConfig,
   KPIS,
@@ -278,17 +289,20 @@ export const FunnelStory: StoryObj = {
   play: async ({ canvasElement }) => filledWith(canvasElement, ".recharts-funnel-trapezoid path", "chart-1"),
 };
 
+const PRICES_MA = movingAverage(PRICES, "close", 3);
+
 export const Trading: StoryObj = {
-  name: "Trading (candles and volume)",
+  name: "Trading (candles, moving average, volume)",
   render: () => (
     <div className="flex max-w-3xl flex-col gap-2">
-      <ChartContainer config={pricesConfig} className="h-72 w-full" role="img" aria-label="KITAŞ hisse fiyatı, mum grafik">
-        <ComposedChart data={PRICES} accessibilityLayer>
+      <ChartContainer config={{ ...pricesConfig, ...maConfig }} className="h-72 w-full" role="img" aria-label="KITAŞ hisse fiyatı, mum grafik ve 3 günlük ortalama">
+        <ComposedChart data={PRICES_MA} accessibilityLayer>
           <CartesianGrid vertical={false} />
           <XAxis dataKey="gun" tickLine={false} axisLine={false} />
           <YAxis domain={["auto", "auto"]} orientation="right" tickLine={false} axisLine={false} width={40} />
           <ChartTooltip content={<ChartTooltipContent />} />
           <Candlestick />
+          <Line dataKey="closeOrt" stroke="var(--color-closeOrt)" strokeWidth={2} dot={false} connectNulls />
           <ReferenceLine y={42.5} strokeDasharray="4 4" label="Ortalama ₺42,5" />
         </ComposedChart>
       </ChartContainer>
@@ -311,5 +325,89 @@ export const Trading: StoryObj = {
     await filledWith(canvasElement, '[data-slot="candle"][data-direction="up"] rect', "chart-up");
     // kit-allow: DOM query selector, not a class
     await filledWith(canvasElement, '[data-slot="candle"][data-direction="down"] rect', "chart-down");
+    // The moving average starts on day 3: (41,8 + 40,4 + 41,6) / 3 on day 4 is 41,27.
+    await expect(PRICES_MA[1]!.closeOrt).toBeUndefined();
+    await expect(PRICES_MA[3]!.closeOrt).toBe(41.27);
+    await filledWith(canvasElement, ".recharts-line-curve", "chart-4", "stroke");
+  },
+};
+
+export const OrderBookDepth: StoryObj = {
+  name: "Trading (order book depth)",
+  render: () => (
+    <ChartContainer config={depthConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Emir defteri derinliği: alış ve satış">
+      <AreaChart data={DEPTH} accessibilityLayer>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="fiyat" tickLine={false} axisLine={false} />
+        <YAxis tickLine={false} axisLine={false} width={40} />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <ChartLegend content={<ChartLegendContent />} />
+        <Area dataKey="alis" type="step" fill="var(--color-alis)" stroke="var(--color-alis)" fillOpacity={0.25} />
+        <Area dataKey="satis" type="step" fill="var(--color-satis)" stroke="var(--color-satis)" fillOpacity={0.25} />
+      </AreaChart>
+    </ChartContainer>
+  ),
+  play: async ({ canvasElement }) => {
+    await filledWith(canvasElement, ".recharts-area-curve", "chart-up", "stroke");
+    await waitFor(() => expect(within(canvasElement).getByText("Satış")).toBeVisible());
+  },
+};
+
+export const FunnelConversion: StoryObj = {
+  name: "Funnel (conversion and drop-off)",
+  render: () => (
+    <FunnelSteps
+      steps={FUNNEL_STEPS}
+      conversionLabel="dönüşüm"
+      dropLabel="kişi ayrıldı"
+      largestDropLabel="En büyük kayıp"
+      className="w-full max-w-xl"
+    />
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const meters = c.getAllByRole("meter");
+    await expect(meters).toHaveLength(5);
+    // Ürün sayfası: 6420 of 12840 is half.
+    await expect(meters[1]).toHaveAttribute("aria-valuenow", "50");
+    // The largest absolute loss is Ziyaret → Ürün sayfası (6420), marked in words.
+    await expect(c.getByText(/6\.420 kişi ayrıldı .*En büyük kayıp/)).toBeVisible();
+  },
+};
+
+export const Retention: StoryObj = {
+  name: "Retention (cohorts)",
+  render: () => (
+    <RetentionGrid cohorts={RETENTION} periods={RETENTION_PERIODS} cohortLabel="Kurulum haftası" sizeLabel="Kullanıcı" className="max-w-2xl" />
+  ),
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    await expect(c.getByRole("columnheader", { name: "Hafta 4" })).toBeVisible();
+    await expect(c.getAllByRole("row")).toHaveLength(RETENTION.length + 1);
+    await expect(c.getByRole("rowheader", { name: "11 Kas" })).toBeVisible();
+  },
+};
+
+export const Lifecycle: StoryObj = {
+  name: "Lifecycle (new, returning, dormant)",
+  render: () => (
+    <ChartContainer config={lifecycleConfig} className="h-72 w-full max-w-2xl" role="img" aria-label="Haftalık kullanıcı yaşam döngüsü">
+      <BarChart data={LIFECYCLE} stackOffset="sign" accessibilityLayer>
+        <CartesianGrid vertical={false} />
+        <XAxis dataKey="hafta" tickLine={false} axisLine={false} />
+        <YAxis tickLine={false} axisLine={false} width={44} />
+        <ReferenceLine y={0} />
+        <ChartTooltip content={<ChartTooltipContent />} />
+        <ChartLegend content={<ChartLegendContent />} />
+        <Bar dataKey="yeni" stackId="a" fill="var(--color-yeni)" />
+        <Bar dataKey="geriDonen" stackId="a" fill="var(--color-geriDonen)" />
+        <Bar dataKey="uyanan" stackId="a" fill="var(--color-uyanan)" />
+        <Bar dataKey="kaybedilen" stackId="a" fill="var(--color-kaybedilen)" />
+      </BarChart>
+    </ChartContainer>
+  ),
+  play: async ({ canvasElement }) => {
+    await waitFor(() => expect(within(canvasElement).getByText("Kaybedilen")).toBeVisible());
+    await filledWith(canvasElement, ".recharts-bar-rectangle path", "chart-1");
   },
 };

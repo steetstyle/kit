@@ -11,7 +11,7 @@
   "calendar": "Month grid to pick a day or a date range; arrows and keyboard move between days; locale sets day and month names.",
   "card": "Surface with header (title, description, action), content and footer; padding follows density.",
   "carousel": "Slides you swipe or step through with previous / next buttons; horizontal or vertical.",
-  "chart": "Charts on token roles (chart-1 … chart-5, chart-up / chart-down): bar (stacked, horizontal), line, area, composed, pie / donut, radar, scatter, funnel, OHLC candles (Candlestick), Sparkline and ChartStat KPI cards; themed tooltip and legend. Same names on web (Recharts) and native (SVG).",
+  "chart": "Charts on token roles (chart-1 … chart-5, chart-up / chart-down): bar (stacked, horizontal), line, area, composed, pie / donut, radar, scatter, funnel, OHLC candles (Candlestick), Sparkline and ChartStat KPI cards, FunnelSteps (conversion and drop-off), RetentionGrid (cohorts), movingAverage; themed tooltip and legend. Same names on web (Recharts) and native (SVG).",
   "chat": "Assistant-style chat: ChatThread, user bubble / assistant reading text (ChatMessage, ChatMessageContent), message actions, typing dots, the prompt box (ChatComposer: Enter sends, stop while running, stacked or inline layout), the bar under it (ChatComposerBar), the new-chat greeting and a disclaimer.",
   "checkbox": "16px box with a 24px hit area; checked and indeterminate.",
   "collapsible": "Shows and hides one region behind a trigger (Radix Collapsible).",

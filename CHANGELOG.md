@@ -4,6 +4,14 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **Analytics and trading tools** on web and native, with the same API:
+  - `FunnelSteps`: one row per step with its count, its conversion from the first step and the loss from the step before. The largest loss is marked in words and colour.
+  - `RetentionGrid`: a cohort retention table. Each cell is shaded with chart-1, more strongly for a higher share, and keeps its text contrast.
+  - `movingAverage(data, key, window)` adds a trailing average to each row for trading charts.
+  - Stacked bars take `stackOffset="sign"`, so a negative series (dormant users in a lifecycle chart) hangs below zero.
+  - Native lines skip rows that have no value.
+  - New stories: order book depth (step areas), lifecycle, funnel conversion and drop-off, retention, and a moving average on the candle chart.
+  - Shared data in `@kit/examples/data`.
 - **Chart covers analytics, statistics, funnels and trading** on web and native. `@kit/ui` now exports the chart types under the same names as `@kit/ui-native` (`BarChart`, `LineChart`, `AreaChart`, `ComposedChart`, `ScatterChart`, `PieChart`, `RadarChart`, `FunnelChart` and their parts `Bar`, `Line`, `Area`, `Scatter`, `Pie`, `Cell`, `Radar`, `PolarGrid`, `PolarAngleAxis`, `Funnel`, `LabelList`, `XAxis`, `YAxis`, `CartesianGrid`, `ReferenceLine`), so one import works on both. Native draws them all with react-native-svg: stacked and horizontal bars, stacked areas, reference lines, a Y axis with `domain`, scatter, pie / donut, radar and funnel. New on both platforms: `Candlestick` (OHLC candles in a `ComposedChart`), `Sparkline` and `ChartStat` (KPI card with value, change in words and colour, and a sparkline). New roles `chart-up` and `chart-down` (3:1 on `surface-1` in every theme and mode). Shared synthetic data in `@kit/examples/data`.
 - Fix: web chart colours. `ChartContainer` pointed series at `--color-chart-N`, which Tailwind 4 does not emit unless a utility uses it, so series could paint black. Series now use the token variables (`--kit-chart-N`) and the stories check each mark's computed colour. Legends and tooltips name pie slices and funnel stages by their `nameKey` value.
 - Storybook: "Conversation (phone width)" is gone; its check (a one-line composer at phone width) is now `Patterns/Prompt box › Thread · phone width`. Stories no longer pin dark mode: the toolbar and the story matrix run every story in both modes.

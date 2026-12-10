@@ -276,11 +276,20 @@ export const cases = [
     assert.equal(await slice.getAttribute("aria-pressed"), "true");
     await visible(text(page, "Mağaza").first());
     // Candles: a press target per day reads the four prices.
-    const day = page.getByRole("button", { name: /^3 Ara: Açılış 41.8, En yüksek 42.2, En düşük 40.1, Kapanış 40.4/ });
+    const day = page.getByRole("button", { name: /^3 Ara: Açılış 41.8, En yüksek 42.2, En düşük 40.1, Kapanış 40.4/ }).first();
     await day.click(T);
     await visible(text(page, "Kapanış").last());
     // The funnel is one labelled image listing its stages.
     await visible(page.getByRole("img", { name: /Ziyaret: 12840, Ürün sayfası: 6420/ }));
+  } },
+  { id: "analytics tools: funnel steps, retention, lifecycle", covers: ["chart"], run: async ({ page }) => {
+    await text(page, "Analitik araçları").scrollIntoViewIfNeeded();
+    const meters = page.getByRole("meter");
+    assert.equal(await meters.count(), 5);
+    assert.equal(await page.getByRole("meter", { name: "Ürün sayfası" }).getAttribute("aria-valuenow"), "50");
+    await visible(text(page, /6\.420 kişi ayrıldı .*En büyük kayıp/));
+    await visible(page.getByLabel("11 Kas, Hafta 1: %45"));
+    await visible(text(page, "Kaybedilen").first());
   } },
   { id: "aspect ratio keeps 16 / 9", covers: ["aspect-ratio"], run: async ({ page }) => {
     const box = await text(page, "16 / 9").locator("xpath=..").boundingBox();

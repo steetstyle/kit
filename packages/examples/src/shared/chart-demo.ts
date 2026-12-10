@@ -83,3 +83,47 @@ export const KPIS = [
   { label: "İade oranı", value: "%3,2", delta: -0.8, trend: [4.4, 4.1, 3.9, 3.8, 3.5, 3.4, 3.2] },
   { label: "Dönüşüm", value: "%7,5", delta: -1.6, trend: [8.4, 8.1, 8.3, 7.9, 7.7, 7.6, 7.5] },
 ];
+
+/** Checkout funnel as plain steps, for FunnelSteps. */
+export const FUNNEL_STEPS = FUNNEL.map((f) => ({ label: funnelConfig[f.adim as keyof typeof funnelConfig].label, value: f.kisi }));
+
+/** Weekly install cohorts: share of users still active (%) after 0–4 weeks; later weeks have not happened yet. */
+export const RETENTION_PERIODS = ["Hafta 0", "Hafta 1", "Hafta 2", "Hafta 3", "Hafta 4"];
+export const RETENTION = [
+  { label: "4 Kas", size: 1240, values: [100, 42, 31, 26, 23] },
+  { label: "11 Kas", size: 1385, values: [100, 45, 33, 28, null] },
+  { label: "18 Kas", size: 1172, values: [100, 39, 29, null, null] },
+  { label: "25 Kas", size: 1460, values: [100, 47, null, null, null] },
+  { label: "2 Ara", size: 1518, values: [100, null, null, null, null] },
+];
+
+/** Active users by lifecycle per week: new, returning and resurrecting add up; dormant users count below zero. */
+export const LIFECYCLE = [
+  { hafta: "1. hafta", yeni: 420, geriDonen: 1180, uyanan: 96, kaybedilen: -310 },
+  { hafta: "2. hafta", yeni: 465, geriDonen: 1240, uyanan: 88, kaybedilen: -342 },
+  { hafta: "3. hafta", yeni: 398, geriDonen: 1275, uyanan: 121, kaybedilen: -298 },
+  { hafta: "4. hafta", yeni: 512, geriDonen: 1302, uyanan: 104, kaybedilen: -365 },
+  { hafta: "5. hafta", yeni: 488, geriDonen: 1356, uyanan: 117, kaybedilen: -331 },
+];
+export const lifecycleConfig = {
+  yeni: { label: "Yeni", color: "chart-1" },
+  geriDonen: { label: "Geri dönen", color: "chart-3" },
+  uyanan: { label: "Yeniden gelen", color: "chart-4" },
+  kaybedilen: { label: "Kaybedilen", color: "chart-2" },
+} satisfies ChartConfig;
+
+/** Cumulative order book around a ₺43,50 mid price: bids (alış) left of it, asks (satış) right of it, in thousand shares. */
+export const DEPTH = [
+  { fiyat: "43,00", alis: 182, satis: 0 },
+  { fiyat: "43,10", alis: 141, satis: 0 },
+  { fiyat: "43,20", alis: 104, satis: 0 },
+  { fiyat: "43,30", alis: 66, satis: 0 },
+  { fiyat: "43,40", alis: 28, satis: 0 },
+  { fiyat: "43,60", alis: 0, satis: 34 },
+  { fiyat: "43,70", alis: 0, satis: 71 },
+  { fiyat: "43,80", alis: 0, satis: 118 },
+  { fiyat: "43,90", alis: 0, satis: 152 },
+  { fiyat: "44,00", alis: 0, satis: 199 },
+];
+export const depthConfig = { alis: { label: "Alış", color: "chart-up" }, satis: { label: "Satış", color: "chart-down" } } satisfies ChartConfig;
+export const maConfig = { closeOrt: { label: "3 günlük ortalama", color: "chart-4" } } satisfies ChartConfig;

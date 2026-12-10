@@ -189,6 +189,9 @@ import {
   ScatterChart,
   Sparkline,
   YAxis,
+  FunnelSteps,
+  movingAverage,
+  RetentionGrid,
   AspectRatio,
   Collapsible,
   CollapsibleContent,
@@ -200,6 +203,7 @@ import {
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
+import { DEPTH, depthConfig, FUNNEL_STEPS, LIFECYCLE, lifecycleConfig, maConfig, RETENTION, RETENTION_PERIODS } from "../shared/chart-demo";
 import { CHANNELS, channelConfig, FUNNEL, funnelConfig, KPIS, MONTHLY, monthlyConfig, ORDERS as BASKETS, ordersConfig, PRICES, pricesConfig, SKILLS, skillsConfig } from "../shared/chart-demo";
 import { ScrollView, View } from "react-native";
 
@@ -489,6 +493,7 @@ export function Showcase() {
       <ShellExtras />
       <ChartExtras />
       <ChartFamilies />
+      <AnalyticsTools />
       <BasicsExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
@@ -830,6 +835,58 @@ function ChartFamilies() {
             <Candlestick />
             <ReferenceLine y={42.5} label="Ortalama ₺42,5" />
           </ComposedChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
+const PRICES_MA = movingAverage(PRICES, "close", 3);
+
+/** Product analytics and trading tools: conversion funnel, cohort retention, lifecycle, moving average, order book depth. */
+function AnalyticsTools() {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Analitik araçları</CardTitle>
+        <CardDescription>Dönüşüm, kohort tutma, yaşam döngüsü ve emir defteri.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <FunnelSteps steps={FUNNEL_STEPS} conversionLabel="dönüşüm" dropLabel="kişi ayrıldı" largestDropLabel="En büyük kayıp" />
+        <RetentionGrid cohorts={RETENTION} periods={RETENTION_PERIODS} cohortLabel="Kurulum haftası" sizeLabel="Kullanıcı" />
+        <ChartContainer config={lifecycleConfig} className="h-64">
+          <BarChart data={LIFECYCLE} stackOffset="sign" accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="hafta" tickFormatter={(v: string) => v.slice(0, 2)} />
+            <YAxis width={40} />
+            <ReferenceLine y={0} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Bar dataKey="yeni" stackId="a" fill="var(--color-yeni)" />
+            <Bar dataKey="geriDonen" stackId="a" fill="var(--color-geriDonen)" />
+            <Bar dataKey="uyanan" stackId="a" fill="var(--color-uyanan)" />
+            <Bar dataKey="kaybedilen" stackId="a" fill="var(--color-kaybedilen)" />
+          </BarChart>
+        </ChartContainer>
+        <ChartContainer config={{ ...pricesConfig, ...maConfig }} className="h-64">
+          <ComposedChart data={PRICES_MA} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="gun" tickLine={false} axisLine={false} />
+            <YAxis domain={["auto", "auto"]} orientation="right" width={40} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Candlestick />
+            <Line dataKey="closeOrt" stroke="var(--color-closeOrt)" strokeWidth={2} dot={false} />
+          </ComposedChart>
+        </ChartContainer>
+        <ChartContainer config={depthConfig} className="h-56">
+          <AreaChart data={DEPTH} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="fiyat" tickFormatter={(v: string) => v.slice(3)} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Area dataKey="alis" type="step" fill="var(--color-alis)" stroke="var(--color-alis)" />
+            <Area dataKey="satis" type="step" fill="var(--color-satis)" stroke="var(--color-satis)" />
+          </AreaChart>
         </ChartContainer>
       </CardContent>
     </Card>
