@@ -1,13 +1,13 @@
 import { themes } from "@kit/tokens/native/themes";
 import * as React from "react";
 import { type LayoutChangeEvent, Pressable, View } from "react-native";
-import Svg, { Line as SvgLine, Path, Rect, Text as SvgText, Circle } from "react-native-svg";
-import { cn } from "../lib/utils";
+import Svg, { Circle, G, Line as SvgLine, Path, Polygon, Rect, Text as SvgText } from "react-native-svg";
+import { cn, focusRing } from "../lib/utils";
 import { Text } from "./text";
 import { useTheme } from "./theme-provider";
 
-/** Chart colours are token roles (chart-1 … chart-5), never raw colours. */
-export type ChartColor = "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5";
+/** Chart colours are token roles (chart-1 … chart-5, chart-up / chart-down for rising and falling values), never raw colours. */
+export type ChartColor = "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-up" | "chart-down";
 
 export type ChartConfig = Record<
   string,
@@ -109,7 +109,8 @@ export function ChartTooltipContent({
     <View className={cn("min-w-32 gap-1.5 rounded-md bg-surface-popover px-2.5 py-1.5 shadow-overlay", className)}>
       {!hideLabel && label != null ? <Text variant="label">{label}</Text> : null}
       {payload.map((item) => {
-        const key = String(item.dataKey ?? item.name ?? "value");
+        // A pie slice or funnel stage is named by its nameKey value ("web"), not by the shared dataKey ("pay").
+        const key = [item.name, item.dataKey].map((k) => (k == null ? undefined : String(k))).find((k) => k && k in config) ?? String(item.dataKey ?? item.name ?? "value");
         const name = String(config[key]?.label ?? item.name ?? key);
         return (
           <View key={key} className="flex-row items-center gap-2">
@@ -135,7 +136,7 @@ export function ChartLegendContent({ payload, className, hideIcon = false }: { p
   return (
     <View className={cn("flex-row items-center justify-center gap-4 pt-3", className)}>
       {payload.map((item) => {
-        const key = String(item.dataKey ?? item.value ?? "value");
+        const key = [item.value, item.dataKey].map((k) => (k == null ? undefined : String(k))).find((k) => k && k in config) ?? String(item.dataKey ?? item.value ?? "value");
         const entry = config[key];
         const Icon = entry?.icon;
         return (
@@ -151,25 +152,91 @@ export function ChartLegendContent({ payload, className, hideIcon = false }: { p
   );
 }
 
-// Parts that only describe the chart; BarChart / LineChart read their props.
+// Parts that only describe the chart; the chart types read their props (the same props Recharts takes on web).
+type Stroke = { stroke?: string; strokeWidth?: number; strokeDasharray?: string };
 export function CartesianGrid(_props: { vertical?: boolean; horizontal?: boolean }) {
   return null;
 }
-export function XAxis(_props: { dataKey: string; tickLine?: boolean; axisLine?: boolean; tickFormatter?: (value: any, index: number) => string }) {
+export function XAxis(_props: {
+  dataKey?: string;
+  type?: "category" | "number";
+  tickLine?: boolean;
+  axisLine?: boolean;
+  hide?: boolean;
+  tickFormatter?: (value: any, index: number) => string;
+}) {
   return null;
 }
-export function Bar(_props: { dataKey: string; fill?: string; radius?: number }) {
+export function YAxis(_props: {
+  dataKey?: string;
+  type?: "category" | "number";
+  /** [min, max]; "auto" fits the data (prices), a number fixes the end. Default [0, nice max]. */
+  domain?: [number | "auto", number | "auto"];
+  tickLine?: boolean;
+  axisLine?: boolean;
+  hide?: boolean;
+  width?: number;
+  orientation?: "left" | "right";
+  tickFormatter?: (value: any, index: number) => string;
+}) {
   return null;
 }
-export function Line(_props: { dataKey: string; stroke?: string; strokeWidth?: number; type?: "monotone" | "linear"; dot?: boolean }) {
+export function Bar(_props: { dataKey: string; fill?: string; radius?: number; stackId?: string }) {
+  return null;
+}
+export function Line(_props: { dataKey: string; stroke?: string; strokeWidth?: number; type?: "monotone" | "linear" | "step"; dot?: boolean; strokeDasharray?: string }) {
+  return null;
+}
+export function Area(_props: { dataKey: string; fill?: string; stroke?: string; fillOpacity?: number; stackId?: string; type?: "monotone" | "linear" | "step" }) {
+  return null;
+}
+export function Scatter(_props: { data?: Datum[]; fill?: string; name?: string }) {
+  return null;
+}
+export function ReferenceLine(_props: Stroke & { y?: number; x?: string | number; label?: string }) {
+  return null;
+}
+export function Cell(_props: { fill?: string }) {
+  return null;
+}
+export function LabelList(_props: { dataKey?: string; position?: "right" | "center" | "inside" | "top" }) {
+  return null;
+}
+export function PolarGrid(_props: Record<string, never>) {
+  return null;
+}
+export function PolarAngleAxis(_props: { dataKey: string }) {
+  return null;
+}
+export function Radar(_props: { dataKey: string; fill?: string; stroke?: string; fillOpacity?: number }) {
+  return null;
+}
+export function Pie(_props: {
+  data: Datum[];
+  dataKey: string;
+  nameKey?: string;
+  innerRadius?: number | string;
+  outerRadius?: number | string;
+  paddingAngle?: number;
+  children?: React.ReactNode;
+}) {
+  return null;
+}
+export function Funnel(_props: { data: Datum[]; dataKey: string; nameKey?: string; children?: React.ReactNode }) {
+  return null;
+}
+/** OHLC candles (see web): wick from low to high, body from open to close, chart-up when it closed higher. */
+export function Candlestick(_props: { open?: string; high?: string; low?: string; close?: string; upColor?: ChartColor; downColor?: ChartColor }) {
   return null;
 }
 
 type Datum = Record<string, string | number>;
 
 interface CartesianProps {
-  data: Datum[];
-  /** Accepted for the same API as web; the chart is always exposed as one labelled image with a text summary. */
+  data?: Datum[];
+  /** "vertical" lays the categories down the side (horizontal bars), as in Recharts. */
+  layout?: "horizontal" | "vertical";
+  /** Accepted for the same API as web; the chart is always exposed as one labelled group with a press target per category. */
   accessibilityLayer?: boolean;
   children?: React.ReactNode;
 }
@@ -183,112 +250,570 @@ function niceMax(v: number) {
   return (n <= 1 ? 1 : n <= 2 ? 2 : n <= 5 ? 5 : 10) * pow;
 }
 
-function Cartesian({ data, children, kind }: CartesianProps & { kind: "bar" | "line" }) {
+const num = (v: unknown) => Number(v) || 0;
+const fmt = (v: number) => (Math.abs(v) >= 1000 ? v.toLocaleString() : String(Math.round(v * 100) / 100));
+
+function curve(pts: (readonly [number, number])[], type?: string) {
+  return pts
+    .map(([px, py], i) => {
+      if (i === 0) return `M${px},${py}`;
+      const [qx, qy] = pts[i - 1]!;
+      if (type === "linear") return `L${px},${py}`;
+      if (type === "step") return `L${px},${qy} L${px},${py}`;
+      return `C${(qx + px) / 2},${qy} ${(qx + px) / 2},${py} ${px},${py}`;
+    })
+    .join(" ");
+}
+
+function partsOf(children: React.ReactNode) {
+  const parts = React.Children.toArray(children).filter(React.isValidElement) as React.ReactElement<any>[];
+  return <P,>(t: unknown) => parts.filter((p) => p.type === t).map((p) => p.props as P);
+}
+
+function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProps) {
   const { config, resolve } = useChart();
   const size = React.useContext(SizeContext);
   const [active, setActive] = React.useState<number | null>(null);
   if (!size) return null;
 
-  const parts = React.Children.toArray(children).filter(React.isValidElement) as React.ReactElement<any>[];
-  const of = (t: unknown) => parts.filter((p) => p.type === t);
-  const xAxis = of(XAxis)[0]?.props as React.ComponentProps<typeof XAxis> | undefined;
-  const grid = of(CartesianGrid)[0]?.props as React.ComponentProps<typeof CartesianGrid> | undefined;
-  const tooltip = of(ChartTooltip)[0]?.props.content as React.ReactElement | undefined;
-  const legend = of(ChartLegend)[0]?.props.content as React.ReactElement | undefined;
-  const series = (kind === "bar" ? of(Bar) : of(Line)).map((p) => ({ ...(p.props as { dataKey: string; fill?: string; stroke?: string; radius?: number; strokeWidth?: number; type?: string; dot?: boolean }) }));
+  const of = partsOf(children);
+  const xAxis = of<React.ComponentProps<typeof XAxis>>(XAxis)[0];
+  const yAxis = of<React.ComponentProps<typeof YAxis>>(YAxis)[0];
+  const grid = of<React.ComponentProps<typeof CartesianGrid>>(CartesianGrid)[0];
+  const tooltip = of<{ content?: React.ReactElement }>(ChartTooltip)[0]?.content;
+  const legend = of<{ content?: React.ReactElement }>(ChartLegend)[0]?.content;
+  const bars = of<React.ComponentProps<typeof Bar>>(Bar);
+  const lines = of<React.ComponentProps<typeof Line>>(Line);
+  const areas = of<React.ComponentProps<typeof Area>>(Area);
+  const scatters = of<React.ComponentProps<typeof Scatter>>(Scatter);
+  const candle = of<React.ComponentProps<typeof Candlestick>>(Candlestick)[0];
+  const refs = of<React.ComponentProps<typeof ReferenceLine>>(ReferenceLine);
+  const ck = { open: "open", high: "high", low: "low", close: "close", upColor: "chart-up", downColor: "chart-down", ...candle };
+  const horizontalBars = layout === "vertical";
+  const scatterMode = scatters.length > 0;
+  const points: Datum[] = scatterMode ? scatters.flatMap((sc) => sc.data ?? data) : data;
+
+  // Stacked series add up per category; the stack's running total is the base of the next segment.
+  const stackBase = new Map<string, number[]>();
+  const base = (stackId: string | undefined, key: string, i: number, v: number) => {
+    if (!stackId) return [0, v] as const;
+    const arr = stackBase.get(stackId) ?? data.map(() => 0);
+    const from = arr[i]!;
+    arr[i] = from + v;
+    stackBase.set(stackId, arr);
+    return [from, from + v] as const;
+  };
+  const stacked = new Map<string, (readonly [number, number])[]>();
+  for (const s of [...bars, ...areas]) stacked.set(s.dataKey, data.map((d, i) => base(s.stackId, s.dataKey, i, num(d[s.dataKey]))));
+
+  const yKey = yAxis?.dataKey ?? "y";
+  const xKey = xAxis?.dataKey ?? "x";
+  const values = [
+    ...[...stacked.values()].flatMap((arr) => arr.map(([, t]) => t)),
+    ...lines.flatMap((l) => data.map((d) => num(d[l.dataKey]))),
+    ...(candle ? data.flatMap((d) => [num(d[ck.low]), num(d[ck.high])]) : []),
+    ...(scatterMode ? points.map((d) => num(d[yKey])) : []),
+    ...refs.filter((r) => r.y != null).map((r) => r.y!),
+  ];
+  const auto = candle || yAxis?.domain?.[0] === "auto";
+  const dataMin = Math.min(...values);
+  const dataMax = Math.max(...values);
+  const spread = dataMax - dataMin || 1;
+  let lo = typeof yAxis?.domain?.[0] === "number" ? yAxis.domain[0] : auto ? dataMin - spread * 0.05 : Math.min(0, dataMin);
+  let hi = typeof yAxis?.domain?.[1] === "number" ? yAxis.domain[1] : auto ? dataMax + spread * 0.05 : niceMax(dataMax);
+  if (hi === lo) hi = lo + 1;
 
   const legendHeight = legend ? 28 : 0;
+  const yAxisW = yAxis && !yAxis.hide ? (yAxis.width ?? 40) : 0;
+  const right = yAxis?.orientation === "right";
+  const left = PAD.left + (right ? 0 : yAxisW);
   const w = size.width;
   const h = size.height - legendHeight;
-  const plotW = w - PAD.left - PAD.right;
+  const plotW = w - left - PAD.right - (right ? yAxisW : 0);
   const plotH = h - PAD.top - PAD.bottom;
-  const max = niceMax(Math.max(0, ...series.flatMap((s) => data.map((d) => Number(d[s.dataKey]) || 0))));
-  const y = (v: number) => PAD.top + plotH - (v / max) * plotH;
-  const band = plotW / Math.max(1, data.length);
-  const cx = (i: number) => PAD.left + band * i + band / 2;
-  const colorOf = (s: (typeof series)[number]) => resolve(kind === "bar" ? s.fill : s.stroke);
+  const count = Math.max(1, data.length);
+  const band = (horizontalBars ? plotH : plotW) / count;
+  // Value → pixel along the value axis, category index → centre of its band.
+  const v2p = (v: number) => (horizontalBars ? left + ((v - lo) / (hi - lo)) * plotW : PAD.top + plotH - ((v - lo) / (hi - lo)) * plotH);
+  const c2p = (i: number) => (horizontalBars ? PAD.top + band * i + band / 2 : left + band * i + band / 2);
+  const xs = scatterMode ? points.map((d) => num(d[xKey])) : [];
+  const xLo = Math.min(...xs, 0);
+  const xHi = niceMax(Math.max(...xs, 1));
+  const sx = (v: number) => left + ((v - xLo) / (xHi - xLo)) * plotW;
   const lineColor = resolve("line");
   const textColor = resolve("on-surface-subtle");
 
-  const labelOf = (d: Datum, i: number) => {
-    const raw = xAxis ? d[xAxis.dataKey] : i;
+  const labelOf = (d: Datum | undefined, i: number) => {
+    const raw = d && xAxis?.dataKey ? d[xAxis.dataKey] : i + 1;
     return xAxis?.tickFormatter ? xAxis.tickFormatter(raw, i) : String(raw);
   };
-  const payload = (i: number): Payload[] =>
-    series.map((s) => ({ dataKey: s.dataKey, name: String(config[s.dataKey]?.label ?? s.dataKey), value: data[i][s.dataKey], color: colorOf(s) }));
+  const seriesKeys = [...bars, ...areas, ...lines].map((s) => s.dataKey);
+  const colorOfKey = (key: string) => {
+    const s = [...bars, ...areas].find((b) => b.dataKey === key) ?? lines.find((l) => l.dataKey === key);
+    return resolve((s as { fill?: string; stroke?: string })?.fill ?? (s as { stroke?: string })?.stroke ?? `var(--color-${key})`);
+  };
+  const payload = (i: number): Payload[] => {
+    const d = data[i]!;
+    if (candle)
+      return [ck.open, ck.high, ck.low, ck.close].map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k], color: resolve(num(d[ck.close]) >= num(d[ck.open]) ? ck.upColor : ck.downColor) }));
+    return seriesKeys.map((k) => ({ dataKey: k, name: String(config[k]?.label ?? k), value: d[k], color: colorOfKey(k) }));
+  };
+  const describe = (d: Datum, i: number) =>
+    candle
+      ? `${labelOf(d, i)}: ${[ck.open, ck.high, ck.low, ck.close].map((k) => `${config[k]?.label ?? k} ${d[k]}`).join(", ")}`
+      : `${labelOf(d, i)}: ${seriesKeys.map((k) => `${config[k]?.label ?? k} ${d[k]}`).join(", ")}`;
 
-  const barW = Math.min(40, (band * 0.7) / Math.max(1, series.length));
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const groups = bars.reduce<string[]>((acc, b) => (acc.includes(b.stackId ?? b.dataKey) ? acc : [...acc, b.stackId ?? b.dataKey]), []);
+  const barW = Math.min(40, (band * 0.7) / Math.max(1, groups.length));
+  const ticks = [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
+  const yTick = (v: number, i: number) => (yAxis?.tickFormatter ? yAxis.tickFormatter(v, i) : fmt(v));
 
   return (
-    <View role="group" aria-label={config ? Object.values(config).map((c) => String(c.label ?? "")).join(", ") : undefined} className="flex-1">
+    <View role="group" aria-label={Object.values(config).map((c) => String(c.label ?? "")).join(", ")} className="flex-1">
       <View style={{ width: w, height: h }}>
         <Svg width={w} height={h} aria-hidden>
-          {grid?.horizontal === false
-            ? null
-            : ticks.map((t) => <SvgLine key={t} x1={PAD.left} x2={w - PAD.right} y1={y(max * t)} y2={y(max * t)} stroke={lineColor} strokeWidth={1} />)}
-          {grid?.vertical === true ? data.map((_, i) => <SvgLine key={i} x1={cx(i)} x2={cx(i)} y1={PAD.top} y2={PAD.top + plotH} stroke={lineColor} strokeWidth={1} />) : null}
-          {active !== null && kind === "bar" ? <Rect x={PAD.left + band * active} y={PAD.top} width={band} height={plotH} fill={resolve("neutral-subtle")} /> : null}
-          {kind === "bar"
-            ? series.map((s, si) =>
-                data.map((d, i) => {
-                  const v = Number(d[s.dataKey]) || 0;
-                  const x = cx(i) - (barW * series.length) / 2 + barW * si;
-                  const r = Math.min(s.radius ?? 0, barW / 2, y(0) - y(v));
-                  return <Rect key={`${s.dataKey}-${i}`} x={x + 1} y={y(v)} width={Math.max(1, barW - 2)} height={y(0) - y(v)} rx={r} fill={colorOf(s)} />;
-                }),
-              )
-            : series.map((s) => {
-                const pts = data.map((d, i) => [cx(i), y(Number(d[s.dataKey]) || 0)] as const);
-                const dPath = pts
-                  .map(([px, py], i) => {
-                    if (i === 0) return `M${px},${py}`;
-                    const [qx, qy] = pts[i - 1];
-                    return s.type === "linear" ? `L${px},${py}` : `C${(qx + px) / 2},${qy} ${(qx + px) / 2},${py} ${px},${py}`;
-                  })
-                  .join(" ");
+          {grid && grid.horizontal !== false && !horizontalBars
+            ? ticks.map((t) => <SvgLine key={t} x1={left} x2={left + plotW} y1={v2p(t)} y2={v2p(t)} stroke={lineColor} strokeWidth={1} />)
+            : null}
+          {grid && horizontalBars && grid.vertical !== false
+            ? ticks.map((t) => <SvgLine key={t} x1={v2p(t)} x2={v2p(t)} y1={PAD.top} y2={PAD.top + plotH} stroke={lineColor} strokeWidth={1} />)
+            : null}
+          {grid?.vertical === true && !horizontalBars
+            ? data.map((_, i) => <SvgLine key={i} x1={c2p(i)} x2={c2p(i)} y1={PAD.top} y2={PAD.top + plotH} stroke={lineColor} strokeWidth={1} />)
+            : null}
+          {active !== null && !scatterMode ? (
+            horizontalBars ? (
+              <Rect x={left} y={PAD.top + band * active} width={plotW} height={band} fill={resolve("neutral-subtle")} />
+            ) : (
+              <Rect x={left + band * active} y={PAD.top} width={band} height={plotH} fill={resolve("neutral-subtle")} />
+            )
+          ) : null}
+          {areas.map((a) => {
+            const arr = stacked.get(a.dataKey)!;
+            const top = arr.map(([, t], i) => [c2p(i), v2p(t)] as const);
+            const bottom = arr.map(([b], i) => [c2p(i), v2p(b)] as const).reverse();
+            const color = resolve(a.fill ?? a.stroke);
+            const edge = curve(top, a.type);
+            const back = curve(bottom, a.type).replace(/^M/, "L");
+            return (
+              <G key={a.dataKey}>
+                <Path d={`${edge} ${back} Z`} fill={color} fillOpacity={a.fillOpacity ?? 0.3} />
+                <Path d={edge} stroke={resolve(a.stroke ?? a.fill)} strokeWidth={2} fill="none" />
+              </G>
+            );
+          })}
+          {bars.map((b) => {
+            const gi = groups.indexOf(b.stackId ?? b.dataKey);
+            const color = resolve(b.fill);
+            return stacked.get(b.dataKey)!.map(([from, to], i) => {
+              const off = barW * gi - (barW * groups.length) / 2;
+              if (horizontalBars) {
+                const x0 = v2p(from);
+                const len = v2p(to) - x0;
+                return <Rect key={`${b.dataKey}-${i}`} x={x0} y={c2p(i) + off + 1} width={Math.max(0, len)} height={Math.max(1, barW - 2)} rx={Math.min(b.radius ?? 0, barW / 2, len)} fill={color} />;
+              }
+              const y0 = v2p(to);
+              const len = v2p(from) - y0;
+              return <Rect key={`${b.dataKey}-${i}`} x={c2p(i) + off + 1} y={y0} width={Math.max(1, barW - 2)} height={Math.max(0, len)} rx={Math.min(b.radius ?? 0, barW / 2, len)} fill={color} />;
+            });
+          })}
+          {candle
+            ? data.map((d, i) => {
+                const up = num(d[ck.close]) >= num(d[ck.open]);
+                const color = resolve(up ? ck.upColor : ck.downColor);
+                const bodyW = Math.max(3, band * 0.6);
+                const top = v2p(Math.max(num(d[ck.open]), num(d[ck.close])));
+                const bottom = v2p(Math.min(num(d[ck.open]), num(d[ck.close])));
                 return (
-                  <React.Fragment key={s.dataKey}>
-                    <Path d={dPath} stroke={colorOf(s)} strokeWidth={s.strokeWidth ?? 2} fill="none" strokeLinecap="round" />
-                    {s.dot === false && active === null ? null : pts.map(([px, py], i) => (s.dot === false && active !== i ? null : <Circle key={i} cx={px} cy={py} r={active === i ? 4 : 3} fill={colorOf(s)} />))}
-                  </React.Fragment>
+                  <G key={i}>
+                    <SvgLine x1={c2p(i)} x2={c2p(i)} y1={v2p(num(d[ck.high]))} y2={v2p(num(d[ck.low]))} stroke={color} strokeWidth={1} />
+                    <Rect x={c2p(i) - bodyW / 2} y={top} width={bodyW} height={Math.max(1, bottom - top)} rx={1} fill={color} />
+                  </G>
                 );
-              })}
-          {xAxis?.axisLine === false ? null : <SvgLine x1={PAD.left} x2={w - PAD.right} y1={y(0)} y2={y(0)} stroke={lineColor} strokeWidth={1} />}
-          {data.map((d, i) => (
-            <SvgText key={i} x={cx(i)} y={h - 8} fontSize={11} fill={textColor} textAnchor="middle">
-              {labelOf(d, i)}
-            </SvgText>
-          ))}
+              })
+            : null}
+          {lines.map((l) => {
+            const pts = data.map((d, i) => [c2p(i), v2p(num(d[l.dataKey]))] as const);
+            const color = resolve(l.stroke);
+            return (
+              <G key={l.dataKey}>
+                <Path d={curve(pts, l.type)} stroke={color} strokeWidth={l.strokeWidth ?? 2} strokeDasharray={l.strokeDasharray} fill="none" strokeLinecap="round" />
+                {pts.map(([px, py], i) => (l.dot === false && active !== i ? null : <Circle key={i} cx={px} cy={py} r={active === i ? 4 : 3} fill={color} />))}
+              </G>
+            );
+          })}
+          {scatters.map((sc, si) =>
+            (sc.data ?? data).map((d, i) => <Circle key={`${si}-${i}`} cx={sx(num(d[xKey]))} cy={v2p(num(d[yKey]))} r={4} fill={resolve(sc.fill)} fillOpacity={0.8} />),
+          )}
+          {refs.map((r, i) =>
+            r.y != null ? (
+              <G key={i}>
+                <SvgLine x1={left} x2={left + plotW} y1={v2p(r.y)} y2={v2p(r.y)} stroke={resolve(r.stroke ?? "line-input")} strokeWidth={r.strokeWidth ?? 1} strokeDasharray={r.strokeDasharray ?? "4 4"} />
+                {r.label ? (
+                  <SvgText x={left + plotW - 2} y={v2p(r.y) - 4} fontSize={11} fill={textColor} textAnchor="end">
+                    {r.label}
+                  </SvgText>
+                ) : null}
+              </G>
+            ) : null,
+          )}
+          {xAxis?.axisLine === false || horizontalBars ? null : <SvgLine x1={left} x2={left + plotW} y1={PAD.top + plotH} y2={PAD.top + plotH} stroke={lineColor} strokeWidth={1} />}
+          {yAxis && !yAxis.hide
+            ? ticks.map((t, i) =>
+                horizontalBars ? null : (
+                  <SvgText key={t} x={right ? w - PAD.right : left - 6} y={v2p(t) + 4} fontSize={11} fill={textColor} textAnchor={right ? "end" : "end"}>
+                    {yTick(t, i)}
+                  </SvgText>
+                ),
+              )
+            : null}
+          {xAxis?.hide
+            ? null
+            : scatterMode
+              ? [0, 0.25, 0.5, 0.75, 1].map((t) => (
+                  <SvgText key={t} x={sx(xLo + (xHi - xLo) * t)} y={h - 8} fontSize={11} fill={textColor} textAnchor="middle">
+                    {xAxis?.tickFormatter ? xAxis.tickFormatter(xLo + (xHi - xLo) * t, 0) : fmt(xLo + (xHi - xLo) * t)}
+                  </SvgText>
+                ))
+              : data.map((d, i) =>
+                  horizontalBars ? (
+                    <SvgText key={i} x={left + 4} y={c2p(i) - barW / 2 - 4} fontSize={11} fill={textColor} textAnchor="start">
+                      {labelOf(d, i)}
+                    </SvgText>
+                  ) : (
+                    <SvgText key={i} x={c2p(i)} y={h - 8} fontSize={11} fill={textColor} textAnchor="middle">
+                      {labelOf(d, i)}
+                    </SvgText>
+                  ),
+                )}
         </Svg>
-        {/* One press target per category: works the same with touch, mouse and keyboard, and each reads its values aloud. */}
-        <View className="absolute flex-row" style={{ left: PAD.left, top: PAD.top, width: plotW, height: plotH }}>
-          {data.map((d, i) => (
-            <Pressable
-              key={i}
-              role="button"
-              aria-label={`${labelOf(d, i)}: ${series.map((s) => `${config[s.dataKey]?.label ?? s.dataKey} ${d[s.dataKey]}`).join(", ")}`}
-              aria-pressed={active === i}
-              onPress={() => setActive((cur) => (cur === i ? null : i))}
-              style={{ flex: 1, height: plotH }}
-            />
-          ))}
-        </View>
+        {/* One press target per category (or point): works with touch, mouse and keyboard, and reads its values aloud. */}
+        {scatterMode ? null : (
+          <View className={cn("absolute", horizontalBars ? "flex-col" : "flex-row")} style={{ left, top: PAD.top, width: plotW, height: plotH }}>
+            {data.map((d, i) => (
+              <Pressable
+                key={i}
+                role="button"
+                aria-label={describe(d, i)}
+                aria-pressed={active === i}
+                onPress={() => setActive((cur) => (cur === i ? null : i))}
+                style={{ flex: 1 }}
+              />
+            ))}
+          </View>
+        )}
       </View>
       {tooltip && active !== null ? (
-        <View pointerEvents="none" className="absolute top-0" style={{ left: Math.max(0, Math.min(w - 140, cx(active) - 70)) }}>
+        <View pointerEvents="none" className="absolute top-0" style={{ left: Math.max(0, Math.min(w - 140, (horizontalBars ? left + plotW / 2 : c2p(active)) - 70)) }}>
           {React.cloneElement(tooltip as React.ReactElement<any>, { active: true, payload: payload(active), label: labelOf(data[active], active) })}
         </View>
       ) : null}
-      {legend ? React.cloneElement(legend as React.ReactElement<any>, { payload: series.map((s) => ({ dataKey: s.dataKey, value: s.dataKey, color: colorOf(s) })) }) : null}
+      {legend
+        ? React.cloneElement(legend as React.ReactElement<any>, {
+            payload: candle
+              ? [ck.upColor, ck.downColor].map((c) => ({ dataKey: c, value: c, color: resolve(c) }))
+              : scatterMode
+                ? scatters.map((sc, i) => ({ dataKey: sc.name ?? String(i), value: sc.name ?? String(i), color: resolve(sc.fill) }))
+                : seriesKeys.map((k) => ({ dataKey: k, value: k, color: colorOfKey(k) })),
+          })
+        : null}
     </View>
   );
 }
 
 export function BarChart(props: CartesianProps) {
-  return <Cartesian kind="bar" {...props} />;
+  return <Cartesian {...props} />;
+}
+export function LineChart(props: CartesianProps) {
+  return <Cartesian {...props} />;
+}
+export function AreaChart(props: CartesianProps) {
+  return <Cartesian {...props} />;
+}
+/** Bars, lines, areas and candles in one plot: price with volume, actual against target. */
+export function ComposedChart(props: CartesianProps) {
+  return <Cartesian {...props} />;
+}
+export function ScatterChart(props: CartesianProps) {
+  return <Cartesian {...props} />;
 }
 
-export function LineChart(props: CartesianProps) {
-  return <Cartesian kind="line" {...props} />;
+const radius = (r: number | string | undefined, full: number, fallback: number) =>
+  r == null ? fallback : typeof r === "number" ? r : (Number.parseFloat(r) / 100) * full;
+
+function arc(cx: number, cy: number, r0: number, r1: number, a0: number, a1: number) {
+  const p = (r: number, a: number) => [cx + r * Math.sin(a), cy - r * Math.cos(a)] as const;
+  const large = a1 - a0 > Math.PI ? 1 : 0;
+  const [x1, y1] = p(r1, a0);
+  const [x2, y2] = p(r1, a1);
+  const [x3, y3] = p(r0, a1);
+  const [x4, y4] = p(r0, a0);
+  return `M${x1},${y1} A${r1},${r1} 0 ${large} 1 ${x2},${y2} L${x3},${y3} ${r0 > 0 ? `A${r0},${r0} 0 ${large} 0 ${x4},${y4}` : ""} Z`;
+}
+
+/** Shares of a whole; `innerRadius` makes it a donut. Colour each slice with a `<Cell fill="var(--color-…)" />`. */
+export function PieChart({ children }: { children?: React.ReactNode; accessibilityLayer?: boolean }) {
+  const { config, resolve } = useChart();
+  const size = React.useContext(SizeContext);
+  const [active, setActive] = React.useState<number | null>(null);
+  if (!size) return null;
+  const of = partsOf(children);
+  const pie = of<React.ComponentProps<typeof Pie>>(Pie)[0];
+  const tooltip = of<{ content?: React.ReactElement }>(ChartTooltip)[0]?.content;
+  const legend = of<{ content?: React.ReactElement }>(ChartLegend)[0]?.content;
+  if (!pie) return null;
+  const cells = (React.Children.toArray(pie.children).filter(React.isValidElement) as React.ReactElement<{ fill?: string }>[]).map((c) => c.props.fill);
+  const legendHeight = legend ? 28 : 0;
+  const w = size.width;
+  const h = size.height - legendHeight;
+  const full = Math.min(w, h) / 2 - 4;
+  const r1 = radius(pie.outerRadius, full, full);
+  const r0 = radius(pie.innerRadius, full, 0);
+  const total = pie.data.reduce((sum, d) => sum + num(d[pie.dataKey]), 0) || 1;
+  const pad = ((pie.paddingAngle ?? 0) * Math.PI) / 180;
+  const nameOf = (d: Datum, i: number) => String(pie.nameKey ? d[pie.nameKey] : i + 1);
+  const labelOf = (d: Datum, i: number) => String(config[nameOf(d, i)]?.label ?? nameOf(d, i));
+  const colorOf = (d: Datum, i: number) => resolve(cells[i] ?? (d.fill as string | undefined) ?? `var(--color-${nameOf(d, i)})`);
+  let angle = 0;
+  const slices = pie.data.map((d, i) => {
+    const sweep = (num(d[pie.dataKey]) / total) * Math.PI * 2;
+    const a0 = angle + pad / 2;
+    angle += sweep;
+    return { d, i, a0, a1: Math.max(a0, angle - pad / 2) };
+  });
+  return (
+    <View role="group" aria-label={slices.map(({ d, i }) => `${labelOf(d, i)} ${d[pie.dataKey]}`).join(", ")} className="flex-1">
+      <View style={{ width: w, height: h }} className="items-center">
+        <Svg width={w} height={h} aria-hidden>
+          {slices.map(({ d, i, a0, a1 }) => (
+            <Path
+              key={i}
+              d={arc(w / 2, h / 2, r0, active === i ? r1 + 4 : r1, a0, a1)}
+              fill={colorOf(d, i)}
+              stroke={resolve("surface-1")}
+              strokeWidth={1}
+              onPress={() => setActive((cur) => (cur === i ? null : i))}
+            />
+          ))}
+        </Svg>
+        {/* Keyboard and screen-reader targets, one per slice; pointers press the slices themselves. */}
+        <View className="absolute flex-row" style={{ left: 0, top: 0, width: w, height: h }} pointerEvents="none">
+          {slices.map(({ d, i }) => (
+            <Pressable
+              key={i}
+              role="button"
+              aria-label={`${labelOf(d, i)}: ${d[pie.dataKey]}`}
+              aria-pressed={active === i}
+              onPress={() => setActive((cur) => (cur === i ? null : i))}
+              className={cn("rounded-sm", focusRing)}
+              style={{ width: w / slices.length, height: h }}
+            />
+          ))}
+        </View>
+      </View>
+      {tooltip && active !== null ? (
+        <View pointerEvents="none" className="absolute top-0 left-0">
+          {React.cloneElement(tooltip as React.ReactElement<any>, {
+            active: true,
+            hideLabel: true,
+            payload: [{ dataKey: nameOf(slices[active]!.d, active), name: labelOf(slices[active]!.d, active), value: slices[active]!.d[pie.dataKey], color: colorOf(slices[active]!.d, active) }],
+          })}
+        </View>
+      ) : null}
+      {legend ? React.cloneElement(legend as React.ReactElement<any>, { payload: slices.map(({ d, i }) => ({ dataKey: nameOf(d, i), value: nameOf(d, i), color: colorOf(d, i) })) }) : null}
+    </View>
+  );
+}
+
+/** Several measures around a circle, one shape per series: compare profiles. */
+export function RadarChart({ data, children }: { data: Datum[]; children?: React.ReactNode; accessibilityLayer?: boolean }) {
+  const { config, resolve } = useChart();
+  const size = React.useContext(SizeContext);
+  if (!size) return null;
+  const of = partsOf(children);
+  const angleKey = of<React.ComponentProps<typeof PolarAngleAxis>>(PolarAngleAxis)[0]?.dataKey;
+  const grid = of(PolarGrid).length > 0;
+  const radars = of<React.ComponentProps<typeof Radar>>(Radar);
+  const legend = of<{ content?: React.ReactElement }>(ChartLegend)[0]?.content;
+  const legendHeight = legend ? 28 : 0;
+  const w = size.width;
+  const h = size.height - legendHeight;
+  const R = Math.min(w, h) / 2 - 24;
+  const max = niceMax(Math.max(...radars.flatMap((r) => data.map((d) => num(d[r.dataKey])))));
+  const pt = (i: number, v: number) => {
+    const a = (i / data.length) * Math.PI * 2;
+    return [w / 2 + (v / max) * R * Math.sin(a), h / 2 - (v / max) * R * Math.cos(a)] as const;
+  };
+  const textColor = resolve("on-surface-subtle");
+  const label = (d: Datum) => String(angleKey ? d[angleKey] : "");
+  return (
+    <View
+      role="img"
+      aria-label={data.map((d) => `${label(d)}: ${radars.map((r) => `${config[r.dataKey]?.label ?? r.dataKey} ${d[r.dataKey]}`).join(", ")}`).join("; ")}
+      className="flex-1"
+    >
+      <Svg width={w} height={h} aria-hidden>
+        {grid
+          ? [0.25, 0.5, 0.75, 1].map((t) => (
+              <Polygon key={t} points={data.map((_, i) => pt(i, max * t).join(",")).join(" ")} fill="none" stroke={resolve("line")} strokeWidth={1} />
+            ))
+          : null}
+        {grid ? data.map((_, i) => <SvgLine key={i} x1={w / 2} y1={h / 2} x2={pt(i, max)[0]} y2={pt(i, max)[1]} stroke={resolve("line")} strokeWidth={1} />) : null}
+        {radars.map((r) => (
+          <Polygon
+            key={r.dataKey}
+            points={data.map((d, i) => pt(i, num(d[r.dataKey])).join(",")).join(" ")}
+            fill={resolve(r.fill)}
+            fillOpacity={r.fillOpacity ?? 0.3}
+            stroke={resolve(r.stroke ?? r.fill)}
+            strokeWidth={2}
+          />
+        ))}
+        {data.map((d, i) => {
+          const [x, y] = pt(i, max * 1.15);
+          return (
+            <SvgText key={i} x={x} y={y + 4} fontSize={11} fill={textColor} textAnchor="middle">
+              {label(d)}
+            </SvgText>
+          );
+        })}
+      </Svg>
+      {legend ? React.cloneElement(legend as React.ReactElement<any>, { payload: radars.map((r) => ({ dataKey: r.dataKey, value: r.dataKey, color: resolve(r.fill) })) }) : null}
+    </View>
+  );
+}
+
+/** Stages that narrow down (visits → cart → payment). Each stage is a centred band as wide as its value. */
+export function FunnelChart({ children }: { children?: React.ReactNode; accessibilityLayer?: boolean }) {
+  const { config, resolve } = useChart();
+  const size = React.useContext(SizeContext);
+  if (!size) return null;
+  const of = partsOf(children);
+  const funnel = of<React.ComponentProps<typeof Funnel>>(Funnel)[0];
+  if (!funnel) return null;
+  const cells = (React.Children.toArray(funnel.children).filter(React.isValidElement) as React.ReactElement<{ fill?: string }>[])
+    .filter((c) => c.type === Cell)
+    .map((c) => c.props.fill);
+  const labels = (React.Children.toArray(funnel.children).filter(React.isValidElement) as React.ReactElement<any>[]).some((c) => c.type === LabelList);
+  const { width: w, height: h } = size;
+  const max = Math.max(...funnel.data.map((d) => num(d[funnel.dataKey]))) || 1;
+  const step = h / funnel.data.length;
+  // With labels the shape takes the left 60% and the labels sit beside it on the page colour (readable in every theme).
+  const shapeW = labels ? w * 0.6 : w;
+  const nameOf = (d: Datum, i: number) => String(funnel.nameKey ? d[funnel.nameKey] : i + 1);
+  const width = (i: number) => (num(funnel.data[i]?.[funnel.dataKey]) / max) * shapeW;
+  return (
+    <View role="img" aria-label={funnel.data.map((d, i) => `${config[nameOf(d, i)]?.label ?? nameOf(d, i)}: ${d[funnel.dataKey]}`).join(", ")} className="flex-1">
+      <Svg width={w} height={h} aria-hidden>
+        {funnel.data.map((d, i) => {
+          const top = width(i);
+          const bottom = i + 1 < funnel.data.length ? width(i + 1) : top * 0.8;
+          const y = i * step;
+          const pts = [
+            [(shapeW - top) / 2, y],
+            [(shapeW + top) / 2, y],
+            [(shapeW + bottom) / 2, y + step - 2],
+            [(shapeW - bottom) / 2, y + step - 2],
+          ]
+            .map((p) => p.join(","))
+            .join(" ");
+          return (
+            <G key={i}>
+              <Polygon points={pts} fill={resolve(cells[i] ?? `var(--color-${nameOf(d, i)})`)} />
+              {labels ? (
+                <SvgText x={shapeW + 12} y={y + step / 2 + 4} fontSize={12} fill={resolve("on-surface")}>
+                  {`${config[nameOf(d, i)]?.label ?? nameOf(d, i)} · ${num(d[funnel.dataKey]).toLocaleString()}`}
+                </SvgText>
+              ) : null}
+            </G>
+          );
+        })}
+      </Svg>
+    </View>
+  );
+}
+
+function sparkPath(values: number[], width: number, height: number) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  return values.map((v, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)},${(2 + (height - 4) * (1 - (v - min) / span)).toFixed(1)}`).join(" ");
+}
+
+/** A small trend line without axes, for tables and stat cards. Needs no ChartContainer. */
+export function Sparkline({
+  data,
+  color = "chart-1",
+  area = false,
+  width = 96,
+  height = 28,
+  className,
+  "aria-label": label,
+}: {
+  data: number[];
+  color?: ChartColor;
+  area?: boolean;
+  width?: number;
+  height?: number;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  const { theme, resolvedMode } = useTheme();
+  if (data.length < 2) return null;
+  const triplet = (themes[theme][resolvedMode] as Record<string, string>)[`--kit-${color}`] ?? "0 0 0";
+  // kit-allow: SVG props need a concrete colour; the value is the active theme's token
+  const stroke = `rgb(${triplet.trim().split(/\s+/).join(",")})`;
+  const d = sparkPath(data, width, height);
+  return (
+    <View className={className} role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} style={{ width, height }}>
+      <Svg width={width} height={height}>
+        {area ? <Path d={`${d} L${width},${height} L0,${height} Z`} fill={stroke} fillOpacity={0.12} /> : null}
+        <Path d={d} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+      </Svg>
+    </View>
+  );
+}
+
+/** A KPI: label, value, change against the previous period and an optional sparkline (see web). */
+export function ChartStat({
+  label,
+  value,
+  delta,
+  deltaLabel,
+  trend,
+  increaseLabel = "Increase",
+  decreaseLabel = "Decrease",
+  className,
+}: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  delta?: number;
+  deltaLabel?: React.ReactNode;
+  trend?: number[];
+  increaseLabel?: string;
+  decreaseLabel?: string;
+  className?: string;
+}) {
+  const up = (delta ?? 0) >= 0;
+  return (
+    <View className={cn("gap-1 rounded-lg border border-line bg-surface-1 p-4", className)}>
+      <Text className="text-caption text-on-surface-subtle">{label}</Text>
+      <View className="flex-row items-end justify-between gap-3">
+        <Text className="shrink text-heading-lg">{value}</Text>
+        {trend ? <Sparkline data={trend} color={up ? "chart-up" : "chart-down"} area width={64} /> : null}
+      </View>
+      {delta != null ? (
+        <View className="flex-row flex-wrap items-center gap-1">
+          <Text
+            aria-label={`${up ? increaseLabel : decreaseLabel} ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`}
+            className={cn("text-caption", up ? "text-on-surface-positive" : "text-on-surface-negative")}
+          >
+            {up ? "▲" : "▼"} {Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+          </Text>
+          {deltaLabel ? <Text className="text-caption text-on-surface-subtle">{deltaLabel}</Text> : null}
+        </View>
+      ) : null}
+    </View>
+  );
 }

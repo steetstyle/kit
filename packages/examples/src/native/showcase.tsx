@@ -169,6 +169,26 @@ import {
   Line,
   LineChart,
   XAxis,
+  Area,
+  AreaChart,
+  Candlestick,
+  Cell,
+  ChartStat,
+  ComposedChart,
+  Funnel,
+  FunnelChart,
+  LabelList,
+  Pie,
+  PieChart,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ReferenceLine,
+  Scatter,
+  ScatterChart,
+  Sparkline,
+  YAxis,
   AspectRatio,
   Collapsible,
   CollapsibleContent,
@@ -180,6 +200,7 @@ import {
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
+import { CHANNELS, channelConfig, FUNNEL, funnelConfig, KPIS, MONTHLY, monthlyConfig, ORDERS as BASKETS, ordersConfig, PRICES, pricesConfig, SKILLS, skillsConfig } from "../shared/chart-demo";
 import { ScrollView, View } from "react-native";
 
 const themeNames = Object.keys(tokens.themes) as ThemeName[];
@@ -467,6 +488,7 @@ export function Showcase() {
       <FormExtras />
       <ShellExtras />
       <ChartExtras />
+      <ChartFamilies />
       <BasicsExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
@@ -707,6 +729,107 @@ function ChartExtras() {
             <ChartTooltip content={<ChartTooltipContent />} />
             <Line dataKey="satis" type="monotone" stroke="var(--color-satis)" strokeWidth={2} dot={false} />
           </LineChart>
+        </ChartContainer>
+      </CardContent>
+    </Card>
+  );
+}
+
+/** Every chart family: analytics (KPI, sparkline), area, horizontal bars, pie / donut, radar, scatter, funnel and candles. */
+function ChartFamilies() {
+  const short = (v: string) => v.slice(0, 3);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Grafik türleri</CardTitle>
+        <CardDescription>Analitik, istatistik, huni ve borsa gösterimleri.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <View className="flex-row flex-wrap gap-3">
+          {KPIS.map((k) => (
+            <ChartStat key={k.label} label={k.label} value={k.value} delta={k.delta} deltaLabel="geçen aya göre" trend={k.trend} increaseLabel="Artış" decreaseLabel="Düşüş" className="min-w-40 flex-1" />
+          ))}
+        </View>
+        <View className="flex-row items-center gap-3">
+          <Text>Haftalık ziyaret</Text>
+          <Sparkline data={MONTHLY.map((m) => m.ziyaret)} aria-label="Haftalık ziyaret artıyor" />
+        </View>
+        <ChartContainer config={monthlyConfig} className="h-56">
+          <AreaChart data={MONTHLY} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="ay" tickLine={false} axisLine={false} tickFormatter={short} />
+            <YAxis width={32} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Area dataKey="iade" type="monotone" stackId="a" fill="var(--color-iade)" />
+            <Area dataKey="satis" type="monotone" stackId="a" fill="var(--color-satis)" />
+          </AreaChart>
+        </ChartContainer>
+        <ChartContainer config={monthlyConfig} className="h-56">
+          <BarChart data={MONTHLY} layout="vertical" accessibilityLayer>
+            <CartesianGrid horizontal={false} />
+            <XAxis dataKey="ay" />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Bar dataKey="satis" stackId="a" fill="var(--color-satis)" />
+            <Bar dataKey="iade" stackId="a" fill="var(--color-iade)" radius={4} />
+          </BarChart>
+        </ChartContainer>
+        <ChartContainer config={monthlyConfig} className="h-56">
+          <ComposedChart data={MONTHLY} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="ay" tickLine={false} axisLine={false} tickFormatter={short} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Bar dataKey="satis" fill="var(--color-satis)" radius={4} />
+            <Line dataKey="hedef" stroke="var(--color-hedef)" dot={false} />
+            <ReferenceLine y={250} label="Yıllık hedef" />
+          </ComposedChart>
+        </ChartContainer>
+        <ChartContainer config={channelConfig} className="h-56">
+          <PieChart accessibilityLayer>
+            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Pie data={CHANNELS} dataKey="pay" nameKey="kanal" innerRadius="55%" paddingAngle={2}>
+              {CHANNELS.map((c) => (
+                <Cell key={c.kanal} fill={`var(--color-${c.kanal})`} />
+              ))}
+            </Pie>
+          </PieChart>
+        </ChartContainer>
+        <ChartContainer config={skillsConfig} className="h-64">
+          <RadarChart data={SKILLS} accessibilityLayer>
+            <PolarGrid />
+            <PolarAngleAxis dataKey="olcu" />
+            <ChartLegend content={<ChartLegendContent />} />
+            <Radar dataKey="ekipA" fill="var(--color-ekipA)" />
+            <Radar dataKey="ekipB" fill="var(--color-ekipB)" />
+          </RadarChart>
+        </ChartContainer>
+        <ChartContainer config={ordersConfig} className="h-56">
+          <ScatterChart accessibilityLayer>
+            <CartesianGrid />
+            <XAxis type="number" dataKey="sepet" />
+            <YAxis type="number" dataKey="sure" width={32} />
+            <Scatter name="siparis" data={BASKETS} fill="var(--color-siparis)" />
+          </ScatterChart>
+        </ChartContainer>
+        <ChartContainer config={funnelConfig} className="h-56">
+          <FunnelChart accessibilityLayer>
+            <Funnel data={FUNNEL} dataKey="kisi" nameKey="adim">
+              {FUNNEL.map((f) => (
+                <Cell key={f.adim} fill={`var(--color-${f.adim})`} />
+              ))}
+              <LabelList position="center" />
+            </Funnel>
+          </FunnelChart>
+        </ChartContainer>
+        <ChartContainer config={pricesConfig} className="h-64">
+          <ComposedChart data={PRICES} accessibilityLayer>
+            <CartesianGrid vertical={false} />
+            <XAxis dataKey="gun" tickLine={false} axisLine={false} />
+            <YAxis domain={["auto", "auto"]} orientation="right" width={40} />
+            <ChartTooltip content={<ChartTooltipContent />} />
+            <Candlestick />
+            <ReferenceLine y={42.5} label="Ortalama ₺42,5" />
+          </ComposedChart>
         </ChartContainer>
       </CardContent>
     </Card>

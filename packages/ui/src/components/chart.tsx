@@ -4,8 +4,8 @@ import * as React from "react";
 import * as RechartsPrimitive from "recharts";
 import { cn } from "../lib/utils";
 
-/** Chart colours are token roles (chart-1 … chart-5), never raw colours. */
-export type ChartColor = "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5";
+/** Chart colours are token roles (chart-1 … chart-5, chart-up / chart-down for rising and falling values), never raw colours. */
+export type ChartColor = "chart-1" | "chart-2" | "chart-3" | "chart-4" | "chart-5" | "chart-up" | "chart-down";
 
 export type ChartConfig = Record<
   string,
@@ -38,7 +38,7 @@ export function ChartContainer({
   const style = Object.fromEntries(
     Object.entries(config)
       .filter(([, v]) => v.color)
-      .map(([key, v]) => [`--color-${key}`, `var(--color-${v.color})`]),
+      .map(([key, v]) => [`--color-${key}`, `var(--kit-${v.color})`]),
   ) as React.CSSProperties;
   return (
     <ChartContext.Provider value={{ config }}>
@@ -50,7 +50,11 @@ export function ChartContainer({
           // kit-allow: SVG strokes have no line-* utility family; stroke-line is the same role as border-line
           "[&_.recharts-cartesian-axis-tick_text]:fill-on-surface-subtle [&_.recharts-cartesian-grid_line]:stroke-line [&_.recharts-curve.recharts-tooltip-cursor]:stroke-line",
           "[&_.recharts-layer]:outline-hidden [&_.recharts-sector]:outline-hidden [&_.recharts-surface]:outline-hidden",
-          "[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-neutral-subtle",
+          // kit-allow: SVG strokes have no line-* utility family; polar grid lines use the border-line role
+          "[&_.recharts-rectangle.recharts-tooltip-cursor]:fill-neutral-subtle [&_.recharts-polar-grid_line]:stroke-line [&_.recharts-polar-grid_path]:stroke-line",
+          // kit-allow: reference lines use the line-input role (3:1) as a stroke
+          "[&_.recharts-polar-angle-axis-tick_text]:fill-on-surface-subtle [&_.recharts-label]:fill-on-surface-subtle [&_.recharts-reference-line_line]:stroke-line-input",
+          "[&_.recharts-sector]:stroke-surface-1 [&_.recharts-funnel-trapezoid]:stroke-surface-1 [&_.recharts-label-list_text]:fill-on-surface",
           className,
         )}
         {...props}
@@ -98,7 +102,8 @@ export function ChartTooltipContent({
       {!hideLabel && label != null && <div className="text-label">{label}</div>}
       <div className="grid gap-1.5">
         {payload.map((item) => {
-          const key = String(item.dataKey ?? item.name ?? "value");
+          // A pie slice or funnel stage is named by its nameKey value ("web"), not by the shared dataKey ("pay").
+        const key = [item.name, item.dataKey].map((k) => (k == null ? undefined : String(k))).find((k) => k && k in config) ?? String(item.dataKey ?? item.name ?? "value");
           const entry = config[key];
           const name = String(entry?.label ?? item.name ?? key);
           return (
@@ -124,7 +129,7 @@ export function ChartLegendContent({ payload, className, hideIcon = false }: { p
   return (
     <div data-slot="chart-legend" className={cn("flex items-center justify-center gap-4 pt-3", className)}>
       {payload.map((item) => {
-        const key = String(item.dataKey ?? item.value ?? "value");
+        const key = [item.value, item.dataKey].map((k) => (k == null ? undefined : String(k))).find((k) => k && k in config) ?? String(item.dataKey ?? item.value ?? "value");
         const entry = config[key];
         const Icon = entry?.icon;
         return (
@@ -134,6 +139,173 @@ export function ChartLegendContent({ payload, className, hideIcon = false }: { p
           </div>
         );
       })}
+    </div>
+  );
+}
+
+// The chart types, series and axes, under the same names on web (Recharts) and native (react-native-svg).
+export {
+  Area,
+  AreaChart,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Cell,
+  ComposedChart,
+  Funnel,
+  FunnelChart,
+  LabelList,
+  Line,
+  LineChart,
+  Pie,
+  PieChart,
+  PolarAngleAxis,
+  PolarGrid,
+  Radar,
+  RadarChart,
+  ReferenceLine,
+  Scatter,
+  ScatterChart,
+  XAxis,
+  YAxis,
+} from "recharts";
+
+/** Which data fields hold a candle's prices. */
+export interface CandlestickProps {
+  open?: string;
+  high?: string;
+  low?: string;
+  close?: string;
+  /** Candle colour roles; rising candles are filled, falling ones too, each with its own role. */
+  upColor?: ChartColor;
+  downColor?: ChartColor;
+}
+
+interface CandleShapeProps {
+  x?: number;
+  y?: number;
+  width?: number;
+  height?: number;
+  payload?: Record<string, number>;
+}
+
+/**
+ * OHLC candles for trading charts. Put it in a ComposedChart (with a YAxis domain such as ["auto", "auto"]):
+ * the wick runs from low to high, the body from open to close, chart-up when it closed higher, chart-down when lower.
+ */
+export function Candlestick({ open = "open", high = "high", low = "low", close = "close", upColor = "chart-up", downColor = "chart-down" }: CandlestickProps) {
+  const Shape = ({ x = 0, y = 0, width = 0, height = 0, payload }: CandleShapeProps) => {
+    if (!payload) return null;
+    const hi = payload[high]!;
+    const lo = payload[low]!;
+    const per = hi === lo ? 0 : height / (hi - lo);
+    const at = (v: number) => y + (hi - v) * per;
+    const up = payload[close]! >= payload[open]!;
+    const color = `var(--kit-${up ? upColor : downColor})`;
+    const top = at(Math.max(payload[open]!, payload[close]!));
+    const bottom = at(Math.min(payload[open]!, payload[close]!));
+    const cx = x + width / 2;
+    const bodyW = Math.max(3, width * 0.6);
+    return (
+      <g data-slot="candle" data-direction={up ? "up" : "down"}>
+        <line x1={cx} x2={cx} y1={y} y2={y + height} stroke={color} strokeWidth={1} />
+        <rect x={cx - bodyW / 2} y={top} width={bodyW} height={Math.max(1, bottom - top)} fill={color} rx={1} />
+      </g>
+    );
+  };
+  return <RechartsPrimitive.Bar dataKey={(d: Record<string, number>) => [d[low], d[high]]} shape={<Shape />} isAnimationActive={false} />;
+}
+
+function sparkPath(values: number[], width: number, height: number) {
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const span = max - min || 1;
+  const step = values.length > 1 ? width / (values.length - 1) : 0;
+  return values.map((v, i) => `${i ? "L" : "M"}${(i * step).toFixed(1)},${(2 + (height - 4) * (1 - (v - min) / span)).toFixed(1)}`).join(" ");
+}
+
+/** A small trend line without axes, for tables and stat cards. It is decorative unless you give it a label. */
+export function Sparkline({
+  data,
+  color = "chart-1",
+  area = false,
+  width = 96,
+  height = 28,
+  className,
+  "aria-label": label,
+}: {
+  data: number[];
+  color?: ChartColor;
+  /** Fills the space under the line with a light wash of the same colour. */
+  area?: boolean;
+  width?: number;
+  height?: number;
+  className?: string;
+  "aria-label"?: string;
+}) {
+  if (data.length < 2) return null;
+  const d = sparkPath(data, width, height);
+  const stroke = `var(--kit-${color})`;
+  return (
+    <svg
+      data-slot="sparkline"
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      className={cn("shrink-0 overflow-visible", className)}
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : true}
+    >
+      {area ? <path d={`${d} L${width},${height} L0,${height} Z`} fill={stroke} fillOpacity={0.12} /> : null}
+      <path d={d} fill="none" stroke={stroke} strokeWidth={1.5} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+/**
+ * A KPI: label, value, change against the previous period and an optional sparkline. The change is told in words and
+ * colour together ("▲ 12,4%"), so it never depends on colour alone.
+ */
+export function ChartStat({
+  label,
+  value,
+  delta,
+  deltaLabel,
+  trend,
+  increaseLabel = "Increase",
+  decreaseLabel = "Decrease",
+  className,
+}: {
+  label: React.ReactNode;
+  value: React.ReactNode;
+  /** Change in percent; positive is up. */
+  delta?: number;
+  /** What the change compares with: "geçen aya göre". */
+  deltaLabel?: React.ReactNode;
+  trend?: number[];
+  /** Screen-reader words for the direction (the arrow is hidden from them). */
+  increaseLabel?: string;
+  decreaseLabel?: string;
+  className?: string;
+}) {
+  const up = (delta ?? 0) >= 0;
+  return (
+    <div data-slot="chart-stat" className={cn("flex flex-col gap-1 rounded-lg border border-line bg-surface-1 p-4", className)}>
+      <span className="text-caption text-on-surface-subtle">{label}</span>
+      <div className="flex items-end justify-between gap-3">
+        <span className="text-heading-lg text-on-surface tabular-nums">{value}</span>
+        {trend ? <Sparkline data={trend} color={up ? "chart-up" : "chart-down"} area width={64} /> : null}
+      </div>
+      {delta != null ? (
+        <span className="flex flex-wrap items-center gap-1 text-caption">
+          <span className={cn("tabular-nums", up ? "text-on-surface-positive" : "text-on-surface-negative")}>
+            <span aria-hidden>{up ? "▲" : "▼"}</span>
+            <span className="sr-only">{up ? increaseLabel : decreaseLabel}</span> {Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+          </span>
+          {deltaLabel ? <span className="text-on-surface-subtle">{deltaLabel}</span> : null}
+        </span>
+      ) : null}
     </div>
   );
 }

@@ -27,15 +27,9 @@
       "icon"
     ],
     "exports": [
-      "Bar",
-      "BarChart",
-      "CartesianGrid",
       "IconClassContext",
-      "Line",
-      "LineChart",
       "SelectOption",
       "TextClassContext",
-      "XAxis",
       "badgeTextVariants",
       "buttonTextVariants"
     ]

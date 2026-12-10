@@ -24,7 +24,9 @@ function expectStyle(el: Element, expected: Record<string, string>, what: string
 const KIT = REFERENCE.kit;
 const strip = ({ $why: _, ...v }: Record<string, string>) => v;
 
+/** Compared with the reference app measured in light mode (colours included), so this one stays in light mode. */
 export const Conversation: StoryObj = {
+  name: "Conversation (reference measurements)",
   globals: { theme: "reading", mode: "light", density: "compact" },
   render: () => <AssistantApp history instant />,
   play: async ({ canvasElement }) => {
@@ -73,25 +75,8 @@ export const Conversation: StoryObj = {
   },
 };
 
-export const Phone: StoryObj = {
-  name: "Conversation (phone width)",
-  globals: { theme: "reading", mode: "light", density: "compact" },
-  parameters: { viewport: { defaultViewport: "mobile1" } },
-  render: () => (
-    <div className="w-96">
-      <AssistantApp history instant />
-    </div>
-  ),
-  play: async ({ canvasElement }) => {
-    const box = within(canvasElement).getByRole("textbox", { name: "Yanıtla" });
-    // One empty line: the box does not keep a height measured before it had its width.
-    await waitFor(() => expect(box.getBoundingClientRect().height).toBeLessThanOrEqual(21));
-  },
-};
-
 export const NewChat: StoryObj = {
-  name: "New chat (dark)",
-  globals: { theme: "reading", mode: "dark", density: "compact" },
+  name: "New chat",
   render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -130,7 +115,6 @@ export const BookingFlow: StoryObj = {
 
 export const Navigation: StoryObj = {
   name: "Sidebar: navigate, search, collapse",
-  globals: { theme: "reading", mode: "light", density: "compact" },
   render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -176,7 +160,7 @@ export const Navigation: StoryObj = {
 };
 
 export const Projects: StoryObj = {
-  name: "Projeler",
+  name: "Projects page",
   render: () => <AssistantApp instant initialPage="projects" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -192,7 +176,7 @@ export const Projects: StoryObj = {
 };
 
 export const Artifacts: StoryObj = {
-  name: "Çıktılar",
+  name: "Artifacts page",
   render: () => <AssistantApp instant initialPage="artifacts" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -204,7 +188,7 @@ export const Artifacts: StoryObj = {
 };
 
 export const Scheduled: StoryObj = {
-  name: "Zamanlanmış",
+  name: "Scheduled tasks page",
   render: () => <AssistantApp instant initialPage="scheduled" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -221,7 +205,7 @@ export const Scheduled: StoryObj = {
 };
 
 export const Recents: StoryObj = {
-  name: "Son sohbetler",
+  name: "Recents page",
   render: () => <AssistantApp instant initialPage="recents" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -233,7 +217,7 @@ export const Recents: StoryObj = {
 };
 
 export const Plugins: StoryObj = {
-  name: "Eklentiler",
+  name: "Plugins page",
   render: () => <AssistantApp instant initialPage="plugins" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);

@@ -264,6 +264,24 @@ export const cases = [
     await visible(text(page, "305"));
     assert.equal(await bar.getAttribute("aria-pressed"), "true");
   } },
+  { id: "chart families: KPI, donut, candles and funnel", covers: ["chart"], run: async ({ page }) => {
+    await text(page, "Grafik türleri").scrollIntoViewIfNeeded();
+    // KPI direction is spoken, not only coloured.
+    await visible(page.getByLabel(/^Artış 12,4%|^Artış 12.4%/).first());
+    await visible(page.getByLabel(/^Düşüş/).first());
+    // Donut: each slice is a button with its name and share; the legend names the channels.
+    const slice = page.getByRole("button", { name: "Mağaza: 28" });
+    await slice.focus();
+    await page.keyboard.press("Enter");
+    assert.equal(await slice.getAttribute("aria-pressed"), "true");
+    await visible(text(page, "Mağaza").first());
+    // Candles: a press target per day reads the four prices.
+    const day = page.getByRole("button", { name: /^3 Ara: Açılış 41.8, En yüksek 42.2, En düşük 40.1, Kapanış 40.4/ });
+    await day.click(T);
+    await visible(text(page, "Kapanış").last());
+    // The funnel is one labelled image listing its stages.
+    await visible(page.getByRole("img", { name: /Ziyaret: 12840, Ürün sayfası: 6420/ }));
+  } },
   { id: "aspect ratio keeps 16 / 9", covers: ["aspect-ratio"], run: async ({ page }) => {
     const box = await text(page, "16 / 9").locator("xpath=..").boundingBox();
     assert.ok(Math.abs(box.width / box.height - 16 / 9) < 0.05, `ratio ${box.width / box.height}`);

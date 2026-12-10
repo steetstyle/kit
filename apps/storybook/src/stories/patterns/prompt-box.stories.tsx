@@ -144,19 +144,24 @@ export const ThreadEmpty: StoryObj = {
   },
 };
 
+export const ThreadNarrow: StoryObj = {
+  name: "Thread · phone width",
+  render: () => (
+    <div className="w-80">
+      <PromptBox layout="inline" />
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const box = within(canvasElement).getByRole("textbox", { name: "Yanıtla" });
+    // One empty line: the box does not keep a height measured before it had its width.
+    await waitFor(() => expect(box.getBoundingClientRect().height).toBeLessThanOrEqual(21));
+  },
+};
+
 export const ThreadRunning: StoryObj = {
   name: "Thread · answering (stop)",
   render: () => <PromptBox layout="inline" running />,
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("button", { name: "Durdur" })).toBeVisible();
-  },
-};
-
-export const Dark: StoryObj = {
-  name: "New chat · dark",
-  globals: { theme: "reading", mode: "dark", density: "compact" },
-  render: () => <PromptBox layout="stacked" initial="Yarın akşam için masa" />,
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("button", { name: "Mesajı gönder" })).toBeEnabled();
   },
 };

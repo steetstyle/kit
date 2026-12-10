@@ -702,6 +702,16 @@
       "chart-5": {
         "light": "{sun.500}",
         "dark": "{sun.300}"
+      },
+      "chart-up": {
+        "light": "{mint.600}",
+        "dark": "{mint.400}",
+        "job": "Rising value: a candle that closed higher, a positive delta mark (3:1)"
+      },
+      "chart-down": {
+        "light": "{crimson.600}",
+        "dark": "{crimson.400}",
+        "job": "Falling value: a candle that closed lower, a negative delta mark (3:1)"
       }
     },
     "shadow": {
@@ -900,6 +910,14 @@
       ],
       [
         "chart-5",
+        "surface-1"
+      ],
+      [
+        "chart-up",
+        "surface-1"
+      ],
+      [
+        "chart-down",
         "surface-1"
       ],
       [
