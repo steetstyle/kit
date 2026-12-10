@@ -94,6 +94,37 @@ import {
   useTheme,
   Text,
   Textarea,
+  Calendar,
+  type DateRange,
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+  Combobox,
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  DatePicker,
+  Drawer,
+  DrawerClose,
+  DrawerContent,
+  DrawerDescription,
+  DrawerFooter,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerTrigger,
+  InputOTP,
+  InputOTPGroup,
+  InputOTPSeparator,
+  InputOTPSlot,
+  REGEXP_ONLY_DIGITS,
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
 } from "@kit/ui-native";
 import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, InboxIcon, ItalicIcon, PackageIcon, PlusIcon, SearchIcon, Trash2Icon } from "lucide-react-native";
 import * as React from "react";
@@ -381,8 +412,108 @@ export function Showcase() {
           </Empty>
         </CardContent>
       </Card>
+      <FormExtras />
       <Separator />
       <Text variant="caption">Renkler, ölçüler ve yazı tipleri tokens/kit.tokens.json dosyasından gelir.</Text>
     </ScrollView>
+  );
+}
+
+const CITIES = ["Adana", "Ankara", "Çanakkale", "İstanbul", "İzmir", "Muğla", "Şanlıurfa", "Uşak"].map((c) => ({ value: c.toLocaleLowerCase("tr"), label: c }));
+
+/** Calendar, date picker, combobox, command, one-time code, drawer, carousel and resizable panels. */
+function FormExtras() {
+  const [date, setDate] = React.useState<Date | undefined>(new Date(2026, 11, 10));
+  const [range, setRange] = React.useState<DateRange | undefined>({ from: new Date(2026, 11, 14), to: new Date(2026, 11, 18) });
+  const [code, setCode] = React.useState("");
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Tarih, arama ve kod</CardTitle>
+        <CardDescription>Takvim, tarih seçici, arama kutulu liste, tek kullanımlık kod, çekmece, kaydırmalı görünüm.</CardDescription>
+      </CardHeader>
+      <CardContent className="gap-stack-form">
+        <Field label="Teslim tarihi">
+          <DatePicker locale="tr-TR" value={date} onValueChange={setDate} placeholder="Tarih seçin" />
+        </Field>
+        <Calendar mode="range" locale="tr-TR" selected={range} onSelect={setRange} className="self-start border border-line rounded-md" />
+        <Field label="Şehir" description="Yazarak arayın.">
+          <Combobox options={CITIES} placeholder="Şehir seçin" searchPlaceholder="Şehir ara…" emptyText="Şehir bulunamadı." />
+        </Field>
+        <Command className="border border-line">
+          <CommandInput placeholder="Komut ara…" />
+          <CommandList>
+            <CommandEmpty>Sonuç yok.</CommandEmpty>
+            <CommandGroup heading="Siparişler">
+              <CommandItem><Text>Yeni sipariş</Text></CommandItem>
+              <CommandItem><Text>Siparişleri dışa aktar</Text></CommandItem>
+            </CommandGroup>
+            <CommandGroup heading="Ayarlar">
+              <CommandItem><Text>Şirket bilgileri</Text></CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </Command>
+        <Field label="Doğrulama kodu" description="SMS ile gelen 6 haneli kod.">
+          <InputOTP maxLength={6} value={code} onChange={setCode} pattern={REGEXP_ONLY_DIGITS}>
+            <InputOTPGroup>
+              <InputOTPSlot index={0} />
+              <InputOTPSlot index={1} />
+              <InputOTPSlot index={2} />
+            </InputOTPGroup>
+            <InputOTPSeparator />
+            <InputOTPGroup>
+              <InputOTPSlot index={3} />
+              <InputOTPSlot index={4} />
+              <InputOTPSlot index={5} />
+            </InputOTPGroup>
+          </InputOTP>
+        </Field>
+        <Drawer>
+          <DrawerTrigger asChild>
+            <Button variant="outline" className="self-start"><Text>Sepeti aç</Text></Button>
+          </DrawerTrigger>
+          <DrawerContent>
+            <DrawerHeader>
+              <DrawerTitle>Sepetim</DrawerTitle>
+              <DrawerDescription>2 ürün · 1.249,90 ₺</DrawerDescription>
+            </DrawerHeader>
+            <DrawerFooter>
+              <Button><Text>Ödemeye geç</Text></Button>
+              <DrawerClose asChild>
+                <Button variant="outline"><Text>Alışverişe devam et</Text></Button>
+              </DrawerClose>
+            </DrawerFooter>
+          </DrawerContent>
+        </Drawer>
+        <View className="mx-10">
+          <Carousel>
+            <CarouselContent>
+              {["Ürün 1", "Ürün 2", "Ürün 3"].map((t) => (
+                <CarouselItem key={t}>
+                  <View className="h-32 items-center justify-center rounded-md bg-neutral-subtle">
+                    <Text variant="h3">{t}</Text>
+                  </View>
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            <View className="mt-2 flex-row justify-center gap-2">
+              <CarouselPrevious />
+              <CarouselNext />
+            </View>
+          </Carousel>
+        </View>
+        <View className="h-32 rounded-md border border-line">
+          <ResizablePanelGroup orientation="horizontal">
+            <ResizablePanel defaultSize={35} minSize={20}>
+              <View className="flex-1 items-center justify-center"><Text>Liste</Text></View>
+            </ResizablePanel>
+            <ResizableHandle withHandle />
+            <ResizablePanel defaultSize={65}>
+              <View className="flex-1 items-center justify-center"><Text>Ayrıntı</Text></View>
+            </ResizablePanel>
+          </ResizablePanelGroup>
+        </View>
+      </CardContent>
+    </Card>
   );
 }
