@@ -1,4 +1,5 @@
 import {
+  ChatAttachment,
   ChatComposer,
   ChatComposerBar,
   ChatComposerButton,
@@ -123,6 +124,42 @@ export const Composer: StoryObj = {
     const inline = canvasElement.querySelector('[data-layout="inline"]')!;
     const sendInline = within(inline as HTMLElement).getByRole("button", { name: "Mesajı gönder" });
     await expect(inline.getBoundingClientRect().height).toBe(sendInline.getBoundingClientRect().height + 16);
+  },
+};
+
+export const Attachment: StoryObj = {
+  name: "Attachment (in the composer header)",
+  render: function Render() {
+    const [files, setFiles] = React.useState(["fatura-aralık.pdf", "stok-sayımı-şubat.xlsx"]);
+    const [value, setValue] = React.useState("");
+    return (
+      <div className="max-w-192">
+        <ChatComposer
+          value={value}
+          onValueChange={setValue}
+          onSubmit={() => {}}
+          sendWhenEmpty="hidden"
+          placeholder="Size nasıl yardımcı olabilirim?"
+          sendLabel="Mesajı gönder"
+          header={
+            <div className="flex flex-wrap gap-2 px-1 pt-1">
+              {files.map((f) => (
+                <ChatAttachment key={f} name={f} detail={f.endsWith(".pdf") ? "PDF · 248 KB" : "XLSX · 31 KB"} removeLabel="Kaldır" onRemove={() => setFiles((c) => c.filter((x) => x !== f))} />
+              ))}
+            </div>
+          }
+        />
+      </div>
+    );
+  },
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByText("PDF · 248 KB")).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: "Mesajı gönder" })).toBeNull();
+    await userEvent.click(canvas.getByRole("button", { name: "Kaldır: fatura-aralık.pdf" }));
+    await expect(canvas.queryByText("fatura-aralık.pdf")).toBeNull();
+    await userEvent.type(canvas.getByRole("textbox"), "Özetle");
+    await expect(canvas.getByRole("button", { name: "Mesajı gönder" })).toBeEnabled();
   },
 };
 

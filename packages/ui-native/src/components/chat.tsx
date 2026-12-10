@@ -1,4 +1,4 @@
-import { ArrowUpIcon, SquareIcon } from "lucide-react-native";
+import { ArrowUpIcon, SquareIcon, XIcon } from "lucide-react-native";
 import * as React from "react";
 import { Animated, ScrollView, TextInput, View } from "react-native";
 import { useFontFamily } from "../lib/fonts";
@@ -120,6 +120,10 @@ export interface ChatComposerProps extends React.ComponentProps<typeof View> {
   label?: string;
   sendLabel?: string;
   stopLabel?: string;
+  /** Above the text: attached files (ChatAttachment) or active tools. */
+  header?: React.ReactNode;
+  /** "hidden" shows the send button only once there is text, filled with the brand colour (see web). */
+  sendWhenEmpty?: "disabled" | "hidden";
 }
 
 /** The prompt box. The send button sends (on phones Return adds a line, as in messaging apps); it grows up to 18rem. */
@@ -134,6 +138,8 @@ export function ChatComposer({
   disabled = false,
   leading,
   trailing,
+  header,
+  sendWhenEmpty = "disabled",
   label,
   sendLabel = "Send message",
   stopLabel = "Stop",
@@ -167,6 +173,10 @@ export function ChatComposer({
     <Button variant="ghost" size="icon-sm" aria-label={stopLabel} onPress={onStop}>
       <Icon as={SquareIcon} className="size-icon-sm fill-current text-on-surface" />
     </Button>
+  ) : sendWhenEmpty === "hidden" && !canSend ? null : sendWhenEmpty === "hidden" ? (
+    <Button variant="primary" size="icon-sm" aria-label={sendLabel} onPress={() => onSubmit(value)}>
+      <Icon as={ArrowUpIcon} className="size-icon-lg text-on-brand" />
+    </Button>
   ) : (
     <Button variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend} onPress={() => canSend && onSubmit(value)}>
       <Icon as={ArrowUpIcon} className={cn("size-icon-lg", canSend ? "text-on-surface" : "text-on-disabled")} />
@@ -185,14 +195,27 @@ export function ChatComposer({
       {...props}
     >
       {inline ? (
-        <>
-          {leading}
-          {input}
-          {trailing}
-          {send}
-        </>
+        header ? (
+          <View className="min-w-0 flex-1 gap-2">
+            {header}
+            <View className="flex-row items-end gap-1">
+              {leading}
+              {input}
+              {trailing}
+              {send}
+            </View>
+          </View>
+        ) : (
+          <>
+            {leading}
+            {input}
+            {trailing}
+            {send}
+          </>
+        )
       ) : (
         <>
+          {header}
           {input}
           {/* mt-px: 5px from the text in all (web: gap-1.25; Tailwind 3 has no 1.25). */}
           <View className="mt-px flex-row items-center gap-1">
@@ -204,6 +227,30 @@ export function ChatComposer({
           </View>
         </>
       )}
+    </View>
+  );
+}
+
+/** An attached file above the composer text: name, detail and a remove button (see web). */
+export function ChatAttachment({
+  name,
+  detail,
+  onRemove,
+  removeLabel = "Remove",
+  className,
+  ...props
+}: React.ComponentProps<typeof View> & { name: string; detail?: string; onRemove?: () => void; removeLabel?: string }) {
+  return (
+    <View className={cn("max-w-full flex-row items-center gap-2 self-start rounded-lg border border-line bg-surface-1 py-1.5 pr-1 pl-3", className)} {...props}>
+      <View className="min-w-0 shrink">
+        <Text numberOfLines={1} className="text-caption text-on-surface">{name}</Text>
+        {detail ? <Text className="text-footnote text-on-surface-subtle">{detail}</Text> : null}
+      </View>
+      {onRemove ? (
+        <Button variant="ghost" size="icon-xs" aria-label={`${removeLabel}: ${name}`} onPress={onRemove}>
+          <Icon as={XIcon} className="text-on-surface" />
+        </Button>
+      ) : null}
     </View>
   );
 }

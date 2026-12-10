@@ -47,7 +47,6 @@
       "drawer:DrawerOverlay",
       "dropdown-menu:DropdownMenuGroup",
       "dropdown-menu:DropdownMenuCheckboxItem",
-      "dropdown-menu:DropdownMenuShortcut",
       "icon:IconClassContext",
       "menubar:MenubarGroup",
       "menubar:MenubarCheckboxItem",

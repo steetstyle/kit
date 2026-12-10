@@ -175,7 +175,7 @@ export function conversationTurns(index: number): DemoTurn[] {
 
 export const CONVERSATIONS = ["Sipariş 1042 kargo durumu", "Cumartesi masa rezervasyonu", "İade politikası", "Kahve önerileri", "Fatura adresi değişikliği"];
 export const MODELS = [
-  { id: "derin", label: "Derin 5.5", description: "En yetenekli model" },
-  { id: "denge", label: "Denge 5.5", description: "Akıllı ve hızlı" },
-  { id: "cevik", label: "Çevik 5.5", description: "En hızlı" },
+  { id: "derin", label: "Derin 5.5", description: "Karmaşık işler ve günlük görevler için" },
+  { id: "denge", label: "Denge 5.5", description: "Basit işlerde en verimli" },
+  { id: "cevik", label: "Çevik 5.5", description: "Hızlı yanıtlar için en hızlı" },
 ];

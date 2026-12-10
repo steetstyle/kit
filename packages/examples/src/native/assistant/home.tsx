@@ -1,10 +1,9 @@
-import { Button, ChatComposerBar, ChatEmpty, Icon, PageSection, PageSectionHeader, PageSectionTitle, Text } from "@kit/ui-native";
-import { ChevronDownIcon, SparkleIcon } from "lucide-react-native";
+import { Button, ChatEmpty, Icon, PageSection, PageSectionHeader, PageSectionTitle, Text } from "@kit/ui-native";
+import { SparkleIcon } from "lucide-react-native";
 import type * as React from "react";
 import { View } from "react-native";
 import { ARTIFACTS } from "../../shared/assistant-demo";
 import { ArtifactCard } from "./artifact-card";
-import { ModelPicker } from "./model-picker";
 
 export interface HomeProps {
   greeting: string;
@@ -17,18 +16,6 @@ export function Home({ greeting, composer, onShowArtifacts }: HomeProps) {
   return (
     <ChatEmpty icon={<Icon as={SparkleIcon} className="size-8 fill-current text-on-surface-mark" />} title={greeting} className="pb-24">
       {composer}
-      <ChatComposerBar>
-        <Button variant="ghost" size="sm">
-          <Text>Proje</Text>
-          <Icon as={ChevronDownIcon} />
-        </Button>
-        <View className="ml-auto flex-row items-center">
-          <ModelPicker size="sm" />
-          <Button variant="ghost" size="sm">
-            <Text>Otomatik</Text>
-          </Button>
-        </View>
-      </ChatComposerBar>
       <PageSection className="mt-12 px-2">
         <PageSectionHeader>
           <PageSectionTitle variant="label">Son çıktılar</PageSectionTitle>

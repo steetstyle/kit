@@ -89,7 +89,7 @@ export const NewChat: StoryObj = {
     // kit-allow: DOM query selector, not a class
     const composer = canvasElement.querySelector('[data-slot="chat-composer"]')!;
     await expect(composer.getBoundingClientRect().height).toBe(REFERENCE.composerHeight.stacked);
-    await expect(canvas.getByRole("button", { name: "Mesajı gönder" })).toBeDisabled();
+    await expect(canvas.queryByRole("button", { name: "Mesajı gönder" })).toBeNull();
   },
 };
 
@@ -99,7 +99,7 @@ export const BookingFlow: StoryObj = {
   render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await userEvent.type(canvas.getByRole("textbox", { name: "Size nasıl yardımcı olabilirim?" }), "Yarın akşam için masa{Enter}");
+    await userEvent.type(canvas.getByRole("textbox", { name: "Mesajınızı yazın" }), "Yarın akşam için masa{Enter}");
     await expect(await canvas.findByRole("heading", { name: "Masa ayırt" })).toBeVisible();
     const confirm = canvas.getByRole("button", { name: "Rezervasyonu onayla" });
     await expect(confirm).toBeDisabled();

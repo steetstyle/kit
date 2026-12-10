@@ -343,8 +343,8 @@ export const cases = [
     await openChat(page);
     await visible(page.getByRole("heading", { name: "Günaydın, Şule" }));
     const send = page.getByRole("button", { name: "Mesajı gönder" });
-    assert.equal(await send.getAttribute("aria-disabled"), "true", "send is disabled while the box is empty");
-    await page.getByLabel("Size nasıl yardımcı olabilirim?").fill("Yarın akşam için masa");
+    assert.equal(await send.count(), 0, "no send button while the box is empty (reference app)");
+    await page.getByLabel("Mesajınızı yazın").fill("Yarın akşam için masa");
     await send.click(T);
     await visible(text(page, "Yarın akşam için masa"));
     await visible(text(page, "Masa ayırt"));
@@ -379,9 +379,53 @@ export const cases = [
     await page.getByText("Günlük özet").first().click(T);
     await visible(page.getByText("Kaldır", { exact: true }));
   } },
+  { id: "prompt box: + menu, / menu, attachment, pickers, voice mode", covers: ["chat", "dropdown-menu", "popover", "dialog"], run: async ({ page }) => {
+    await openChat(page);
+    const box = page.getByLabel("Mesajınızı yazın");
+    const add = page.getByRole("button", { name: "Dosya, bağlayıcı ve daha fazlasını ekle" });
+    // + → Eklentiler opens inline; a skill goes into the box.
+    await add.click(T);
+    await text(page, "Eklentiler").click(T);
+    await text(page, "rapor-yazici").click(T);
+    await eventually(async () => (await box.inputValue()) === "/rapor-yazici ", "skill inserted");
+    // + → Yükle attaches a file chip, which can be removed.
+    await box.fill("");
+    await add.click(T);
+    await text(page, "Yükle").click(T);
+    await visible(text(page, "aralik-faturasi.pdf"));
+    await page.getByRole("button", { name: "Kaldır: aralik-faturasi.pdf" }).click(T);
+    await gone(text(page, "aralik-faturasi.pdf"));
+    // + → Araştırma shows a chip.
+    await add.click(T);
+    await text(page, "Araştırma").click(T);
+    await page.getByRole("button", { name: "Araştırma kapat" }).click(T);
+    // "/" lists skills and actions; a tap picks.
+    await box.fill("/sl");
+    await text(page, "Slaytlar").click(T);
+    await eventually(async () => (await box.inputValue()) === "/slaytlar ", "slash item inserted");
+    await box.fill("");
+    // Project, effort, permission mode.
+    await page.getByRole("button", { name: "Proje" }).click(T);
+    await page.getByLabel("Projelerde ara").fill("tez");
+    await text(page, "Çağla'nın tez çalışması").click(T);
+    await visible(page.getByRole("button", { name: "Çağla'nın tez çalışması" }));
+    await page.getByRole("button", { name: "Model: Derin 5.5 Orta" }).click(T);
+    await text(page, "Efor").click(T);
+    await text(page, "Yüksek").click(T);
+    await visible(page.getByRole("button", { name: "Model: Derin 5.5 Yüksek" }));
+    await page.getByRole("button", { name: "İzin modu: Otomatik" }).click(T);
+    await text(page, "Elle").click(T);
+    await visible(page.getByRole("button", { name: "İzin modu: Elle" }));
+    // Voice mode: status changes, then Bitir closes it.
+    await page.getByRole("button", { name: "Sesli modu kullan" }).click(T);
+    await visible(text(page, "Dinliyorum…"));
+    await page.getByText("Konuşuyor…", { exact: true }).waitFor({ state: "visible", timeout: 5000 });
+    await page.getByRole("button", { name: "Bitir" }).click(T);
+    await gone(text(page, "Konuşuyor…"));
+  } },
   { id: "chat streams a reply and can be stopped", covers: ["chat"], run: async ({ page }) => {
     await openChat(page, { instant: false });
-    await page.getByLabel("Size nasıl yardımcı olabilirim?").fill("Siparişim nerede?");
+    await page.getByLabel("Mesajınızı yazın").fill("Siparişim nerede?");
     await page.getByRole("button", { name: "Mesajı gönder" }).click(T);
     await visible(page.getByRole("button", { name: "Durdur" }));
     await page.getByRole("button", { name: "Durdur" }).click(T);
@@ -397,5 +441,5 @@ async function openChat(page, { density, history = false, instant = true } = {})
     window.history.pushState({}, "", `/chat${q ? `?${q}` : ""}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, query);
-  await page.getByLabel(history ? "Yanıtla" : "Size nasıl yardımcı olabilirim?").first().waitFor({ state: "visible", ...T });
+  await page.getByLabel(history ? "Yanıtla" : "Mesajınızı yazın").first().waitFor({ state: "visible", ...T });
 }

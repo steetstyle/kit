@@ -11,11 +11,6 @@
     "exports": [
       "DialogOverlay",
       "DialogPortal",
-      "DropdownMenuRadioGroup",
-      "DropdownMenuRadioItem",
-      "DropdownMenuSub",
-      "DropdownMenuSubContent",
-      "DropdownMenuSubTrigger",
       "PopoverAnchor",
       "ScrollBar",
       "SidebarRail",

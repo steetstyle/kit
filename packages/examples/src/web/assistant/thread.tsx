@@ -1,8 +1,5 @@
 import { A2uiSurface, Markdown } from "@kit/a2ui/web";
 import {
-  Button,
-  ChatComposerBar,
-  ChatDisclaimer,
   ChatFooter,
   ChatMessage,
   ChatMessageAction,
@@ -11,10 +8,9 @@ import {
   ChatThread,
   ChatTyping,
 } from "@kit/ui";
-import { CopyIcon, MicIcon, PencilIcon, PlusIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import { CopyIcon, PencilIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
 import type * as React from "react";
 import type { DemoChat } from "../../shared/use-demo-chat";
-import { ModelPicker } from "./model-picker";
 
 /** An open conversation: messages with their actions, the inline composer and the bar under it. */
 export function Thread({ chat, composer }: { chat: DemoChat; composer: React.ReactNode }) {
@@ -61,19 +57,6 @@ export function Thread({ chat, composer }: { chat: DemoChat; composer: React.Rea
       ))}
       <ChatFooter>
         {composer}
-        <ChatComposerBar className="gap-0.5">
-          <ChatMessageAction label="Dosya ekle" className="text-on-surface">
-            <PlusIcon />
-          </ChatMessageAction>
-          <ChatMessageAction label="Dikte et" className="text-on-surface">
-            <MicIcon />
-          </ChatMessageAction>
-          <ChatDisclaimer className="grow">Kit yapay zekâdır ve hata yapabilir.</ChatDisclaimer>
-          <ModelPicker size="xs" />
-          <Button variant="ghost" size="xs" className="text-footnote">
-            Otomatik
-          </Button>
-        </ChatComposerBar>
       </ChatFooter>
     </ChatThread>
   );

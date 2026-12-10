@@ -1,8 +1,6 @@
 import { A2uiSurface, Markdown } from "@kit/a2ui/native";
 import {
   Button,
-  ChatComposerBar,
-  ChatDisclaimer,
   ChatFooter,
   ChatMessage,
   ChatMessageAction,
@@ -13,10 +11,9 @@ import {
   Icon,
   Text,
 } from "@kit/ui-native";
-import { CopyIcon, MicIcon, PencilIcon, PlusIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react-native";
+import { CopyIcon, PencilIcon, RefreshCwIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react-native";
 import type * as React from "react";
 import type { DemoChat } from "../../shared/use-demo-chat";
-import { ModelPicker } from "./model-picker";
 
 /** An open conversation: messages with their actions, the inline composer and the bar under it. */
 export function Thread({ chat, composer }: { chat: DemoChat; composer: React.ReactNode }) {
@@ -66,19 +63,6 @@ export function Thread({ chat, composer }: { chat: DemoChat; composer: React.Rea
       </ChatThread>
       <ChatFooter>
         {composer}
-        <ChatComposerBar className="gap-0.5">
-          <ChatMessageAction label="Dosya ekle">
-            <Icon as={PlusIcon} className="text-on-surface" />
-          </ChatMessageAction>
-          <ChatMessageAction label="Dikte et">
-            <Icon as={MicIcon} className="text-on-surface" />
-          </ChatMessageAction>
-          <ChatDisclaimer className="flex-1">Kit yapay zekâdır ve hata yapabilir.</ChatDisclaimer>
-          <ModelPicker size="xs" />
-          <Button variant="ghost" size="xs">
-            <Text className="text-footnote">Otomatik</Text>
-          </Button>
-        </ChatComposerBar>
       </ChatFooter>
     </>
   );

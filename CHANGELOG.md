@@ -4,6 +4,26 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **Prompt box: every tool works, as in the reference app** (web and native, `PromptBox` in `@kit/examples/web` and `/native`; the assistant app and `Patterns/Prompt box` use it):
+  - **+ menu:** Yükle (⌘U opens the file dialog; files show as chips that can be removed), Çıktılarınız, Tasarım sistemi ›, Eklentiler › (a skill puts `/skill ` in the box), Cihazlar › (where tasks run), Araştırma (shown as a chip next to +) and Bellek, which leaves the menu open.
+  - **Dictation:** the mic listens and adds what it heard to the box. Its menu shows the microphone level and sets the language.
+  - **Voice mode:** a full dialog with an orb in the theme's mark colour, a status ("Dinliyorum…", "Konuşuyor…"), the transcript, mute and Bitir. the reference app's own voice mode could not be opened (the browser blocked the microphone), so this design is our own.
+  - **"/" menu:** lists actions and skills and filters as you type. ↑ ↓ choose, Enter or Tab inserts, Escape closes; on phones a tap picks.
+  - **Project picker:** search, select, "Yeni proje".
+  - **Model picker:** model, Efor › and Diğer modeller ›.
+  - **Permission mode:** Elle or Otomatik, each with a description.
+  - **Send button:** on the new-chat screen it appears, brand-filled, only once there is text. In a thread it stays and is disabled while the box is empty.
+  - The text box is labelled "Mesajınızı yazın" (was "Size nasıl yardımcı olabilirim?", which is now only the placeholder). The placeholder becomes "Beceriler için / yazın" while the box has focus.
+- `ChatComposer` (web and native) gains:
+  - `header`: content above the text, for example attachments.
+  - `sendWhenEmpty="disabled" | "hidden"`.
+- New `ChatAttachment` (web and native): a file chip with a remove button.
+- Native `DropdownMenu` gains `DropdownMenuSub`, `DropdownMenuSubTrigger`, `DropdownMenuSubContent`, `DropdownMenuRadioGroup` and `DropdownMenuRadioItem`, the same names as on web.
+  - On phones and narrow web windows (< 640px) a sub-menu opens inline under its row, and a second press closes it.
+  - On wider web windows it opens beside the menu.
+  - On the web the menu no longer runs past the window: it scrolls inside the room left.
+- Fix: native icons on the web drew any `<rect>` or `<circle>` at the icon's full size (a mic looked like a square), because lucide copies the svg's class onto every shape. On the web `Icon` now puts size and position on a wrapper and keeps only the colour classes on the svg. Native platforms are unchanged.
+
 - **Analytics and trading tools** on web and native, with the same API:
   - `FunnelSteps`: one row per step with its count, its conversion from the first step and the loss from the step before. The largest loss is marked in words and colour.
   - `RetentionGrid`: a cohort retention table. Each cell is shaded with chart-1, more strongly for a higher share, and keeps its text contrast.

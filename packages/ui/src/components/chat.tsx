@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowUpIcon, SquareIcon } from "lucide-react";
+import { ArrowUpIcon, SquareIcon, XIcon } from "lucide-react";
 import * as React from "react";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -113,6 +113,13 @@ export interface ChatComposerProps extends Omit<React.ComponentProps<"form">, "o
   leading?: React.ReactNode;
   /** Right of the toolbar, before send: dictation, model picker. */
   trailing?: React.ReactNode;
+  /** Above the text: attached files (ChatAttachment) or active tools. */
+  header?: React.ReactNode;
+  /**
+   * "disabled" keeps a dimmed send button while the box is empty; "hidden" shows it only once there is text (as on
+   * the reference app), filled with the brand colour.
+   */
+  sendWhenEmpty?: "disabled" | "hidden";
   /** Name of the text box for screen readers (defaults to the placeholder). */
   label?: string;
   sendLabel?: string;
@@ -131,6 +138,8 @@ export function ChatComposer({
   disabled = false,
   leading,
   trailing,
+  header,
+  sendWhenEmpty = "disabled",
   label,
   sendLabel = "Send message",
   stopLabel = "Stop",
@@ -189,8 +198,8 @@ export function ChatComposer({
     <Button type="button" variant="ghost" size="icon-sm" aria-label={stopLabel} onClick={onStop}>
       <SquareIcon className="size-icon-sm fill-current" />
     </Button>
-  ) : (
-    <Button type="submit" variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend}>
+  ) : sendWhenEmpty === "hidden" && !canSend ? null : (
+    <Button type="submit" variant={sendWhenEmpty === "hidden" ? "primary" : "ghost"} size="icon-sm" aria-label={sendLabel} disabled={!canSend}>
       <ArrowUpIcon className="size-icon-lg" />
     </Button>
   );
@@ -211,14 +220,27 @@ export function ChatComposer({
       {...props}
     >
       {inline ? (
-        <>
-          {leading}
-          {textarea}
-          {trailing}
-          {send}
-        </>
+        header ? (
+          <div className="flex min-w-0 flex-1 flex-col gap-2">
+            {header}
+            <div className="flex items-end gap-1">
+              {leading}
+              {textarea}
+              {trailing}
+              {send}
+            </div>
+          </div>
+        ) : (
+          <>
+            {leading}
+            {textarea}
+            {trailing}
+            {send}
+          </>
+        )
       ) : (
         <>
+          {header}
           {textarea}
           <div className="flex items-center gap-1">
             {leading}
@@ -230,6 +252,30 @@ export function ChatComposer({
         </>
       )}
     </form>
+  );
+}
+
+/** An attached file above the composer text: name, detail ("PDF · 240 KB") and a remove button. */
+export function ChatAttachment({
+  name,
+  detail,
+  onRemove,
+  removeLabel = "Remove",
+  className,
+  ...props
+}: React.ComponentProps<"div"> & { name: string; detail?: string; onRemove?: () => void; removeLabel?: string }) {
+  return (
+    <div data-slot="chat-attachment" className={cn("flex w-fit max-w-full items-center gap-2 rounded-lg border border-line bg-surface-1 py-1.5 pr-1 pl-3", className)} {...props}>
+      <div className="flex min-w-0 flex-col">
+        <span className="truncate text-caption text-on-surface">{name}</span>
+        {detail ? <span className="text-footnote text-on-surface-subtle">{detail}</span> : null}
+      </div>
+      {onRemove ? (
+        <Button type="button" variant="ghost" size="icon-xs" aria-label={`${removeLabel}: ${name}`} onClick={onRemove}>
+          <XIcon />
+        </Button>
+      ) : null}
+    </div>
   );
 }
 

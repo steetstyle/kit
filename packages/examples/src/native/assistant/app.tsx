@@ -1,5 +1,5 @@
-import { Button, ChatComposer, ChatComposerButton, Icon, SidebarInset, SidebarProvider, SidebarTrigger, Text, useSidebar } from "@kit/ui-native";
-import { AudioLinesIcon, EllipsisIcon, GhostIcon, MicIcon, PanelRightIcon, PlusIcon, ShareIcon } from "lucide-react-native";
+import { Button, Icon, SidebarInset, SidebarProvider, SidebarTrigger, Text, useSidebar } from "@kit/ui-native";
+import { EllipsisIcon, GhostIcon, PanelRightIcon, ShareIcon } from "lucide-react-native";
 import * as React from "react";
 import { KeyboardAvoidingView, Platform, View } from "react-native";
 import type { AssistantPage } from "../../shared/assistant-demo";
@@ -7,6 +7,7 @@ import { CONVERSATIONS } from "../../shared/chat-demo";
 import { useDemoChat, type DemoChatOptions } from "../../shared/use-demo-chat";
 import { AppSidebar } from "./app-sidebar";
 import { Home } from "./home";
+import { PromptBox } from "./prompt-box";
 import { ArtifactsPage, ExplorePage, PluginsPage, ProjectsPage, RecentsPage, ScheduledPage } from "./pages";
 import { SearchDialog } from "./search-dialog";
 import { Thread } from "./thread";
@@ -51,35 +52,16 @@ export function AssistantApp({ greeting = "Günaydın, Şule", initialPage, ...o
 
   const empty = page === "new";
   const composer = (
-    <ChatComposer
+    <PromptBox
       layout={empty ? "stacked" : "inline"}
       value={chat.draft}
       onValueChange={chat.setDraft}
       onSubmit={send}
       running={chat.running}
       onStop={chat.stop}
-      placeholder={empty ? "Size nasıl yardımcı olabilirim?" : "Yanıtla"}
-      sendLabel="Mesajı gönder"
-      stopLabel="Durdur"
-      leading={
-        empty ? (
-          <ChatComposerButton aria-label="Dosya ekle">
-            <Icon as={PlusIcon} />
-          </ChatComposerButton>
-        ) : undefined
-      }
-      trailing={
-        empty ? (
-          <>
-            <ChatComposerButton aria-label="Dikte et">
-              <Icon as={MicIcon} />
-            </ChatComposerButton>
-            <ChatComposerButton aria-label="Sesli mod">
-              <Icon as={AudioLinesIcon} />
-            </ChatComposerButton>
-          </>
-        ) : undefined
-      }
+      onOpenArtifacts={() => setPage("artifacts")}
+      onOpenPlugins={() => setPage("plugins")}
+      onNewProject={() => setPage("projects")}
     />
   );
 
