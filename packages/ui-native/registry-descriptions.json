@@ -12,6 +12,7 @@
   "card": "Surface with header (title, description, action), content and footer; padding follows density.",
   "carousel": "Slides you swipe or step through with previous / next buttons; horizontal or vertical.",
   "chart": "Bar and line charts drawn with react-native-svg: ChartContainer maps series to chart-1 … chart-5 roles; press a bar or point for the tooltip.",
+  "chat": "Assistant-style chat: ChatThread, user bubble / assistant reading text (ChatMessage, ChatMessageContent), message actions, typing dots, the prompt box (ChatComposer: Enter sends, stop while running), the new-chat greeting and a disclaimer.",
   "checkbox": "Box with a 24px hit area (hitSlop).",
   "collapsible": "Shows and hides one region behind a trigger (rn-primitives Collapsible).",
   "combobox": "Searchable Select: type to filter a long list, pick one option; works inside Field.",

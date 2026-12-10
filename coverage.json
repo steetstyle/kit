@@ -10,6 +10,7 @@
       "card:CardTitle",
       "card:CardDescription",
       "card:CardFooter",
+      "chat:ChatFooter",
       "context-menu:ContextMenuGroup",
       "dialog:DialogPortal",
       "dialog:DialogOverlay",
@@ -62,8 +63,6 @@
       "select:SelectGroup",
       "select:SelectLabel",
       "select:SelectSeparator",
-      "sidebar:SidebarHeader",
-      "sidebar:SidebarFooter",
       "sidebar:SidebarSeparator",
       "text:TextClassContext"
     ]

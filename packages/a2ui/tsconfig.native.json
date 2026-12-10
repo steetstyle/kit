@@ -1,0 +1,12 @@
+{
+  "extends": "@kit/tsconfig/react-native-library.json",
+  "include": [
+    "src/core",
+    "src/react",
+    "src/native",
+    "../ui-native/nativewind-env.d.ts"
+  ],
+  "exclude": [
+    "**/*.test.ts"
+  ]
+}

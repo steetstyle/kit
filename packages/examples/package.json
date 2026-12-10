@@ -12,6 +12,7 @@
     "lint:tokens": "kit-check src"
   },
   "dependencies": {
+    "@kit/a2ui": "workspace:*",
     "@kit/tokens": "workspace:*",
     "@kit/ui": "workspace:*",
     "@kit/ui-native": "workspace:*",

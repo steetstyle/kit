@@ -1,9 +1,11 @@
 import type { Density, Mode as ResolvedMode, ThemeName } from "@kit/tokens/native/themes";
 import { defaultDensity as tokenDefaultDensity, defaultTheme as tokenDefaultTheme, densities, themes } from "@kit/tokens/native/themes";
+import { tokens } from "@kit/tokens";
 import { PortalHost } from "@rn-primitives/portal";
 import { vars } from "nativewind";
 import * as React from "react";
 import { useColorScheme, View } from "react-native";
+import { FontContext, resolveFontStack, type ResolvedFonts } from "../lib/fonts";
 
 export type Mode = ResolvedMode | "system";
 
@@ -26,13 +28,15 @@ export interface ThemeProviderProps {
   defaultDensity?: Density;
   /** Called on every change, e.g. to persist with AsyncStorage or MMKV. */
   onChange?: (state: { theme: ThemeName; mode: Mode; density: Density }) => void;
+  /** Font families the app loaded with expo-font (e.g. ["Inter"]); a theme font in this list is used as is on iOS / Android. */
+  fontFamilies?: readonly string[];
 }
 
 /**
  * Applies a theme, light / dark mode and density as CSS variables (NativeWind vars()).
  * Renders the PortalHost inside the themed view, so dialogs, selects and menus get the same variables.
  */
-export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defaultMode = "system", defaultDensity = tokenDefaultDensity, onChange }: ThemeProviderProps) {
+export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defaultMode = "system", defaultDensity = tokenDefaultDensity, onChange, fontFamilies }: ThemeProviderProps) {
   const [theme, setTheme] = React.useState<ThemeName>(defaultTheme);
   const [mode, setMode] = React.useState<Mode>(defaultMode);
   const [density, setDensity] = React.useState<Density>(defaultDensity);
@@ -48,13 +52,20 @@ export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defa
   const style = React.useMemo(() => vars({ ...themes[theme][resolvedMode], ...densities[density] }), [theme, resolvedMode, density]);
   const value = React.useMemo(() => ({ theme, mode, density, resolvedMode, setTheme, setMode, setDensity }), [theme, mode, density, resolvedMode]);
 
+  const fonts = React.useMemo<ResolvedFonts>(() => {
+    const f = (tokens.themes as Record<string, { fonts?: Record<string, string> }>)[theme]?.fonts ?? {};
+    return { sans: resolveFontStack(f.sans, fontFamilies), heading: resolveFontStack(f.heading, fontFamilies), mono: resolveFontStack(f.mono, fontFamilies) };
+  }, [theme, fontFamilies]);
+
   return (
+    <FontContext.Provider value={fonts}>
     <ThemeContext.Provider value={value}>
       <View style={[{ flex: 1 }, style]} className="bg-surface-1">
         {children}
         <PortalHost />
       </View>
     </ThemeContext.Provider>
+    </FontContext.Provider>
   );
 }
 

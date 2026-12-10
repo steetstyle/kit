@@ -2,6 +2,9 @@
 // `covers` lists the component files (packages/ui-native/src/components/<name>.tsx) a case proves; native-web.test.mjs
 // fails if a component is covered by no case and is not in `exempt` below.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const REFERENCE = JSON.parse(readFileSync(new URL("../../storybook/src/stories/patterns/assistant-reference.json", import.meta.url), "utf8"));
 
 const T = { timeout: 4000 };
 const text = (page, t) => page.getByText(t, { exact: true }).first();
@@ -277,4 +280,74 @@ export const cases = [
   { id: "separator renders", covers: ["separator"], run: async ({ page }) => {
     assert.ok(await page.getByRole("separator").count(), "at least one separator");
   } },
+  { id: "chat matches the reference measurements", covers: ["chat"], run: async ({ page }) => {
+    // The reference is light mode, comfortable density.
+    await page.getByRole("button", { name: "Açık", exact: true }).click(T);
+    await openChat(page, { density: "comfortable", history: true });
+    const style = (loc, keys) => loc.evaluate((el, keys) => {
+      const cs = getComputedStyle(el);
+      return Object.fromEntries(keys.map((k) => [k, cs.getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))]));
+    }, keys);
+    const filled = (loc) => loc.locator("xpath=ancestor-or-self::*[1]").evaluateHandle((el) => {
+      let n = el;
+      while (n && getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)") n = n.parentElement;
+      return n;
+    });
+    const bubble = await filled(text(page, "Siparişim nerede?"));
+    // React Native keeps the text colour on the Text element, not on the bubble View.
+    const { color, ...box } = REFERENCE.userBubble;
+    const bubbleStyle = await bubble.evaluate((el, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(el).getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))])), Object.keys(box));
+    assert.deepEqual(bubbleStyle, box, "user bubble");
+    assert.equal(await text(page, "Siparişim nerede?").evaluate((el) => getComputedStyle(el).color), color, "user bubble text");
+    const composer = await filled(page.getByLabel("Size nasıl yardımcı olabilirim?"));
+    const composerStyle = await composer.evaluate((el, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(el).getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))])), Object.keys(REFERENCE.composer));
+    assert.deepEqual(composerStyle, REFERENCE.composer, "composer");
+    for (const name of ["Dosya ekle", "Mesajı gönder"]) {
+      const b = await page.getByRole("button", { name }).boundingBox();
+      assert.deepEqual({ width: b.width, height: b.height }, REFERENCE.iconButton, name);
+    }
+    const reply = text(page, "Son siparişiniz kargoda. Ayrıntılar aşağıda; kargoyu buradan izleyebilirsiniz.");
+    const replyStyle = await style(reply, ["fontSize", "lineHeight", "color"]);
+    assert.deepEqual(replyStyle, REFERENCE.assistantText, "assistant text");
+    assert.match(await reply.evaluate((el) => getComputedStyle(el).fontFamily), /^(ui-serif|Georgia)/, "theme font (serif) on native text");
+    const column = await page.evaluate(() => Math.max(...[...document.querySelectorAll("*")].filter((e) => getComputedStyle(e).maxWidth === "768px").map((e) => e.getBoundingClientRect().width)));
+    assert.ok(column > 0 && column <= 768, `reading column ${column}px`);
+    await eventually(async () => (await page.getByRole("button", { name: "Kargoyu izle" }).evaluate((el) => getComputedStyle(el).backgroundColor)) === REFERENCE.brand.backgroundColor, "primary button fill");
+  } },
+  { id: "chat sends a message and the A2UI booking form round-trips", covers: ["chat"], run: async ({ page }) => {
+    await openChat(page);
+    await visible(page.getByRole("heading", { name: "Günaydın, Şule" }));
+    const send = page.getByRole("button", { name: "Mesajı gönder" });
+    assert.equal(await send.getAttribute("aria-disabled"), "true", "send is disabled while the box is empty");
+    await page.getByLabel("Size nasıl yardımcı olabilirim?").fill("Yarın akşam için masa");
+    await send.click(T);
+    await visible(text(page, "Yarın akşam için masa"));
+    await visible(text(page, "Masa ayırt"));
+    const confirm = page.getByRole("button", { name: "Rezervasyonu onayla" });
+    assert.equal(await confirm.getAttribute("aria-disabled"), "true", "@checks disable the button until the name is filled");
+    await page.getByLabel("Ad soyad").fill("Çağla Işık");
+    await eventually(async () => (await confirm.getAttribute("aria-disabled")) !== "true", "button enabled after the name");
+    await text(page, "Teras masası olsun").click(T);
+    await confirm.click(T);
+    await visible(page.getByText(/Rezervasyonunuz alındı/).first());
+    await visible(page.getByText(/teras\. Onay SMS/).first());
+  } },
+  { id: "chat streams a reply and can be stopped", covers: ["chat"], run: async ({ page }) => {
+    await openChat(page, { instant: false });
+    await page.getByRole("button", { name: "Siparişim nerede?" }).click(T);
+    await visible(page.getByRole("button", { name: "Durdur" }));
+    await page.getByRole("button", { name: "Durdur" }).click(T);
+    await visible(page.getByRole("button", { name: "Mesajı gönder" }));
+  } },
 ];
+
+/** Opens /chat from the showcase (theme, mode and density stay as chosen there). */
+async function openChat(page, { density, history = false, instant = true } = {}) {
+  if (density) await page.getByRole("button", { name: density, exact: true }).click(T);
+  const query = [history && "history=1", instant && "instant=1"].filter(Boolean).join("&");
+  await page.evaluate((q) => {
+    window.history.pushState({}, "", `/chat${q ? `?${q}` : ""}`);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, query);
+  await page.getByLabel("Size nasıl yardımcı olabilirim?").first().waitFor({ state: "visible", ...T });
+}

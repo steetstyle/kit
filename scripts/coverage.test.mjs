@@ -1,4 +1,4 @@
-// Every component must be shown: web components in a Storybook story, native components in the native showcase.
+// Every component must be shown: web components in a Storybook story, native components in a native example screen.
 //
 // 1. File level: each component file has at least one export used there, or an entry in coverage.json "exempt" with a reason.
 // 2. Export level (ratchet): an export that is not used must be listed in coverage.json "uncovered". New gaps fail the test;
@@ -14,7 +14,7 @@ const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap(
 
 const SURFACES = {
   web: { pkg: "packages/ui", haystack: () => [...walk("apps/storybook/src"), ...walk("apps/storybook/.storybook")].filter((f) => f.endsWith(".tsx")).map(read).join("\n") },
-  native: { pkg: "packages/ui-native", haystack: () => read("packages/examples/src/native/showcase.tsx") },
+  native: { pkg: "packages/ui-native", haystack: () => walk("packages/examples/src/native").filter((f) => f.endsWith(".tsx")).map(read).join("\n") },
 };
 
 const exportsOf = (pkg, file) => [...read(`${pkg}/src/components/${file}.tsx`).matchAll(/export (?:function|const) ([A-Z]\w*)/g)].map((m) => m[1]);

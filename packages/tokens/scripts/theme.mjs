@@ -169,10 +169,23 @@ export function parseShadcnCss(css) {
 
 /** Add a theme from a shadcn theme CSS. Primary drives the generated ramp; surfaces, lines and charts become overrides. */
 export function addThemeFromShadcn(src, name, css, { label } = {}) {
+  return addThemeFromVars(src, name, parseShadcnCss(css), { label });
+}
+
+/** Every role name of the token file (surface-1, on-surface, line …); design tools may name variables after them. */
+export function roleNames(src) {
+  return Object.values(src.roles).flatMap((group) => Object.keys(group).filter((k) => !k.startsWith("$")));
+}
+
+/**
+ * Add a theme from named values per mode: { light: { primary: "#…", background: "#…", "surface-2": "#…" }, dark: {…} }.
+ * shadcn names map to roles (SHADCN_TO_ROLE); names that are already roles override that role directly.
+ */
+export function addThemeFromVars(src, name, vars, { label } = {}) {
   assertName(name);
-  const vars = parseShadcnCss(css);
-  const primary = vars.light.primary ? parseCssColor(vars.light.primary) : null;
-  if (!primary) throw new Error("The theme has no --primary.");
+  vars.dark ??= {};
+  const primary = vars.light.primary ? parseCssColor(vars.light.primary) : vars.light.brand ? parseCssColor(vars.light.brand) : null;
+  if (!primary) throw new Error("The theme has no primary (or brand) colour.");
   addThemeFromColor(src, name, primary, { label });
   const theme = src.themes[name];
   const sys = theme.system;
@@ -196,11 +209,12 @@ export function addThemeFromShadcn(src, name, css, { label } = {}) {
   if (vars.light.ring) sys.light.focus = parseCssColor(vars.light.ring);
   if (vars.dark.ring) sys.dark.focus = parseCssColor(vars.dark.ring);
 
+  const roles = new Set(roleNames(src));
   theme.overrides = { light: {}, dark: {} };
   for (const mode of ["light", "dark"]) {
-    for (const [shadcn, role] of Object.entries(SHADCN_TO_ROLE)) {
-      const v = vars[mode][shadcn];
-      if (!v) continue;
+    for (const [key, v] of Object.entries(vars[mode])) {
+      const role = SHADCN_TO_ROLE[key] ?? (roles.has(key) ? key : null);
+      if (!role) continue;
       try {
         theme.overrides[mode][role] = parseCssColor(v);
       } catch {
@@ -209,16 +223,120 @@ export function addThemeFromShadcn(src, name, css, { label } = {}) {
     }
   }
   const r = vars.light.radius;
-  if (r) {
-    const px = /rem$/.test(r) ? parseFloat(r) * 16 : parseFloat(r);
+  if (r !== undefined) {
+    const px = typeof r === "number" ? r : /rem$/.test(r) ? parseFloat(r) * 16 : parseFloat(r);
     if (Number.isFinite(px)) theme.radius = Math.round(px / 2) * 2;
   }
   const fonts = {};
-  for (const [k, key] of [["font-sans", "sans"], ["font-serif", "heading"], ["font-mono", "mono"]]) {
+  for (const [k, key] of [["font-sans", "sans"], ["font-serif", "heading"], ["font-heading", "heading"], ["font-mono", "mono"]]) {
     if (vars.light[k]) fonts[key] = vars.light[k];
   }
-  if (Object.keys(fonts).length) theme.fonts = fonts;
+  if (Object.keys(fonts).length) theme.fonts = { ...src.themes[src.meta.defaultTheme].fonts, ...fonts };
   return src;
+}
+
+// ---- Figma import ---------------------------------------------------------------
+
+const hex2 = (n) => Math.round(Math.min(1, Math.max(0, n)) * 255).toString(16).padStart(2, "0");
+const figmaColor = ({ r, g, b, a = 1 }) => `#${hex2(r)}${hex2(g)}${hex2(b)}${a < 1 ? hex2(a) : ""}`;
+const modeOf = (modeName) => (/dark|night|koyu/i.test(modeName) ? "dark" : "light");
+
+/**
+ * The names a Figma variable may stand for, most specific first: "Color/Muted foreground" → "color-muted-foreground",
+ * "muted-foreground", "foreground". The importer takes the first one it knows.
+ */
+export function figmaNameCandidates(name) {
+  const parts = name.split("/").map((p) => p.trim().toLowerCase().replace(/[\s_.]+/g, "-")).filter(Boolean);
+  const out = [];
+  for (let i = 0; i < parts.length; i++) out.push(parts.slice(i).join("-"));
+  return out;
+}
+
+/**
+ * Read Figma variables into { light: {…}, dark: {…} }. Accepts
+ *  - the REST API response of GET /v1/files/:key/variables/local ({ meta: { variables, variableCollections } }),
+ *  - the same objects without "meta", or as arrays (plugin exports),
+ *  - W3C design tokens (DTCG) as Figma exports them: { light: <tokens>, dark: <tokens> } or one <tokens> tree for light.
+ * Aliases are resolved. Only names the token file knows are kept (see addThemeFromVars).
+ */
+export function parseFigmaVariables(json, known) {
+  const body = json.meta ?? json;
+  if (body.variables && body.variableCollections) return parseFigmaRest(body, known);
+  if (json.light || json.dark) return { light: parseDtcg(json.light ?? {}, known), dark: parseDtcg(json.dark ?? {}, known) };
+  return { light: parseDtcg(json, known), dark: {} };
+}
+
+function pick(name, known) {
+  return figmaNameCandidates(name).find((c) => known.has(c));
+}
+
+function parseFigmaRest(body, known) {
+  const list = (x) => (Array.isArray(x) ? x : Object.values(x));
+  const variables = new Map(list(body.variables).map((v) => [v.id, v]));
+  const collections = new Map(list(body.variableCollections).map((c) => [c.id, c]));
+  const out = { light: {}, dark: {} };
+  const resolve = (v, modeName, seen = new Set()) => {
+    if (seen.has(v.id)) throw new Error(`Figma alias loop at "${v.name}".`);
+    seen.add(v.id);
+    const col = collections.get(v.variableCollectionId);
+    const modes = col?.modes ?? [];
+    const mode = modes.find((m) => modeOf(m.name) === modeName) ?? modes.find((m) => m.modeId === col?.defaultModeId) ?? modes[0];
+    const raw = v.valuesByMode[mode?.modeId] ?? Object.values(v.valuesByMode)[0];
+    if (raw && raw.type === "VARIABLE_ALIAS") {
+      const target = variables.get(raw.id);
+      if (!target) throw new Error(`Figma variable "${v.name}" points to a variable that is not in the file.`);
+      return resolve(target, modeName, seen);
+    }
+    if (v.resolvedType === "COLOR") return figmaColor(raw);
+    return raw;
+  };
+  for (const v of variables.values()) {
+    const key = pick(v.name, known);
+    if (!key) continue;
+    const col = collections.get(v.variableCollectionId);
+    const modeNames = new Set((col?.modes ?? [{ name: "light" }]).map((m) => modeOf(m.name)));
+    for (const mode of modeNames) out[mode][key] = resolve(v, mode);
+  }
+  return out;
+}
+
+function parseDtcg(tree, known) {
+  const flat = new Map();
+  const walk = (node, path) => {
+    if (node && typeof node === "object" && "$value" in node) return void flat.set(path.join("."), node);
+    for (const [k, v] of Object.entries(node ?? {})) if (!k.startsWith("$") && v && typeof v === "object") walk(v, [...path, k]);
+  };
+  walk(tree, []);
+  const value = (token, seen = new Set()) => {
+    let v = token.$value;
+    if (typeof v === "string" && /^\{[^}]+\}$/.test(v)) {
+      const ref = v.slice(1, -1);
+      if (seen.has(ref) || !flat.has(ref)) throw new Error(`Design token alias {${ref}} cannot be resolved.`);
+      seen.add(ref);
+      return value(flat.get(ref), seen);
+    }
+    if (v && typeof v === "object" && "components" in v) {
+      if (v.hex) return v.hex;
+      const [r, g, b] = v.components;
+      return figmaColor({ r, g, b, a: v.alpha ?? 1 });
+    }
+    if (v && typeof v === "object" && "value" in v && "unit" in v) return v.unit === "rem" ? v.value * 16 : v.value;
+    return v;
+  };
+  const out = {};
+  for (const [path, token] of flat) {
+    const key = pick(path.replace(/\./g, "/"), known);
+    if (key) out[key] = value(token);
+  }
+  return out;
+}
+
+/** Add a theme from Figma variables (REST API JSON or DTCG export). */
+export function addThemeFromFigma(src, name, json, { label } = {}) {
+  const known = new Set([...Object.keys(SHADCN_TO_ROLE), "primary", "primary-foreground", "ring", "radius", "font-sans", "font-serif", "font-heading", "font-mono", ...roleNames(src)]);
+  const vars = parseFigmaVariables(json, known);
+  if (!Object.keys(vars.light).length) throw new Error("No Figma variable matched a role or shadcn name (primary, background, surface-1 …).");
+  return addThemeFromVars(src, name, vars, { label });
 }
 
 /** Move a colour's OKLCH lightness; used for hover / pressed of imported accents. */

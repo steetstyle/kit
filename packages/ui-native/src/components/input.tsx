@@ -1,5 +1,6 @@
 import type * as React from "react";
 import { TextInput } from "react-native";
+import { useFontFamily } from "../lib/fonts";
 import { cn } from "../lib/utils";
 
 export const inputClasses = cn(
@@ -12,9 +13,11 @@ export interface InputProps extends React.ComponentProps<typeof TextInput> {
   invalid?: boolean;
 }
 
-export function Input({ className, invalid, editable = true, ...props }: InputProps) {
+export function Input({ className, invalid, editable = true, style, ...props }: InputProps) {
+  const fontFamily = useFontFamily("sans");
   return (
     <TextInput
+      style={fontFamily ? [{ fontFamily }, style] : style}
       aria-invalid={invalid || undefined}
       editable={editable}
       className={cn(

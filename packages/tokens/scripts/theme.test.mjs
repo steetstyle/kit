@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { measurePairs } from "./build.mjs";
 import { contrast } from "./color.mjs";
 import { buildModel, loadSource } from "./model.mjs";
-import { STEPS, addThemeFromColor, addThemeFromShadcn, generateRamp, parseShadcnCss } from "./theme.mjs";
+import { STEPS, addThemeFromColor, addThemeFromFigma, addThemeFromShadcn, figmaNameCandidates, generateRamp, parseFigmaVariables, parseShadcnCss } from "./theme.mjs";
 
 const fixture = (f) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url), "utf8");
 const failsFor = (src, name) => measurePairs(buildModel(src)).filter((r) => r.theme === name && r.ratio < r.min);
@@ -54,4 +54,40 @@ test("importing stock shadcn reports its real contrast gaps instead of hiding th
 
 test("bad names are refused", () => {
   assert.throws(() => addThemeFromColor(loadSource(), "My Theme", "#ff0000"), /kebab/);
+});
+
+// ---- Figma ----------------------------------------------------------------------
+
+test("figma variable names map to known names, most specific first", () => {
+  assert.deepEqual(figmaNameCandidates("Text/Muted foreground"), ["text-muted-foreground", "muted-foreground"]);
+});
+
+test("figma REST variables: modes, aliases across collections, radius and fonts", () => {
+  const json = JSON.parse(readFileSync(new URL("../themes/reading.figma.json", import.meta.url), "utf8"));
+  const src = addThemeFromFigma(structuredClone(loadSource()), "figmarest", json);
+  const t = src.themes.figmarest;
+  assert.equal(t.overrides.light["surface-2"], "#f0ece0", "alias to the palette collection resolves");
+  assert.equal(t.overrides.dark["surface-2"], "#2b2a27", "dark mode value");
+  assert.equal(t.overrides.light["on-surface"], "#1a1a18", "shadcn name foreground → on-surface");
+  assert.equal(t.overrides.light["neutral-subtle"], "#e5e0d6", "role names are taken as is");
+  assert.equal(t.radius, 12);
+  assert.match(t.fonts.sans, /ui-serif/);
+  assert.deepEqual(failsFor(src, "figmarest").map((f) => `${f.mode} ${f.fg}/${f.bg}`), []);
+});
+
+test("figma DTCG export: one file per mode, aliases, colour objects and rem dimensions", () => {
+  const json = { light: JSON.parse(fixture("figma-dtcg-light.json")), dark: JSON.parse(fixture("figma-dtcg-dark.json")) };
+  const vars = parseFigmaVariables(json, new Set(["primary", "primary-foreground", "background", "foreground", "border", "radius"]));
+  assert.equal(vars.light.primary, "#E11D48");
+  assert.equal(vars.light.background, "#fffaf5");
+  assert.equal(vars.light.radius, 8);
+  assert.equal(vars.dark.border, "#44403c");
+  assert.equal(vars.light["spacing-4"], undefined, "unknown tokens are ignored");
+  const src = addThemeFromFigma(structuredClone(loadSource()), "figmadtcg", json);
+  assert.equal(src.themes.figmadtcg.overrides.light["surface-1"], "#fffaf5");
+  assert.equal(src.themes.figmadtcg.radius, 8);
+});
+
+test("figma import fails clearly when nothing matches", () => {
+  assert.throws(() => addThemeFromFigma(structuredClone(loadSource()), "nothing", { color: { "brand-500": { $type: "color", $value: "#123456" } } }), /No Figma variable matched/);
 });

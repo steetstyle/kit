@@ -1,0 +1,234 @@
+// Keeps A2UI surfaces (components + data model) from agent messages, and builds the messages the renderer sends back.
+import { evaluate, ExpressionError, toBoolean, toText, type EvalContext } from "./functions.ts";
+import { getAt, resolvePath, setAt } from "./pointer.ts";
+import {
+  BASIC_CATALOG_ID,
+  LEGACY_BASIC_CATALOG_IDS,
+  type Action,
+  type Component,
+  type RendererMessage,
+  type Scope,
+  type Surface,
+} from "./types.ts";
+
+const VERSIONS = ["1.0", "v0.9", "v0.9.1"];
+const ROOT: Scope = { base: "/" };
+
+export interface ProcessorOptions {
+  /** BCP 47 tag for formatNumber / formatDate / pluralize. */
+  locale?: string;
+  /** Receives every action and error the renderer sends to the agent. */
+  onMessage?: (message: RendererMessage) => void;
+  /** Opens a URL for the openUrl function (window.open on web, Linking.openURL on native). */
+  openUrl?: (url: string) => void;
+  /** Catalog ids this renderer can draw; defaults to the basic catalog (v1.0 and v0.9.1 ids). */
+  catalogs?: string[];
+  /** Clock for action timestamps; tests pass a fixed one. */
+  now?: () => Date;
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
+
+/** v0.9.1 → v1.0: {path} → {"@path"}, {call,args} → {"@call",args}, checks / accessibility → @checks / @accessibility. */
+export function upgradeV091(value: unknown, key?: string): unknown {
+  if (Array.isArray(value)) return value.map((v) => upgradeV091(v));
+  if (!isObj(value)) return value;
+  const keys = Object.keys(value);
+  if (key !== "children" && keys.length === 1 && typeof value.path === "string") return { "@path": value.path };
+  if (typeof value.call === "string") return { "@call": value.call, args: upgradeV091(value.args ?? {}) };
+  const out: Record<string, unknown> = {};
+  for (const [k, v] of Object.entries(value)) {
+    const nk = k === "checks" ? "@checks" : k === "accessibility" ? "@accessibility" : k;
+    out[nk] = upgradeV091(v, k);
+  }
+  return out;
+}
+
+export class MessageProcessor {
+  surfaces = new Map<string, Surface>();
+  options: ProcessorOptions;
+  private listeners = new Set<() => void>();
+  private deleted = new Set<string>();
+  private revision = 0;
+
+  constructor(options: ProcessorOptions = {}) {
+    this.options = options;
+  }
+
+  subscribe = (listener: () => void) => {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  };
+
+  /** Changes on every update of any surface. */
+  getRevision = () => this.revision;
+
+  getSurface(id: string): Surface | undefined {
+    return this.surfaces.get(id);
+  }
+
+  private changed(surface?: Surface) {
+    if (surface) surface.revision++;
+    this.revision++;
+    for (const l of this.listeners) l();
+  }
+
+  private send(message: RendererMessage) {
+    this.options.onMessage?.(message);
+  }
+
+  private error(version: string, code: string, message: string, surfaceId?: string, path?: string) {
+    this.send({ version: version === "1.0" ? "1.0" : "v0.9.1", error: { code, message, ...(surfaceId ? { surfaceId } : {}), ...(path ? { path } : {}) } });
+  }
+
+  /** Accepts one message, an array, a JSON string or JSON Lines (one message per line), as agents stream them. */
+  process(input: unknown): void {
+    if (typeof input === "string") {
+      const text = input.trim();
+      if (!text) return;
+      if (text.startsWith("[")) return this.process(JSON.parse(text));
+      for (const line of text.split(/\r?\n/)) if (line.trim()) this.process(JSON.parse(line));
+      return;
+    }
+    if (Array.isArray(input)) {
+      for (const m of input) this.process(m);
+      return;
+    }
+    if (!isObj(input)) return;
+    const version = String(input.version ?? "");
+    if (!VERSIONS.includes(version)) {
+      this.error("1.0", "VALIDATION_FAILED", `Unsupported A2UI version "${version}".`, undefined, "/version");
+      return;
+    }
+    const msg = (version === "1.0" ? input : upgradeV091(input)) as Record<string, Record<string, unknown>>;
+    if (msg.createSurface) this.createSurface(msg.createSurface, version);
+    else if (msg.updateComponents) this.updateComponents(msg.updateComponents, version);
+    else if (msg.updateDataModel) this.updateDataModel(msg.updateDataModel, version, version !== "1.0" && !("value" in (input.updateDataModel as object)));
+    else if (msg.deleteSurface) this.deleteSurface(String(msg.deleteSurface.surfaceId));
+  }
+
+  private createSurface(m: Record<string, unknown>, version: string) {
+    const id = String(m.surfaceId ?? "");
+    if (!id) return this.error(version, "VALIDATION_FAILED", "createSurface needs a surfaceId.", undefined, "/createSurface/surfaceId");
+    if (this.surfaces.has(id) || this.deleted.has(id)) return this.error(version, "INTEGRITY_ERROR", `Surface "${id}" already exists.`, id);
+    const catalogId = String(m.catalogId ?? BASIC_CATALOG_ID);
+    const supported = this.options.catalogs ?? [BASIC_CATALOG_ID, ...LEGACY_BASIC_CATALOG_IDS];
+    if (!supported.includes(catalogId)) return this.error(version, "VALIDATION_FAILED", `Catalog "${catalogId}" is not supported by this renderer.`, id, "/createSurface/catalogId");
+    const surface: Surface = { id, catalogId, components: new Map(), data: {}, sendDataModel: Boolean(m.sendDataModel), version, revision: 0 };
+    this.surfaces.set(id, surface);
+    // The data model is applied before the components (spec).
+    if (isObj(m.dataModel)) surface.data = m.dataModel as Record<string, unknown>;
+    if (Array.isArray(m.components)) this.putComponents(surface, m.components as Component[], version);
+    this.changed(surface);
+  }
+
+  private updateComponents(m: Record<string, unknown>, version: string) {
+    const surface = this.surfaces.get(String(m.surfaceId));
+    if (!surface) return this.error(version, "INTEGRITY_ERROR", `updateComponents for unknown surface "${m.surfaceId}".`, String(m.surfaceId));
+    this.putComponents(surface, (m.components as Component[]) ?? [], version);
+    this.changed(surface);
+  }
+
+  private putComponents(surface: Surface, components: Component[], version: string) {
+    for (const c of components) {
+      if (!c || typeof c.id !== "string" || typeof c.component !== "string") {
+        this.error(version, "VALIDATION_FAILED", "A component needs an id and a component type.", surface.id, "/updateComponents/components");
+        continue;
+      }
+      if (c.id === "Surface") {
+        this.error(version, "VALIDATION_FAILED", 'A component cannot be named "Surface".', surface.id, "/updateComponents/components");
+        continue;
+      }
+      surface.components.set(c.id, c);
+    }
+  }
+
+  private updateDataModel(m: Record<string, unknown>, version: string, removeLegacy: boolean) {
+    const surface = this.surfaces.get(String(m.surfaceId));
+    if (!surface) return this.error(version, "INTEGRITY_ERROR", `updateDataModel for unknown surface "${m.surfaceId}".`, String(m.surfaceId));
+    const path = typeof m.path === "string" ? m.path : "/";
+    // v1.0: value null removes the key; v0.9.1: an omitted value does.
+    const value = m.value === null || removeLegacy ? undefined : m.value;
+    surface.data = path === "/" || path === "" ? ((value ?? {}) as Record<string, unknown>) : setAt(surface.data, path, value);
+    this.changed(surface);
+  }
+
+  private deleteSurface(id: string) {
+    if (!this.surfaces.delete(id)) return;
+    this.deleted.add(id);
+    this.changed();
+  }
+
+  context(surface: Surface, scope: Scope = ROOT, userActivation = false): EvalContext {
+    return { data: surface.data, scope, locale: this.options.locale, userActivation, openUrl: this.options.openUrl };
+  }
+
+  /** Resolves a dynamic property; expression errors are reported to the agent and resolve to undefined. */
+  evaluate(surfaceId: string, value: unknown, scope: Scope = ROOT): unknown {
+    const surface = this.surfaces.get(surfaceId);
+    if (!surface) return undefined;
+    try {
+      return evaluate(value, this.context(surface, scope));
+    } catch (e) {
+      this.error(surface.version, e instanceof ExpressionError ? e.code : "EXPRESSION_ERROR", (e as Error).message, surfaceId);
+      return undefined;
+    }
+  }
+
+  /** Two-way binding: an input writes the user's value into the local data model (nothing is sent yet). */
+  write(surfaceId: string, binding: unknown, value: unknown, scope: Scope = ROOT): void {
+    const surface = this.surfaces.get(surfaceId);
+    if (!surface || !isObj(binding) || typeof binding["@path"] !== "string") return;
+    surface.data = setAt(surface.data, resolvePath(binding["@path"], scope.base), value);
+    this.changed(surface);
+  }
+
+  /** The messages of the failing @checks of a component (empty when it is valid). */
+  failedChecks(surfaceId: string, component: Component, scope: Scope = ROOT): string[] {
+    const out: string[] = [];
+    for (const rule of component["@checks"] ?? []) {
+      if (!toBoolean(this.evaluate(surfaceId, rule.condition, scope))) out.push(rule.message ?? "Invalid value.");
+    }
+    return out;
+  }
+
+  /** Runs a Button's action: resolves the event context and sends it, or runs the function call (openUrl). */
+  dispatch(surfaceId: string, sourceComponentId: string, action: Action, scope: Scope = ROOT): void {
+    const surface = this.surfaces.get(surfaceId);
+    if (!surface) return;
+    try {
+      if (action.functionCall) {
+        evaluate(action.functionCall, this.context(surface, scope, true));
+        return;
+      }
+      if (!action.event) return;
+      const ctx = this.context(surface, scope, true);
+      const context = (evaluate(action.event.context ?? {}, ctx) ?? {}) as Record<string, unknown>;
+      const userMessage = action.userMessage === undefined ? undefined : toText(evaluate(action.userMessage, ctx));
+      const now = (this.options.now ?? (() => new Date()))().toISOString();
+      this.send({
+        version: surface.version === "1.0" ? "1.0" : "v0.9.1",
+        action: { name: action.event.name, surfaceId, sourceComponentId, timestamp: now, context, ...(userMessage !== undefined && surface.version === "1.0" ? { userMessage } : {}) },
+      });
+    } catch (e) {
+      this.error(surface.version, e instanceof ExpressionError ? e.code : "EXECUTION_ERROR", (e as Error).message, surfaceId);
+    }
+  }
+
+  /** Data models of the surfaces created with sendDataModel, for the transport metadata of the next request. */
+  clientDataModel(): { version: string; surfaces: Record<string, unknown> } | undefined {
+    const surfaces = Object.fromEntries([...this.surfaces.values()].filter((s) => s.sendDataModel).map((s) => [s.id, s.data]));
+    return Object.keys(surfaces).length ? { version: "1.0", surfaces } : undefined;
+  }
+
+  /** Items of a template child list: one scope per array element at `path`. */
+  templateScopes(surfaceId: string, path: string, scope: Scope = ROOT): Scope[] {
+    const surface = this.surfaces.get(surfaceId);
+    if (!surface) return [];
+    const base = resolvePath(path, scope.base);
+    const list = getAt(surface.data, base);
+    if (Array.isArray(list)) return list.map((_, i) => ({ base: `${base}/${i}`, index: i }));
+    if (isObj(list)) return Object.keys(list).map((k, i) => ({ base: `${base}/${k.replace(/~/g, "~0").replace(/\//g, "~1")}`, index: i }));
+    return [];
+  }
+}

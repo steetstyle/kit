@@ -1,0 +1,15 @@
+{
+  "base": {
+    "rose": { "600": { "$type": "color", "$value": { "colorSpace": "srgb", "components": [0.882, 0.114, 0.282], "alpha": 1, "hex": "#E11D48" } } },
+    "paper": { "$type": "color", "$value": "#fffaf5" }
+  },
+  "color": {
+    "primary": { "$type": "color", "$value": "{base.rose.600}" },
+    "primary-foreground": { "$type": "color", "$value": "#ffffff" },
+    "background": { "$type": "color", "$value": "{base.paper}" },
+    "foreground": { "$type": "color", "$value": "#1c1917" },
+    "border": { "$type": "color", "$value": "#e7e5e4" }
+  },
+  "radius": { "$type": "dimension", "$value": { "value": 0.5, "unit": "rem" } },
+  "unrelated": { "spacing-4": { "$type": "dimension", "$value": { "value": 16, "unit": "px" } } }
+}

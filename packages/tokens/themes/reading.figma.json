@@ -1,0 +1,466 @@
+{
+  "status": 200,
+  "error": false,
+  "meta": {
+    "variableCollections": {
+      "VariableCollectionId:pal": {
+        "id": "VariableCollectionId:pal",
+        "name": "Palette",
+        "modes": [
+          {
+            "modeId": "m0",
+            "name": "Value"
+          }
+        ],
+        "defaultModeId": "m0"
+      },
+      "VariableCollectionId:sem": {
+        "id": "VariableCollectionId:sem",
+        "name": "Semantic",
+        "modes": [
+          {
+            "modeId": "light",
+            "name": "Light"
+          },
+          {
+            "modeId": "dark",
+            "name": "Dark"
+          }
+        ],
+        "defaultModeId": "light"
+      }
+    },
+    "variables": {
+      "VariableID:p0": {
+        "id": "VariableID:p0",
+        "name": "clay/500",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:pal",
+        "valuesByMode": {
+          "m0": {
+            "r": 0.7882,
+            "g": 0.3922,
+            "b": 0.2588,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:p1": {
+        "id": "VariableID:p1",
+        "name": "clay/600",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:pal",
+        "valuesByMode": {
+          "m0": {
+            "r": 0.6941,
+            "g": 0.3412,
+            "b": 0.2275,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:p2": {
+        "id": "VariableID:p2",
+        "name": "ink/900",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:pal",
+        "valuesByMode": {
+          "m0": {
+            "r": 0.102,
+            "g": 0.102,
+            "b": 0.0941,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:p3": {
+        "id": "VariableID:p3",
+        "name": "cream/100",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:pal",
+        "valuesByMode": {
+          "m0": {
+            "r": 0.9412,
+            "g": 0.9255,
+            "b": 0.8784,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:p4": {
+        "id": "VariableID:p4",
+        "name": "white",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:pal",
+        "valuesByMode": {
+          "m0": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s0": {
+        "id": "VariableID:s0",
+        "name": "Brand/Primary",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "VariableID:p0"
+          },
+          "dark": {
+            "r": 0.7882,
+            "g": 0.3922,
+            "b": 0.2588,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s1": {
+        "id": "VariableID:s1",
+        "name": "Brand/Primary foreground",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "VariableID:p4"
+          },
+          "dark": {
+            "r": 1.0,
+            "g": 1.0,
+            "b": 1.0,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s2": {
+        "id": "VariableID:s2",
+        "name": "Surface/Background",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "VariableID:p4"
+          },
+          "dark": {
+            "r": 0.1216,
+            "g": 0.1176,
+            "b": 0.1059,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s3": {
+        "id": "VariableID:s3",
+        "name": "Surface/Surface 2",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "VariableID:p3"
+          },
+          "dark": {
+            "r": 0.1686,
+            "g": 0.1647,
+            "b": 0.1529,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s4": {
+        "id": "VariableID:s4",
+        "name": "Surface/Surface 3",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.9176,
+            "g": 0.8941,
+            "b": 0.8275,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.1451,
+            "g": 0.1412,
+            "b": 0.1255,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s5": {
+        "id": "VariableID:s5",
+        "name": "Surface/Secondary",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.898,
+            "g": 0.8784,
+            "b": 0.8392,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.2235,
+            "g": 0.2235,
+            "b": 0.2157,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s6": {
+        "id": "VariableID:s6",
+        "name": "Surface/Neutral subtle",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.898,
+            "g": 0.8784,
+            "b": 0.8392,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.2235,
+            "g": 0.2235,
+            "b": 0.2157,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s7": {
+        "id": "VariableID:s7",
+        "name": "Surface/Selected",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.898,
+            "g": 0.8784,
+            "b": 0.8392,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.2235,
+            "g": 0.2235,
+            "b": 0.2157,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s8": {
+        "id": "VariableID:s8",
+        "name": "Text/Foreground",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "type": "VARIABLE_ALIAS",
+            "id": "VariableID:p2"
+          },
+          "dark": {
+            "r": 0.9333,
+            "g": 0.9333,
+            "b": 0.9333,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s9": {
+        "id": "VariableID:s9",
+        "name": "Text/On surface subtle",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.3569,
+            "g": 0.349,
+            "b": 0.3137,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.7216,
+            "g": 0.7059,
+            "b": 0.6667,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s10": {
+        "id": "VariableID:s10",
+        "name": "Text/Muted foreground",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.3843,
+            "g": 0.3725,
+            "b": 0.3412,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.6392,
+            "g": 0.6275,
+            "b": 0.5961,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s11": {
+        "id": "VariableID:s11",
+        "name": "Line/Border",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.898,
+            "g": 0.8784,
+            "b": 0.8392,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.2392,
+            "g": 0.2275,
+            "b": 0.2078,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s12": {
+        "id": "VariableID:s12",
+        "name": "Line/Input",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.5608,
+            "g": 0.5373,
+            "b": 0.4863,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.4784,
+            "g": 0.4627,
+            "b": 0.4275,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:s13": {
+        "id": "VariableID:s13",
+        "name": "Line/Line control",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.4902,
+            "g": 0.4706,
+            "b": 0.4275,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.5412,
+            "g": 0.5294,
+            "b": 0.502,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:r": {
+        "id": "VariableID:r",
+        "name": "Radius/Radius",
+        "resolvedType": "FLOAT",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": 12,
+          "dark": 12
+        }
+      },
+      "VariableID:f0": {
+        "id": "VariableID:f0",
+        "name": "Font/Font sans",
+        "resolvedType": "STRING",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif",
+          "dark": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif"
+        }
+      },
+      "VariableID:f1": {
+        "id": "VariableID:f1",
+        "name": "Font/Font heading",
+        "resolvedType": "STRING",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif",
+          "dark": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif"
+        }
+      },
+      "VariableID:t0": {
+        "id": "VariableID:t0",
+        "name": "Text/On surface brand",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.6039,
+            "g": 0.2902,
+            "b": 0.1804,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.898,
+            "g": 0.5765,
+            "b": 0.4784,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:t1": {
+        "id": "VariableID:t1",
+        "name": "Text/On surface brand hover",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.498,
+            "g": 0.2353,
+            "b": 0.1451,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.9373,
+            "g": 0.6784,
+            "b": 0.5961,
+            "a": 1
+          }
+        }
+      },
+      "VariableID:d0": {
+        "id": "VariableID:d0",
+        "name": "Surface/Disabled",
+        "resolvedType": "COLOR",
+        "variableCollectionId": "VariableCollectionId:sem",
+        "valuesByMode": {
+          "light": {
+            "r": 0.9216,
+            "g": 0.902,
+            "b": 0.8549,
+            "a": 1
+          },
+          "dark": {
+            "r": 0.2,
+            "g": 0.1922,
+            "b": 0.1765,
+            "a": 1
+          }
+        }
+      }
+    }
+  }
+}

@@ -12,6 +12,7 @@
   "card": "Surface with header (title, description, action), content and footer; padding follows density.",
   "carousel": "Slides you swipe or step through with previous / next buttons; horizontal or vertical.",
   "chart": "Recharts wrapper: ChartContainer maps series to chart-1 … chart-5 roles; themed tooltip and legend.",
+  "chat": "Assistant-style chat: ChatThread, user bubble / assistant reading text (ChatMessage, ChatMessageContent), message actions, typing dots, the prompt box (ChatComposer: Enter sends, stop while running), the new-chat greeting and a disclaimer.",
   "checkbox": "16px box with a 24px hit area; checked and indeterminate.",
   "collapsible": "Shows and hides one region behind a trigger (Radix Collapsible).",
   "combobox": "Searchable Select: type to filter a long list, pick one option; works inside Field.",

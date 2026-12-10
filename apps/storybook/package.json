@@ -12,6 +12,7 @@
     "test:stories:matrix": "node scripts/matrix.mjs"
   },
   "dependencies": {
+    "@kit/a2ui": "workspace:*",
     "@kit/examples": "workspace:*",
     "@kit/tokens": "workspace:*",
     "@kit/ui": "workspace:*",

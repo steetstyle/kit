@@ -1,0 +1,9 @@
+{
+  "color": {
+    "primary": { "$type": "color", "$value": "#fb7185" },
+    "primary-foreground": { "$type": "color", "$value": "#1c1917" },
+    "background": { "$type": "color", "$value": "#1c1917" },
+    "foreground": { "$type": "color", "$value": "#fafaf9" },
+    "border": { "$type": "color", "$value": "#44403c" }
+  }
+}

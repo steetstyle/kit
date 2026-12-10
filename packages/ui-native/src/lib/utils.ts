@@ -4,7 +4,7 @@ import { extendTailwindMerge } from "tailwind-merge";
 // Text styles and shadows are custom; without this, tailwind-merge would read
 // "text-body-md" as a colour and drop it next to "text-on-surface".
 // Keep in sync with typography / roles.shadow in @kit/tokens (checked by scripts/utils.test.mjs).
-export const TEXT_STYLES = ["display", "heading-lg", "heading-md", "heading-sm", "body-lg", "body-md", "label", "caption", "code"] as const;
+export const TEXT_STYLES = ["display", "heading-lg", "heading-md", "heading-sm", "body-lg", "reading", "body-md", "label", "caption", "code"] as const;
 export const SHADOWS = ["raised", "overlay", "modal"] as const;
 
 const twMerge = extendTailwindMerge({

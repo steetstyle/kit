@@ -1,0 +1,29 @@
+{
+  "$source": "Reference measurements of the Reading chat UI, taken from the assistant-ui 'Reading clone' (https://github.com/assistant-ui/assistant-ui/blob/main/apps/docs/components/pages/examples/reading.tsx); the reference app itself cannot be fetched. Values are computed styles in the 'reading' theme, light mode, comfortable density.",
+  "$differences": "Primary buttons: the reference puts white text on #c96442 (3.9:1, below WCAG AA); Kit keeps the colour and uses dark text. The assistant line height is 26px (reference 1.65rem = 26.4px).",
+  "page": { "backgroundColor": "rgb(240, 236, 224)" },
+  "column": { "maxWidth": "768px" },
+  "thread": { "paddingTop": "48px", "paddingLeft": "16px", "paddingRight": "16px" },
+  "userBubble": {
+    "backgroundColor": "rgb(229, 224, 214)",
+    "color": "rgb(26, 26, 24)",
+    "borderTopLeftRadius": "16px",
+    "paddingTop": "10px",
+    "paddingBottom": "10px",
+    "paddingLeft": "16px",
+    "paddingRight": "16px"
+  },
+  "assistantText": { "fontSize": "16px", "lineHeight": "26px", "color": "rgb(26, 26, 24)" },
+  "composer": {
+    "backgroundColor": "rgb(255, 255, 255)",
+    "borderTopColor": "rgb(229, 224, 214)",
+    "borderTopWidth": "1px",
+    "borderTopLeftRadius": "16px",
+    "paddingTop": "12px",
+    "paddingBottom": "10px",
+    "paddingLeft": "14px",
+    "paddingRight": "14px"
+  },
+  "iconButton": { "width": 32, "height": 32 },
+  "brand": { "backgroundColor": "rgb(201, 100, 66)" }
+}
