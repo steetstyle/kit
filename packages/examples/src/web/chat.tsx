@@ -4,6 +4,7 @@ import {
   AvatarFallback,
   Button,
   ChatComposer,
+  ChatComposerBar,
   ChatComposerButton,
   ChatDisclaimer,
   ChatEmpty,
@@ -18,12 +19,12 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Kbd,
   Sidebar,
   SidebarContent,
   SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -32,26 +33,56 @@ import {
   SidebarProvider,
   SidebarTrigger,
 } from "@kit/ui";
-import { CheckIcon, ChevronDownIcon, CopyIcon, MessageSquareIcon, PlusIcon, RefreshCwIcon, SparkleIcon, SquarePenIcon, ThumbsDownIcon, ThumbsUpIcon } from "lucide-react";
+import {
+  AudioLinesIcon,
+  CheckIcon,
+  ChevronDownIcon,
+  ClockIcon,
+  CompassIcon,
+  CopyIcon,
+  EllipsisIcon,
+  FolderIcon,
+  GhostIcon,
+  LayersIcon,
+  MicIcon,
+  PanelRightIcon,
+  PencilIcon,
+  PlugIcon,
+  PlusIcon,
+  RefreshCwIcon,
+  SearchIcon,
+  ShareIcon,
+  SparkleIcon,
+  ThumbsDownIcon,
+  ThumbsUpIcon,
+} from "lucide-react";
 import * as React from "react";
-import { CONVERSATIONS, MODELS, SUGGESTIONS } from "../shared/chat-demo";
+import { CONVERSATIONS, MODELS } from "../shared/chat-demo";
 import { useDemoChat, type DemoChatOptions } from "../shared/use-demo-chat";
 
-function ModelPicker() {
-  const [model, setModel] = React.useState(MODELS[1]);
+const NAV = [
+  { label: "Projeler", icon: FolderIcon },
+  { label: "Çıktılar", icon: LayersIcon },
+  { label: "Zamanlanmış", icon: ClockIcon },
+  { label: "Keşfet", icon: CompassIcon, badge: "Beta" },
+  { label: "Eklentiler", icon: PlugIcon },
+];
+
+/** The model picker under the composer: "Derin 5.5 Orta". `size="xs"` in a thread, `sm` on the new-chat screen. */
+function ModelPicker({ size }: { size: "xs" | "sm" }) {
+  const [model, setModel] = React.useState(MODELS[0]);
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="ghost" size="sm" className="gap-1 rounded-sm px-2.5 font-heading font-normal" aria-label={`Model: ${model.label}`}>
-          {model.label}
-          <ChevronDownIcon className="text-on-surface-subtle" />
+        <Button type="button" variant="ghost" size={size} className={size === "sm" ? "gap-1 px-2.5 font-normal" : "gap-1 rounded-sm text-footnote font-normal"}>
+          {model.label} <span className="text-on-surface-subtle">Orta</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="min-w-64">
         {MODELS.map((m) => (
-          <DropdownMenuItem key={m.id} onSelect={() => setModel(m)} className="py-1.5">
+          <DropdownMenuItem key={m.id} onSelect={() => setModel(m)}>
             <div className="flex flex-1 flex-col">
-              <span className="font-heading">{m.label}</span>
+              <span>{m.label}</span>
               <span className="text-caption text-on-surface-subtle">{m.description}</span>
             </div>
             {m.id === model.id ? <CheckIcon className="text-on-surface-brand" /> : null}
@@ -68,88 +99,155 @@ export interface ChatScreenProps extends DemoChatOptions {
 }
 
 /**
- * A Assistant-style chat: conversation list on the left, a 48rem reading column, the prompt box at the bottom,
- * and agent replies that carry A2UI surfaces (cards, forms, buttons) drawn with Kit components.
+ * A chat laid out like the reference app (December 2026; measurements in apps/storybook/src/stories/patterns/assistant-reference.json):
+ * a 288px sidebar, a 768px conversation column, the composer at the bottom, and agent replies that carry
+ * A2UI surfaces (cards, forms, buttons) drawn with Kit components. Use it with the "reading" theme and compact density.
  */
 export function ChatScreen({ greeting = "Günaydın, Şule", ...options }: ChatScreenProps) {
   const chat = useDemoChat(options);
   const empty = chat.turns.length === 0;
   const composer = (
     <ChatComposer
+      layout={empty ? "stacked" : "inline"}
       value={chat.draft}
       onValueChange={chat.setDraft}
       onSubmit={chat.send}
       running={chat.running}
       onStop={chat.stop}
-      placeholder="Size nasıl yardımcı olabilirim?"
+      placeholder={empty ? "Size nasıl yardımcı olabilirim?" : "Yanıtla"}
       sendLabel="Mesajı gönder"
       stopLabel="Durdur"
       leading={
-        <ChatComposerButton aria-label="Dosya ekle">
-          <PlusIcon />
-        </ChatComposerButton>
+        empty ? (
+          <ChatComposerButton aria-label="Dosya ekle">
+            <PlusIcon />
+          </ChatComposerButton>
+        ) : undefined
       }
-      trailing={<ModelPicker />}
+      trailing={
+        empty ? (
+          <>
+            <ChatComposerButton aria-label="Dikte et">
+              <MicIcon />
+            </ChatComposerButton>
+            <ChatComposerButton aria-label="Sesli mod">
+              <AudioLinesIcon />
+            </ChatComposerButton>
+          </>
+        ) : undefined
+      }
     />
   );
   return (
-    <SidebarProvider className="bg-surface-2">
-      <Sidebar label="Sohbetler" collapsible="offcanvas" className="bg-surface-3">
-        <SidebarHeader>
-          <p className="px-2 py-1 font-heading text-heading-md text-on-surface">Kit</p>
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton onClick={chat.reset}>
-                <SquarePenIcon />
-                <span>Yeni sohbet</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          </SidebarMenu>
+    <SidebarProvider className="bg-surface-1">
+      <Sidebar label="Sohbetler" collapsible="offcanvas" className="w-72 border-r border-line">
+        <SidebarHeader className="h-11 flex-row items-center gap-2 py-0">
+          <SidebarTrigger className="[&_svg:not([class*='size-'])]:size-icon-lg" />
+          <span className="font-heading text-heading-md font-medium text-on-surface">Kit</span>
         </SidebarHeader>
-        <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Son sohbetler</SidebarGroupLabel>
+        <SidebarContent className="gap-0">
+          <SidebarGroup className="pt-1.25">
             <SidebarGroupContent>
-              <SidebarMenu>
-                {CONVERSATIONS.map((c, i) => (
-                  <SidebarMenuItem key={c}>
-                    <SidebarMenuButton isActive={!empty && i === 0}>
-                      <MessageSquareIcon />
-                      <span>{c}</span>
+              <SidebarMenu className="gap-0.5">
+                <SidebarMenuItem>
+                  <SidebarMenuButton isActive={empty} onClick={chat.reset} className="pr-1 data-[active=true]:font-normal [&>svg]:size-icon-lg">
+                    <PlusIcon />
+                    <span className="grow">Yeni</span>
+                    <Kbd className="bg-transparent font-sans">⇧⌘O</Kbd>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton className="pr-1 [&>svg]:size-icon-lg">
+                    <SearchIcon />
+                    <span className="grow">Ara</span>
+                    <Kbd className="bg-transparent font-sans">⌘K</Kbd>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                {NAV.map((n) => (
+                  <SidebarMenuItem key={n.label}>
+                    <SidebarMenuButton className="[&>svg]:size-icon-lg">
+                      <n.icon />
+                      <span>{n.label}</span>
+                      {n.badge ? <span className="rounded-full bg-surface-3 px-1.5 text-caption text-on-surface-subtle">{n.badge}</span> : null}
                     </SidebarMenuButton>
                   </SidebarMenuItem>
                 ))}
               </SidebarMenu>
             </SidebarGroupContent>
           </SidebarGroup>
+          <SidebarGroup className="pt-4">
+            <p className="flex h-control-sm items-center gap-1 px-2.5 text-caption font-medium text-on-surface-subtle">
+              Son sohbetler
+              <ChevronDownIcon className="size-icon-sm" />
+            </p>
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-0.5">
+                {CONVERSATIONS.map((c, i) => (
+                  <SidebarMenuItem key={c}>
+                    <SidebarMenuButton isActive={!empty && i === 0} className="px-2.5 data-[active=true]:font-normal">
+                      <span>{c}</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                ))}
+                <SidebarMenuItem>
+                  <SidebarMenuButton className="px-2.5 text-on-surface-subtle">
+                    <span>Tümünü gör</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              </SidebarMenu>
+            </SidebarGroupContent>
+          </SidebarGroup>
         </SidebarContent>
-        <SidebarFooter>
-          <div className="flex items-center gap-2 px-2 py-1">
-            <Avatar className="size-8">
-              <AvatarFallback>ŞY</AvatarFallback>
+        <SidebarFooter className="flex-row items-center border-t border-line">
+          <Button variant="ghost" size="sm" className="gap-1 px-2 font-normal">
+            <Avatar className="mr-1 size-5">
+              <AvatarFallback className="text-caption">Ş</AvatarFallback>
             </Avatar>
-            <div className="flex min-w-0 flex-col">
-              <span className="truncate text-label text-on-surface">Şule Yılmaz</span>
-              <span className="text-caption text-on-surface-subtle">Pro plan</span>
-            </div>
-          </div>
+            Şule
+            <span className="text-caption text-on-surface-subtle">· Pro</span>
+            <ChevronDownIcon className="size-icon-sm text-on-surface-subtle" />
+          </Button>
         </SidebarFooter>
       </Sidebar>
-      <SidebarInset className="h-svh bg-surface-2">
-        <header className="flex h-12 shrink-0 items-center gap-2 px-3">
-          <SidebarTrigger />
-          {!empty ? <h1 className="truncate font-heading text-body-lg text-on-surface">{CONVERSATIONS[0]}</h1> : null}
+      <SidebarInset className="h-svh bg-surface-1">
+        <header className="flex h-11 shrink-0 items-center gap-1 p-2">
+          {empty ? (
+            <Button variant="ghost" size="icon-sm" aria-label="Gizli sohbet" className="ml-auto">
+              <GhostIcon className="size-icon-lg" />
+            </Button>
+          ) : (
+            <>
+              <Button variant="ghost" size="sm" className="truncate px-2.25 font-normal">
+                {CONVERSATIONS[0]}
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Sohbet seçenekleri">
+                <EllipsisIcon className="size-icon-lg" />
+              </Button>
+              <Button variant="ghost" size="sm" className="ml-auto px-2.25 font-normal">
+                <ShareIcon className="size-icon-lg" />
+                Paylaş
+              </Button>
+              <Button variant="ghost" size="icon-sm" aria-label="Yan panel">
+                <PanelRightIcon className="size-icon-lg" />
+              </Button>
+            </>
+          )}
         </header>
         {empty ? (
           <ChatEmpty icon={<SparkleIcon className="fill-current" />} title={greeting} className="pb-24">
             {composer}
-            <div className="flex flex-wrap items-center justify-center gap-2">
-              {SUGGESTIONS.map((s) => (
-                <Button key={s} variant="outline" size="sm" className="rounded-lg font-heading font-normal" onClick={() => chat.send(s)}>
-                  {s}
+            <ChatComposerBar>
+              <Button variant="ghost" size="sm" className="gap-1 px-2.5 font-normal">
+                Proje
+                <ChevronDownIcon />
+              </Button>
+              <div className="ml-auto flex items-center">
+                <ModelPicker size="sm" />
+                <Button variant="ghost" size="sm" className="px-2.5 font-normal">
+                  Otomatik
                 </Button>
-              ))}
-            </div>
+              </div>
+            </ChatComposerBar>
           </ChatEmpty>
         ) : (
           <ChatThread aria-label="Sohbet">
@@ -160,10 +258,20 @@ export function ChatScreen({ greeting = "Günaydın, Şule", ...options }: ChatS
                 ) : (
                   <ChatMessageContent className="flex flex-col gap-3">
                     {t.text ? <Markdown text={t.text} /> : <ChatTyping label="Yanıt yazılıyor" />}
-                    {t.surfaceId ? <A2uiSurface processor={chat.processor} surfaceId={t.surfaceId} className="max-w-md" /> : null}
+                    {t.surfaceId ? <A2uiSurface processor={chat.processor} surfaceId={t.surfaceId} className="max-w-md font-sans" /> : null}
                   </ChatMessageContent>
                 )}
-                {t.from === "assistant" && t.text && !(chat.running && i === chat.turns.length - 1) ? (
+                {t.from === "user" ? (
+                  <ChatMessageActions>
+                    <span className="mr-1.5 text-caption text-on-surface-subtle">Şimdi</span>
+                    <ChatMessageAction label="Kopyala" onClick={() => navigator.clipboard?.writeText(t.text)}>
+                      <CopyIcon />
+                    </ChatMessageAction>
+                    <ChatMessageAction label="Düzenle">
+                      <PencilIcon />
+                    </ChatMessageAction>
+                  </ChatMessageActions>
+                ) : t.text && !(chat.running && i === chat.turns.length - 1) ? (
                   <ChatMessageActions>
                     <ChatMessageAction label="Kopyala" onClick={() => navigator.clipboard?.writeText(t.text)}>
                       <CopyIcon />
@@ -183,7 +291,19 @@ export function ChatScreen({ greeting = "Günaydın, Şule", ...options }: ChatS
             ))}
             <ChatFooter>
               {composer}
-              <ChatDisclaimer>Kit hata yapabilir. Önemli bilgileri kontrol edin.</ChatDisclaimer>
+              <ChatComposerBar className="gap-0.5">
+                <ChatMessageAction label="Dosya ekle" className="text-on-surface">
+                  <PlusIcon />
+                </ChatMessageAction>
+                <ChatMessageAction label="Dikte et" className="text-on-surface">
+                  <MicIcon />
+                </ChatMessageAction>
+                <ChatDisclaimer className="grow">Kit yapay zekâdır ve hata yapabilir.</ChatDisclaimer>
+                <ModelPicker size="xs" />
+                <Button variant="ghost" size="xs" className="text-footnote font-normal">
+                  Otomatik
+                </Button>
+              </ChatComposerBar>
             </ChatFooter>
           </ChatThread>
         )}

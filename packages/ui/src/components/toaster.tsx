@@ -14,7 +14,7 @@ export function Toaster(props: ToasterProps) {
       className="toaster group"
       toastOptions={{
         classNames: {
-          toast: "group rounded-lg bg-surface-1 text-on-surface shadow-overlay text-body-md",
+          toast: "group rounded-lg bg-surface-popover text-on-surface shadow-overlay text-body-md",
           title: "text-label",
           description: "text-on-surface-subtle",
           actionButton: "bg-brand text-on-brand",

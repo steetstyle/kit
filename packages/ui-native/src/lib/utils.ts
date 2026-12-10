@@ -4,14 +4,19 @@ import { extendTailwindMerge } from "tailwind-merge";
 // Text styles and shadows are custom; without this, tailwind-merge would read
 // "text-body-md" as a colour and drop it next to "text-on-surface".
 // Keep in sync with typography / roles.shadow in @kit/tokens (checked by scripts/utils.test.mjs).
-export const TEXT_STYLES = ["display", "heading-lg", "heading-md", "heading-sm", "body-lg", "reading", "body-md", "label", "caption", "code"] as const;
-export const SHADOWS = ["raised", "overlay", "modal"] as const;
+export const TEXT_STYLES = ["display", "display-sm", "heading-lg", "heading-md", "heading-sm", "body-lg", "reading", "message", "body-md", "label", "caption", "footnote", "code"] as const;
+export const SHADOWS = ["raised", "overlay", "modal", "float"] as const;
+// Icon and control sizes are tokens too, so "[&>svg]:size-icon-lg" replaces a component's "[&>svg]:size-icon-md".
+const SIZES = ["icon-sm", "icon-md", "icon-lg", "icon-xl", "control-xs", "control-sm", "control-md", "control-lg", "control-xl"];
 
 const twMerge = extendTailwindMerge({
   extend: {
     classGroups: {
       "font-size": [{ text: [...TEXT_STYLES] }],
       shadow: [{ shadow: [...SHADOWS] }],
+      size: [{ size: SIZES }],
+      h: [{ h: SIZES }],
+      w: [{ w: SIZES }],
     },
   },
 });

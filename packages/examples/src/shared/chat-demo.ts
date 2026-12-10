@@ -164,4 +164,3 @@ export const MODELS = [
   { id: "denge", label: "Denge 5.5", description: "Akıllı ve hızlı" },
   { id: "cevik", label: "Çevik 5.5", description: "En hızlı" },
 ];
-export const SUGGESTIONS = ["Siparişim nerede?", "Yarın akşam için masa", "İade nasıl yapılır?"];

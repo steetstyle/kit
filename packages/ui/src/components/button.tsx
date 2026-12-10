@@ -28,6 +28,7 @@ export const buttonVariants = cva(
         sm: "h-control-sm gap-1.5 px-3",
         md: "h-control-md px-inset-control",
         lg: "h-control-lg px-5",
+        "icon-xs": "size-control-xs rounded-sm",
         "icon-sm": "size-control-sm",
         icon: "size-control-md",
         "icon-lg": "size-control-lg",

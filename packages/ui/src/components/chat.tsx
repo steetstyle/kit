@@ -2,7 +2,7 @@
 
 import { ArrowUpIcon, SquareIcon } from "lucide-react";
 import * as React from "react";
-import { cn, focusRing } from "../lib/utils";
+import { cn } from "../lib/utils";
 import { Button } from "./button";
 
 type From = "user" | "assistant";
@@ -14,7 +14,7 @@ const MessageContext = React.createContext<From>("assistant");
  */
 export function ChatThread({ className, children, ...props }: React.ComponentProps<"div">) {
   return (
-    <div data-slot="chat-thread" role="log" aria-live="polite" className={cn("flex min-h-0 grow flex-col overflow-y-auto px-4 pt-12", className)} {...props}>
+    <div data-slot="chat-thread" role="log" aria-live="polite" className={cn("flex min-h-0 grow flex-col overflow-y-auto px-3 pt-3", className)} {...props}>
       {children}
     </div>
   );
@@ -27,7 +27,7 @@ export function ChatMessage({ from, className, children, ...props }: React.Compo
       <div
         data-slot="chat-message"
         data-from={from}
-        className={cn("group/message relative mx-auto flex w-full max-w-3xl flex-col py-2", from === "user" ? "items-end gap-1" : "items-stretch", className)}
+        className={cn("group/message relative mx-auto flex w-full max-w-3xl flex-col px-4", from === "user" ? "items-end pt-6" : "items-stretch pt-2", className)}
         {...props}
       >
         {children}
@@ -43,7 +43,7 @@ export function ChatMessageContent({ className, ...props }: React.ComponentProps
       data-slot="chat-message-content"
       className={cn(
         "break-words text-on-surface",
-        from === "user" ? "max-w-4/5 rounded-xl bg-neutral-subtle px-4 py-2.5 text-reading whitespace-pre-wrap" : "text-reading",
+        from === "user" ? "max-w-17/20 rounded-xl bg-surface-3 px-4 py-3 text-message whitespace-pre-wrap" : "pl-1 text-reading sm:pr-14",
         className,
       )}
       {...props}
@@ -51,15 +51,15 @@ export function ChatMessageContent({ className, ...props }: React.ComponentProps
   );
 }
 
-/** Copy, retry, rate … under a message. Hidden until the message is hovered or focused, like the reference. */
+/** Copy, retry, rate … under a message, 8px below it. */
 export function ChatMessageActions({ className, ...props }: React.ComponentProps<"div">) {
   const from = React.useContext(MessageContext);
   return (
     <div
       data-slot="chat-message-actions"
       className={cn(
-        "flex items-center gap-0.5 opacity-0 transition-opacity group-focus-within/message:opacity-100 group-hover/message:opacity-100",
-        from === "assistant" ? "mt-2" : "-mt-px",
+        "mt-2 flex items-center",
+        from === "assistant" ? "-ml-0.5" : "justify-end",
         className,
       )}
       {...props}
@@ -69,7 +69,7 @@ export function ChatMessageActions({ className, ...props }: React.ComponentProps
 
 export function ChatMessageAction({ label, className, ...props }: React.ComponentProps<"button"> & { label: string }) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={label} title={label} className={cn("rounded-sm text-on-surface-subtle hover:text-on-surface", className)} {...props} />
+    <Button variant="ghost" size="icon-xs" aria-label={label} title={label} className={cn("text-on-surface-subtle hover:text-on-surface", className)} {...props} />
   );
 }
 
@@ -89,7 +89,7 @@ export function ChatFooter({ className, ...props }: React.ComponentProps<"div">)
   return (
     <div
       data-slot="chat-footer"
-      className={cn("sticky bottom-0 mx-auto mt-auto w-full max-w-3xl bg-linear-to-b from-transparent via-surface-2 to-surface-2 pt-4 pb-2", className)}
+      className={cn("sticky bottom-0 mx-auto mt-auto w-full max-w-3xl bg-linear-to-b from-transparent via-surface-1 to-surface-1 pt-4 pb-2", className)}
       {...props}
     />
   );
@@ -100,13 +100,18 @@ export interface ChatComposerProps extends Omit<React.ComponentProps<"form">, "o
   onValueChange: (value: string) => void;
   onSubmit: (value: string) => void;
   placeholder?: string;
+  /**
+   * stacked (new chat): the text on top, a toolbar row under it with `leading` on the left and `trailing` + send on the right.
+   * inline (in a thread): one row, the text with the send button at its end.
+   */
+  layout?: "stacked" | "inline";
   /** The assistant is answering: the send button becomes a stop button. */
   running?: boolean;
   onStop?: () => void;
   disabled?: boolean;
   /** Left of the toolbar: attach (+) button. */
   leading?: React.ReactNode;
-  /** Right of the toolbar, before send: model picker. */
+  /** Right of the toolbar, before send: dictation, model picker. */
   trailing?: React.ReactNode;
   /** Name of the text box for screen readers (defaults to the placeholder). */
   label?: string;
@@ -120,6 +125,7 @@ export function ChatComposer({
   onValueChange,
   onSubmit,
   placeholder = "How can I help you today?",
+  layout = "stacked",
   running = false,
   onStop,
   disabled = false,
@@ -157,66 +163,92 @@ export function ChatComposer({
   const submit = () => {
     if (canSend) onSubmit(value);
   };
+  const inline = layout === "inline";
+  const textarea = (
+    <textarea
+      ref={ref}
+      rows={1}
+      value={value}
+      disabled={disabled}
+      aria-label={label ?? placeholder}
+      placeholder={placeholder}
+      onChange={(e) => onValueChange(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          submit();
+        }
+      }}
+      className={cn(
+        "block max-h-72 resize-none bg-transparent px-2 text-message text-on-surface outline-none placeholder:text-on-surface-subtlest disabled:text-on-disabled",
+        inline ? "min-w-0 flex-1 self-center" : "min-h-13.5 w-full pt-1",
+      )}
+    />
+  );
+  const send = running ? (
+    <Button type="button" variant="ghost" size="icon-sm" aria-label={stopLabel} onClick={onStop}>
+      <SquareIcon className="size-icon-sm fill-current" />
+    </Button>
+  ) : (
+    <Button type="submit" variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend}>
+      <ArrowUpIcon className="size-icon-lg" />
+    </Button>
+  );
   return (
     <form
       data-slot="chat-composer"
+      data-layout={layout}
       onSubmit={(e) => {
         e.preventDefault();
         submit();
       }}
       className={cn(
-        "flex w-full flex-col gap-2 rounded-xl border border-line bg-surface-1 px-3.5 pt-3 pb-2.5 has-focus-visible:border-line-focus",
+        "flex w-full rounded-xl bg-surface-popover p-2 shadow-float ring-1 ring-line has-focus-visible:ring-line-focus",
+        inline ? "min-h-7 items-end gap-1" : "flex-col gap-1.25",
         disabled && "bg-disabled",
         className,
       )}
       {...props}
     >
-      <textarea
-        ref={ref}
-        rows={1}
-        value={value}
-        disabled={disabled}
-        aria-label={label ?? placeholder}
-        placeholder={placeholder}
-        onChange={(e) => onValueChange(e.target.value)}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-            e.preventDefault();
-            submit();
-          }
-        }}
-        className="block max-h-72 min-h-6 w-full resize-none bg-transparent text-body-lg text-on-surface outline-none placeholder:text-on-surface-subtlest disabled:text-on-disabled"
-      />
-      <div className="flex items-center gap-1">
-        {leading}
-        <div className="ml-auto flex items-center gap-1">
+      {inline ? (
+        <>
+          {leading}
+          {textarea}
           {trailing}
-          {running ? (
-            <Button type="button" size="icon-sm" className="rounded-sm" aria-label={stopLabel} onClick={onStop}>
-              <SquareIcon className="fill-current" />
-            </Button>
-          ) : (
-            <Button type="submit" size="icon-sm" className={cn("rounded-sm", focusRing)} aria-label={sendLabel} disabled={!canSend}>
-              <ArrowUpIcon />
-            </Button>
-          )}
-        </div>
-      </div>
+          {send}
+        </>
+      ) : (
+        <>
+          {textarea}
+          <div className="flex items-center gap-1">
+            {leading}
+            <div className="ml-auto flex items-center gap-0.5">
+              {trailing}
+              {send}
+            </div>
+          </div>
+        </>
+      )}
     </form>
   );
 }
 
-/** A small text button in the composer toolbar (attach, model picker trigger). */
+/** An icon button in the composer toolbar (attach, dictation). */
 export function ChatComposerButton({ className, ...props }: React.ComponentProps<typeof Button>) {
-  return <Button type="button" variant="ghost" size="icon-sm" className={cn("rounded-sm text-on-surface-subtle hover:text-on-surface", className)} {...props} />;
+  return <Button type="button" variant="ghost" size="icon-sm" className={cn("[&_svg:not([class*='size-'])]:size-icon-lg", className)} {...props} />;
+}
+
+/** The row under the composer: project and model pickers, or small tools with the disclaimer between them. */
+export function ChatComposerBar({ className, ...props }: React.ComponentProps<"div">) {
+  return <div data-slot="chat-composer-bar" className={cn("mt-2 flex items-center gap-1", className)} {...props} />;
 }
 
 /** New chat: a greeting with the composer centred under it. */
 export function ChatEmpty({ icon, title, className, children, ...props }: React.ComponentProps<"div"> & { icon?: React.ReactNode; title: React.ReactNode }) {
   return (
     <div data-slot="chat-empty" className={cn("flex grow flex-col items-center justify-center px-4", className)} {...props}>
-      <div className="mx-auto flex w-full max-w-2xl flex-col items-stretch gap-5">
-        <h1 className="flex items-center justify-center gap-3 font-heading text-heading-lg font-normal text-on-surface sm:text-display sm:font-normal [&_svg]:size-7 [&_svg]:text-on-surface-brand">
+      <div className="mx-auto flex w-full max-w-164 flex-col items-stretch">
+        <h1 className="mb-6 flex items-center justify-center gap-2.5 font-heading text-heading-lg font-normal text-on-surface sm:text-display-sm [&_svg]:size-8 [&_svg]:text-on-surface-mark">
           {icon}
           <span>{title}</span>
         </h1>
@@ -227,5 +259,5 @@ export function ChatEmpty({ icon, title, className, children, ...props }: React.
 }
 
 export function ChatDisclaimer({ className, ...props }: React.ComponentProps<"p">) {
-  return <p data-slot="chat-disclaimer" className={cn("pt-2 text-center text-caption text-on-surface-subtlest", className)} {...props} />;
+  return <p data-slot="chat-disclaimer" className={cn("text-center text-footnote text-on-surface-subtle", className)} {...props} />;
 }

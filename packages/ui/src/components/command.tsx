@@ -10,7 +10,7 @@ export function Command({ className, ...props }: React.ComponentProps<typeof Com
   return (
     <CommandPrimitive
       data-slot="command"
-      className={cn("flex h-full w-full flex-col overflow-hidden rounded-md bg-surface-1 text-on-surface", className)}
+      className={cn("flex h-full w-full flex-col overflow-hidden rounded-md bg-surface-popover text-on-surface", className)}
       {...props}
     />
   );

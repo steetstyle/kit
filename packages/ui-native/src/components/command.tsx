@@ -51,7 +51,7 @@ export function Command({ className, filter = defaultFilter, ...props }: Command
   return (
     <CommandContext.Provider value={ctx}>
       <EmptyState.Provider value={anyVisible}>
-        <View className={cn("w-full overflow-hidden rounded-md bg-surface-1", className)} {...props} />
+        <View className={cn("w-full overflow-hidden rounded-md bg-surface-popover", className)} {...props} />
       </EmptyState.Provider>
     </CommandContext.Provider>
   );

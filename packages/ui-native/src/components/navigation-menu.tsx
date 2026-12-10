@@ -66,7 +66,7 @@ export function NavigationMenuContent({ className, ...props }: React.ComponentPr
   return (
     <NavPrimitive.Portal>
       <TextClassContext.Provider value="text-body-md text-on-surface">
-        <NavPrimitive.Content className={cn("z-50 mt-1.5 min-w-48 rounded-md bg-surface-1 p-2 shadow-overlay", className)} {...props} />
+        <NavPrimitive.Content className={cn("z-50 mt-1.5 min-w-48 rounded-md bg-surface-popover p-2 shadow-overlay", className)} {...props} />
       </TextClassContext.Provider>
     </NavPrimitive.Portal>
   );

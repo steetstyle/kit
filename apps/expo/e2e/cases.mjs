@@ -281,35 +281,33 @@ export const cases = [
     assert.ok(await page.getByRole("separator").count(), "at least one separator");
   } },
   { id: "chat matches the reference measurements", covers: ["chat"], run: async ({ page }) => {
-    // The reference is light mode, comfortable density.
+    // The reference is the reference app in light mode; Kit draws it with the reading theme in compact density.
     await page.getByRole("button", { name: "Açık", exact: true }).click(T);
-    await openChat(page, { density: "comfortable", history: true });
-    const style = (loc, keys) => loc.evaluate((el, keys) => {
-      const cs = getComputedStyle(el);
-      return Object.fromEntries(keys.map((k) => [k, cs.getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))]));
-    }, keys);
+    await openChat(page, { density: "compact", history: true });
+    const KIT = REFERENCE.kit;
+    const pick = (el, keys) => el.evaluate((el, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(el).getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))])), keys);
     const filled = (loc) => loc.locator("xpath=ancestor-or-self::*[1]").evaluateHandle((el) => {
       let n = el;
       while (n && getComputedStyle(n).backgroundColor === "rgba(0, 0, 0, 0)") n = n.parentElement;
       return n;
     });
     const bubble = await filled(text(page, "Siparişim nerede?"));
-    // React Native keeps the text colour on the Text element, not on the bubble View.
-    const { color, ...box } = REFERENCE.userBubble;
-    const bubbleStyle = await bubble.evaluate((el, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(el).getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))])), Object.keys(box));
-    assert.deepEqual(bubbleStyle, box, "user bubble");
-    assert.equal(await text(page, "Siparişim nerede?").evaluate((el) => getComputedStyle(el).color), color, "user bubble text");
-    const composer = await filled(page.getByLabel("Size nasıl yardımcı olabilirim?"));
-    const composerStyle = await composer.evaluate((el, keys) => Object.fromEntries(keys.map((k) => [k, getComputedStyle(el).getPropertyValue(k.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`))])), Object.keys(REFERENCE.composer));
-    assert.deepEqual(composerStyle, REFERENCE.composer, "composer");
-    for (const name of ["Dosya ekle", "Mesajı gönder"]) {
-      const b = await page.getByRole("button", { name }).boundingBox();
-      assert.deepEqual({ width: b.width, height: b.height }, REFERENCE.iconButton, name);
-    }
+    // React Native keeps the text style on the Text element, not on the bubble View.
+    const { color, fontSize, lineHeight, ...box } = { ...REFERENCE.userBubble, borderTopLeftRadius: KIT.userBubble.borderTopLeftRadius };
+    assert.deepEqual(await pick(bubble, Object.keys(box)), box, "user bubble");
+    assert.deepEqual(await pick(text(page, "Siparişim nerede?"), ["color", "fontSize", "lineHeight"]), { color: KIT.userBubble.color, fontSize, lineHeight }, "user bubble text");
+    const input = page.getByLabel("Yanıtla");
+    assert.deepEqual(await pick(input, Object.keys(REFERENCE.composerInput)), REFERENCE.composerInput, "composer text");
+    const composer = await filled(input);
+    assert.deepEqual(await pick(composer, ["backgroundColor", "borderTopLeftRadius"]), { backgroundColor: REFERENCE.composer.backgroundColor, borderTopLeftRadius: REFERENCE.composer.borderTopLeftRadius }, "composer");
+    assert.equal(Math.round((await composer.boundingBox()).height), REFERENCE.composerHeight.inline, "composer height");
+    const send = await page.getByRole("button", { name: "Mesajı gönder" }).boundingBox();
+    assert.deepEqual({ width: send.width, height: send.height }, REFERENCE.iconButton, "send");
+    const action = await page.getByRole("button", { name: "Kopyala" }).first().boundingBox();
+    assert.deepEqual({ width: action.width, height: action.height }, REFERENCE.messageAction, "message action");
     const reply = text(page, "Son siparişiniz kargoda. Ayrıntılar aşağıda; kargoyu buradan izleyebilirsiniz.");
-    const replyStyle = await style(reply, ["fontSize", "lineHeight", "color"]);
-    assert.deepEqual(replyStyle, REFERENCE.assistantText, "assistant text");
-    assert.match(await reply.evaluate((el) => getComputedStyle(el).fontFamily), /^(ui-serif|Georgia)/, "theme font (serif) on native text");
+    assert.deepEqual(await pick(reply, ["fontSize", "lineHeight", "color"]), { ...REFERENCE.assistantText, color: KIT.assistantText.color }, "assistant text");
+    assert.match(await reply.evaluate((el) => getComputedStyle(el).fontFamily), /^(ui-serif|Georgia)/, "reading font (serif) on native text");
     const column = await page.evaluate(() => Math.max(...[...document.querySelectorAll("*")].filter((e) => getComputedStyle(e).maxWidth === "768px").map((e) => e.getBoundingClientRect().width)));
     assert.ok(column > 0 && column <= 768, `reading column ${column}px`);
     await eventually(async () => (await page.getByRole("button", { name: "Kargoyu izle" }).evaluate((el) => getComputedStyle(el).backgroundColor)) === REFERENCE.brand.backgroundColor, "primary button fill");
@@ -334,7 +332,8 @@ export const cases = [
   } },
   { id: "chat streams a reply and can be stopped", covers: ["chat"], run: async ({ page }) => {
     await openChat(page, { instant: false });
-    await page.getByRole("button", { name: "Siparişim nerede?" }).click(T);
+    await page.getByLabel("Size nasıl yardımcı olabilirim?").fill("Siparişim nerede?");
+    await page.getByRole("button", { name: "Mesajı gönder" }).click(T);
     await visible(page.getByRole("button", { name: "Durdur" }));
     await page.getByRole("button", { name: "Durdur" }).click(T);
     await visible(page.getByRole("button", { name: "Mesajı gönder" }));
@@ -349,5 +348,5 @@ async function openChat(page, { density, history = false, instant = true } = {})
     window.history.pushState({}, "", `/chat${q ? `?${q}` : ""}`);
     window.dispatchEvent(new PopStateEvent("popstate"));
   }, query);
-  await page.getByLabel("Size nasıl yardımcı olabilirim?").first().waitFor({ state: "visible", ...T });
+  await page.getByLabel(history ? "Yanıtla" : "Size nasıl yardımcı olabilirim?").first().waitFor({ state: "visible", ...T });
 }

@@ -106,7 +106,7 @@ export function ChartTooltipContent({
   const { config } = useChart();
   if (!active || !payload?.length) return null;
   return (
-    <View className={cn("min-w-32 gap-1.5 rounded-md bg-surface-1 px-2.5 py-1.5 shadow-overlay", className)}>
+    <View className={cn("min-w-32 gap-1.5 rounded-md bg-surface-popover px-2.5 py-1.5 shadow-overlay", className)}>
       {!hideLabel && label != null ? <Text variant="label">{label}</Text> : null}
       {payload.map((item) => {
         const key = String(item.dataKey ?? item.name ?? "value");

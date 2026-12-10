@@ -23,6 +23,7 @@ export const buttonVariants = cva(
         sm: "h-control-sm gap-1.5 px-3",
         md: "h-control-md px-inset-control",
         lg: "h-control-lg px-5",
+        "icon-xs": "size-control-xs rounded-sm",
         "icon-sm": "size-control-sm",
         icon: "size-control-md",
         "icon-lg": "size-control-lg",
@@ -43,7 +44,7 @@ export const buttonTextVariants = cva("text-label font-medium", {
       "destructive-outline": "text-on-surface-negative",
       link: "text-on-surface-brand web:group-hover:underline",
     },
-    size: { xs: "text-caption", sm: "", md: "", lg: "", "icon-sm": "", icon: "", "icon-lg": "" },
+    size: { xs: "text-caption", sm: "", md: "", lg: "", "icon-xs": "", "icon-sm": "", icon: "", "icon-lg": "" },
   },
   defaultVariants: { variant: "primary", size: "md" },
 });

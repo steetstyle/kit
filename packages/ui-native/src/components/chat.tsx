@@ -24,7 +24,7 @@ export function ChatThread({ className, contentContainerClassName, children, ...
       keyboardShouldPersistTaps="handled"
       onContentSizeChange={() => ref.current?.scrollToEnd({ animated: true })}
       className={cn("flex-1", className)}
-      contentContainerClassName={cn("grow px-4 pt-12", contentContainerClassName)}
+      contentContainerClassName={cn("grow px-3 pt-3", contentContainerClassName)}
       {...props}
     >
       {children}
@@ -36,7 +36,7 @@ export function ChatThread({ className, contentContainerClassName, children, ...
 export function ChatMessage({ from, className, children, ...props }: React.ComponentProps<typeof View> & { from: From }) {
   return (
     <MessageContext.Provider value={from}>
-      <View className={cn("mx-auto w-full max-w-3xl py-2", from === "user" ? "items-end gap-1" : "items-stretch", className)} {...props}>
+      <View className={cn("mx-auto w-full max-w-3xl px-4", from === "user" ? "items-end pt-6" : "items-stretch pt-2", className)} {...props}>
         {children}
       </View>
     </MessageContext.Provider>
@@ -46,11 +46,11 @@ export function ChatMessage({ from, className, children, ...props }: React.Compo
 export function ChatMessageContent({ className, style, children, ...props }: React.ComponentProps<typeof View>) {
   const from = React.useContext(MessageContext);
   return (
-    <TextClassContext.Provider value="text-reading text-on-surface">
+    <TextClassContext.Provider value={from === "user" ? "text-message text-on-surface" : "text-reading text-on-surface"}>
       <View
-        className={cn(from === "user" && "rounded-xl bg-neutral-subtle px-4 py-2.5", className)}
-        // NativeWind (Tailwind 3) has no max-w-4/5; the web class is max-w-4/5.
-        style={[from === "user" ? { maxWidth: "80%" } : undefined, style]}
+        className={cn(from === "user" ? "rounded-xl bg-surface-3 px-4 py-3" : "pl-1 sm:pr-14", className)}
+        // NativeWind (Tailwind 3) has no fractional max-width; the web class is max-w-17/20.
+        style={[from === "user" ? { maxWidth: "85%" } : undefined, style]}
         {...props}
       >
         {typeof children === "string" ? <Text>{children}</Text> : children}
@@ -59,15 +59,15 @@ export function ChatMessageContent({ className, style, children, ...props }: Rea
   );
 }
 
-/** Copy, retry, rate … under a message. Always visible on touch screens (there is no hover). */
+/** Copy, retry, rate … under a message, 8px below it. */
 export function ChatMessageActions({ className, ...props }: React.ComponentProps<typeof View>) {
   const from = React.useContext(MessageContext);
-  return <View className={cn("flex-row items-center gap-0.5", from === "assistant" ? "mt-2" : "-mt-px", className)} {...props} />;
+  return <View className={cn("mt-2 flex-row items-center", from === "assistant" ? "-ml-0.5" : "justify-end", className)} {...props} />;
 }
 
 export function ChatMessageAction({ label, className, children, ...props }: React.ComponentProps<typeof Button> & { label: string }) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={label} className={cn("rounded-sm", className)} {...props}>
+    <Button variant="ghost" size="icon-xs" aria-label={label} className={className} {...props}>
       <TextClassContext.Provider value="text-on-surface-subtle">{children as React.ReactNode}</TextClassContext.Provider>
     </Button>
   );
@@ -102,7 +102,7 @@ export function ChatTyping({ label = "Thinking", className }: { label?: string; 
 
 /** Holds the composer at the bottom of the screen. */
 export function ChatFooter({ className, ...props }: React.ComponentProps<typeof View>) {
-  return <View className={cn("mx-auto w-full max-w-3xl bg-surface-2 px-4 pt-4 pb-2", className)} {...props} />;
+  return <View className={cn("mx-auto w-full max-w-3xl bg-surface-1 pt-4 pb-2", className)} {...props} />;
 }
 
 export interface ChatComposerProps extends React.ComponentProps<typeof View> {
@@ -110,6 +110,8 @@ export interface ChatComposerProps extends React.ComponentProps<typeof View> {
   onValueChange: (value: string) => void;
   onSubmit: (value: string) => void;
   placeholder?: string;
+  /** stacked (new chat): text on top, toolbar under it. inline (in a thread): one row with send at its end. */
+  layout?: "stacked" | "inline";
   running?: boolean;
   onStop?: () => void;
   disabled?: boolean;
@@ -126,6 +128,7 @@ export function ChatComposer({
   onValueChange,
   onSubmit,
   placeholder = "How can I help you today?",
+  layout = "stacked",
   running = false,
   onStop,
   disabled = false,
@@ -135,61 +138,99 @@ export function ChatComposer({
   sendLabel = "Send message",
   stopLabel = "Stop",
   className,
+  style,
   ...props
 }: ChatComposerProps) {
   const canSend = value.trim().length > 0 && !disabled && !running;
   const fontFamily = useFontFamily("sans");
+  const inline = layout === "inline";
+  const input = (
+    <TextInput
+      multiline
+      value={value}
+      editable={!disabled}
+      aria-label={label ?? placeholder}
+      placeholder={placeholder}
+      onChangeText={onValueChange}
+      submitBehavior="newline"
+      // One line when empty (react-native-web renders two rows by default); it grows with the text.
+      numberOfLines={1}
+      // 54px tall when stacked (not on the Tailwind 3 spacing scale; web: min-h-13.5).
+      style={[fontFamily ? { fontFamily } : undefined, inline ? undefined : { minHeight: 54 }]}
+      className={cn(
+        "max-h-72 px-2 text-message text-on-surface placeholder:text-on-surface-subtlest web:outline-none",
+        inline ? "min-w-0 flex-1 self-center" : "w-full pt-1",
+      )}
+    />
+  );
+  const send = running ? (
+    <Button variant="ghost" size="icon-sm" aria-label={stopLabel} onPress={onStop}>
+      <Icon as={SquareIcon} className="size-icon-sm fill-current text-on-surface" />
+    </Button>
+  ) : (
+    <Button variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend} onPress={() => canSend && onSubmit(value)}>
+      <Icon as={ArrowUpIcon} className={cn("size-icon-lg", canSend ? "text-on-surface" : "text-on-disabled")} />
+    </Button>
+  );
   return (
-    <View className={cn("w-full gap-2 rounded-xl border border-line bg-surface-1 px-3.5 pt-3 pb-2.5", disabled && "bg-disabled", className)} {...props}>
-      <TextInput
-        multiline
-        value={value}
-        editable={!disabled}
-        aria-label={label ?? placeholder}
-        placeholder={placeholder}
-        onChangeText={onValueChange}
-        submitBehavior="newline"
-        // One line when empty (react-native-web renders two rows by default); it grows with the text.
-        numberOfLines={1}
-        style={fontFamily ? { fontFamily } : undefined}
-        className="max-h-72 min-h-6 w-full text-body-lg text-on-surface placeholder:text-on-surface-subtlest web:outline-none"
-      />
-      <View className="flex-row items-center gap-1">
-        {leading}
-        <View className="ml-auto flex-row items-center gap-1">
+    <View
+      className={cn(
+        "w-full rounded-xl border border-line bg-surface-popover shadow-float",
+        inline ? "min-h-7 flex-row items-end gap-1" : "gap-1",
+        disabled && "bg-disabled",
+        className,
+      )}
+      // 7px + the 1px border = the web's 8px padding inside a ring (React Native has no outside ring).
+      style={[{ padding: 7 }, style]}
+      {...props}
+    >
+      {inline ? (
+        <>
+          {leading}
+          {input}
           {trailing}
-          {running ? (
-            <Button size="icon-sm" className="rounded-sm" aria-label={stopLabel} onPress={onStop}>
-              <Icon as={SquareIcon} />
-            </Button>
-          ) : (
-            <Button size="icon-sm" className="rounded-sm" aria-label={sendLabel} disabled={!canSend} onPress={() => canSend && onSubmit(value)}>
-              <Icon as={ArrowUpIcon} />
-            </Button>
-          )}
-        </View>
-      </View>
+          {send}
+        </>
+      ) : (
+        <>
+          {input}
+          {/* mt-px: 5px from the text in all (web: gap-1.25; Tailwind 3 has no 1.25). */}
+          <View className="mt-px flex-row items-center gap-1">
+            {leading}
+            <View className="ml-auto flex-row items-center gap-0.5">
+              {trailing}
+              {send}
+            </View>
+          </View>
+        </>
+      )}
     </View>
   );
 }
 
-/** A small icon button in the composer toolbar (attach, model picker trigger). */
+/** An icon button in the composer toolbar (attach, dictation). */
 export function ChatComposerButton({ className, children, ...props }: React.ComponentProps<typeof Button>) {
   return (
-    <Button variant="ghost" size="icon-sm" className={cn("rounded-sm", className)} {...props}>
-      <TextClassContext.Provider value="text-on-surface-subtle">{children as React.ReactNode}</TextClassContext.Provider>
+    <Button variant="ghost" size="icon-sm" className={className} {...props}>
+      <TextClassContext.Provider value="size-icon-lg text-on-surface">{children as React.ReactNode}</TextClassContext.Provider>
     </Button>
   );
+}
+
+/** The row under the composer: project and model pickers, or small tools with the disclaimer between them. */
+export function ChatComposerBar({ className, ...props }: React.ComponentProps<typeof View>) {
+  return <View className={cn("mt-2 flex-row items-center gap-1", className)} {...props} />;
 }
 
 /** New chat: a greeting with the composer centred under it. */
 export function ChatEmpty({ icon, title, className, children, ...props }: React.ComponentProps<typeof View> & { icon?: React.ReactNode; title: React.ReactNode }) {
   return (
     <View className={cn("grow items-center justify-center px-4", className)} {...props}>
-      <View className="mx-auto w-full max-w-2xl gap-5">
-        <View className="flex-row items-center justify-center gap-3">
-          <TextClassContext.Provider value="size-7 text-on-surface-brand">{icon}</TextClassContext.Provider>
-          <Text role="heading" className="font-heading text-heading-lg font-normal sm:text-display">
+      {/* 656px (web: max-w-164; not on the Tailwind 3 spacing scale). */}
+      <View className="mx-auto w-full" style={{ maxWidth: 656 }}>
+        <View className="mb-6 flex-row items-center justify-center gap-2.5">
+          <TextClassContext.Provider value="size-8 text-on-surface-mark">{icon}</TextClassContext.Provider>
+          <Text role="heading" className="font-heading text-heading-lg font-normal sm:text-display-sm">
             {title}
           </Text>
         </View>
@@ -200,5 +241,5 @@ export function ChatEmpty({ icon, title, className, children, ...props }: React.
 }
 
 export function ChatDisclaimer({ className, ...props }: React.ComponentProps<typeof Text>) {
-  return <Text className={cn("pt-2 text-center text-caption text-on-surface-subtlest", className)} {...props} />;
+  return <Text className={cn("text-center text-footnote text-on-surface-subtle", className)} {...props} />;
 }

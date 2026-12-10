@@ -1,5 +1,6 @@
 import {
   ChatComposer,
+  ChatComposerBar,
   ChatComposerButton,
   ChatDisclaimer,
   ChatEmpty,
@@ -52,10 +53,21 @@ export const Messages: StoryObj = {
   },
 };
 
-function ComposerDemo({ onSubmit, running = false, disabled = false }: { onSubmit: (v: string) => void; running?: boolean; disabled?: boolean }) {
+function ComposerDemo({
+  onSubmit,
+  running = false,
+  disabled = false,
+  layout,
+}: {
+  onSubmit: (v: string) => void;
+  running?: boolean;
+  disabled?: boolean;
+  layout?: "stacked" | "inline";
+}) {
   const [value, setValue] = React.useState("");
   return (
     <ChatComposer
+      layout={layout}
       value={value}
       onValueChange={setValue}
       onSubmit={(v) => {
@@ -85,7 +97,12 @@ export const Composer: StoryObj = {
       <ComposerDemo onSubmit={submitted} />
       <ComposerDemo onSubmit={fn()} running />
       <ComposerDemo onSubmit={fn()} disabled />
-      <ChatDisclaimer>Kit hata yapabilir. Önemli bilgileri kontrol edin.</ChatDisclaimer>
+      <div>
+        <ComposerDemo onSubmit={fn()} layout="inline" />
+        <ChatComposerBar>
+          <ChatDisclaimer className="grow">Kit yapay zekâdır ve hata yapabilir.</ChatDisclaimer>
+        </ChatComposerBar>
+      </div>
     </div>
   ),
   play: async ({ canvasElement }) => {
@@ -101,6 +118,11 @@ export const Composer: StoryObj = {
     await expect(box).toHaveValue("");
     await expect(canvas.getByRole("button", { name: "Durdur" })).toBeEnabled();
     await expect(canvas.getAllByRole("textbox")[2]).toBeDisabled();
+    // The inline layout keeps the text and the send button on one row: 8px padding + the button (44px in compact density).
+    // kit-allow: DOM query selector, not a class
+    const inline = canvasElement.querySelector('[data-layout="inline"]')!;
+    const sendInline = within(inline as HTMLElement).getByRole("button", { name: "Mesajı gönder" });
+    await expect(inline.getBoundingClientRect().height).toBe(sendInline.getBoundingClientRect().height + 16);
   },
 };
 

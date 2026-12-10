@@ -43,7 +43,7 @@ pnpm theme import-figma acme ./light.tokens.json ./dark.tokens.json
 - A variable is used when its name (any trailing part of the path, lower-cased, spaces as dashes) is a shadcn name (`primary`, `primary-foreground`, `background`, `muted-foreground`, `border`, `ring`, `radius`, `font-sans` …) or a Kit role (`surface-2`, `on-surface-subtle`, `on-surface-brand` …). "Text/Muted foreground" → `muted-foreground`; "Surface/Surface 2" → `surface-2`. Other variables are ignored.
 - The same contrast check runs: a failing pair is reported and the theme is not written.
 
-`packages/tokens/themes/reading.figma.json` is a worked example: the "reading" theme (the Reading app's warm palette and serif type) in the REST format, imported with `pnpm theme import-figma reading packages/tokens/themes/reading.figma.json --label Reading`.
+`packages/tokens/themes/reading.figma.json` is a worked example in the REST format: `pnpm theme import-figma reading-figma packages/tokens/themes/reading.figma.json --label "Reading (Figma)"` imports a warm cream / clay theme from it. The shipped "reading" theme was later edited by hand to match the reference assistant UI (neutral surfaces, measured in the browser); see its `$notes`.
 
 ## 4. Edit the JSON (a brand book)
 

@@ -26,7 +26,7 @@ export function DropdownMenuContent({ className, ...props }: React.ComponentProp
     <MenuPrimitive.Portal>
       <MenuPrimitive.Overlay style={fullScreen}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
-          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-1 p-1 shadow-overlay", className)} {...props} />
+          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay", className)} {...props} />
         </TextClassContext.Provider>
       </MenuPrimitive.Overlay>
     </MenuPrimitive.Portal>

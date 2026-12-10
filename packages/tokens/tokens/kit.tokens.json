@@ -172,7 +172,8 @@
       "fonts": {
         "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
         "heading": "Inter, ui-sans-serif, system-ui, sans-serif",
-        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace",
+        "reading": "Inter, ui-sans-serif, system-ui, sans-serif"
       },
       "system": {
         "light": {
@@ -205,7 +206,8 @@
       "fonts": {
         "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
         "heading": "\"Plus Jakarta Sans\", Inter, ui-sans-serif, system-ui, sans-serif",
-        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace",
+        "reading": "Inter, ui-sans-serif, system-ui, sans-serif"
       },
       "system": {
         "light": {
@@ -238,7 +240,8 @@
       "fonts": {
         "sans": "Inter, ui-sans-serif, system-ui, sans-serif",
         "heading": "\"Space Grotesk\", Inter, ui-sans-serif, system-ui, sans-serif",
-        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace",
+        "reading": "Inter, ui-sans-serif, system-ui, sans-serif"
       },
       "system": {
         "light": {
@@ -267,73 +270,106 @@
     },
     "reading": {
       "label": "Reading",
-      "radius": 12,
+      "radius": 10,
       "system": {
         "light": {
-          "accent": "{reading-brand.500}",
-          "accent-hover": "{reading-brand.400}",
-          "accent-pressed": "{reading-brand.300}",
-          "on-accent": "{steel.950}",
-          "accent-subtle": "{reading-brand.100}",
-          "accent-text": "{reading-brand.600}",
-          "accent-text-hover": "{reading-brand.700}",
-          "accent-line": "{reading-brand.600}",
-          "accent-mark": "{reading-brand.600}",
-          "accent-overlay-hover": "{ink.a04}",
-          "accent-overlay-pressed": "{ink.a12}",
-          "focus": "{reading-brand.600}"
+          "accent": "#191919",
+          "accent-hover": "#3c3c3c",
+          "accent-pressed": "#515151",
+          "on-accent": "#ffffff",
+          "accent-subtle": "#e5effb",
+          "accent-text": "#1757ac",
+          "accent-text-hover": "#256bc1",
+          "accent-line": "#257de0",
+          "accent-mark": "#257de0",
+          "accent-overlay-hover": "{glow.a12}",
+          "accent-overlay-pressed": "{glow.a16}",
+          "focus": "#257de0"
         },
         "dark": {
-          "accent-subtle": "{reading-brand.950}",
-          "accent-text": "{reading-brand.400}",
-          "accent-text-hover": "{reading-brand.300}",
-          "accent-line": "{reading-brand.500}",
-          "accent-mark": "{reading-brand.500}",
-          "focus": "{reading-brand.500}"
+          "accent": "#efefef",
+          "accent-hover": "#d7d7d7",
+          "accent-pressed": "#c2c2c2",
+          "on-accent": "#191919",
+          "accent-subtle": "#1a2531",
+          "accent-text": "#6aabf1",
+          "accent-text-hover": "#9fc5f4",
+          "accent-line": "#257de0",
+          "accent-mark": "#257de0",
+          "accent-overlay-hover": "{ink.a08}",
+          "accent-overlay-pressed": "{ink.a16}",
+          "focus": "#257de0"
         }
       },
       "$notes": [
-        "light: --primary #c96442 with --primary-foreground #ffffff is 3.90:1, below 4.5; kept the generated button colours.",
-        "dark: --primary #c96442 with --primary-foreground #ffffff is 3.90:1, below 4.5; kept the generated button colours."
+        "Measured from the reference assistant app (web, December 2026): neutral surfaces, near-black / near-white primary buttons, blue (#257de0) focus, links and selection. Translucent text and line colours are flattened onto the page colour.",
+        "Deviations for WCAG: input and control borders are darker than the reference app's 12% hairline (3:1 non-text contrast); dark mode selected / secondary fills are #333333 instead of #414141 / #3c3c3c and placeholder text is #9c9c9c instead of #828282 so secondary text keeps 4.5:1.",
+        "Radius base 10: buttons and menu rows 8 (rounded-md), icon buttons 6 (rounded-sm), the composer 14 (rounded-xl). the reference app's 12px bubbles and cards are drawn 14 (rounded-xl).",
+        "Dark secondary text is #acacac (reference app: white at 60%, about #a3a3a3) so shortcuts stay 4.5:1 on a hovered menu row (#303030 + 7.5% white)."
       ],
       "overrides": {
         "light": {
           "surface-1": "#ffffff",
-          "surface-2": "#f0ece0",
-          "surface-3": "#eae4d3",
-          "neutral-subtle": "#e5e0d6",
-          "selected": "#e5e0d6",
-          "on-surface": "#1a1a18",
-          "on-surface-subtle": "#5b5950",
-          "on-surface-subtlest": "#625f57",
-          "line": "#e5e0d6",
-          "line-input": "#8f897c",
-          "line-control": "#7d786d",
-          "on-surface-brand": "#9a4a2e",
-          "on-surface-brand-hover": "#7f3c25",
-          "disabled": "#ebe6da"
+          "surface-2": "#fafafa",
+          "surface-3": "#f3f3f3",
+          "surface-popover": "#ffffff",
+          "inverse": "#0b0b0b",
+          "on-inverse": "#ffffff",
+          "on-inverse-subtle": "#a4a4a4",
+          "neutral-subtle": "#f2f2f2",
+          "neutral-mark": "#e6e6e6",
+          "selected": "#e6e6e6",
+          "overlay-hover": "#0000000d",
+          "overlay-pressed": "#0000001a",
+          "on-surface": "#1a1a1a",
+          "on-surface-subtle": "#666666",
+          "on-surface-subtlest": "#666666",
+          "line": "#e0e0e0",
+          "line-input": "#8f8f8f",
+          "line-control": "#8f8f8f",
+          "disabled": "#f9f9f9",
+          "scrim": "#00000066",
+          "shadow-raised": "0 1px 2px 0 #0b0b0b0f, 0 2px 8px 0 #0b0b0b14",
+          "shadow-overlay": "0 8px 24px #0000001f, 0 2px 6px #00000014",
+          "shadow-modal": "0 4px 8px 0 #0b0b0b14, 0 12px 28px -2px #0b0b0b14",
+          "on-surface-mark": "#c6613f",
+          "shadow-float": "0 4px 20px 0 #00000013",
+          "on-disabled": "#999999"
         },
         "dark": {
-          "surface-1": "#1f1e1b",
-          "surface-2": "#2b2a27",
-          "surface-3": "#252420",
-          "neutral-subtle": "#393937",
-          "selected": "#393937",
-          "on-surface": "#eeeeee",
-          "on-surface-subtle": "#b8b4aa",
-          "on-surface-subtlest": "#a3a098",
-          "line": "#3d3a35",
-          "line-input": "#7a766d",
-          "line-control": "#8a8780",
-          "on-surface-brand": "#e5937a",
-          "on-surface-brand-hover": "#efad98",
-          "disabled": "#33312d"
+          "surface-1": "#191919",
+          "surface-2": "#1f1f1f",
+          "surface-3": "#252525",
+          "surface-popover": "#303030",
+          "inverse": "#303030",
+          "on-inverse": "#efefef",
+          "on-inverse-subtle": "#a4a4a4",
+          "neutral-subtle": "#333333",
+          "neutral-mark": "#303030",
+          "selected": "#333333",
+          "overlay-hover": "#ffffff13",
+          "overlay-pressed": "#ffffff26",
+          "on-surface": "#efefef",
+          "on-surface-subtle": "#acacac",
+          "on-surface-subtlest": "#acacac",
+          "line": "#353535",
+          "line-input": "#6e6e6e",
+          "line-control": "#6e6e6e",
+          "disabled": "#252525",
+          "scrim": "#00000080",
+          "shadow-raised": "0 1px 2px 0 #0b0b0b0f, 0 2px 8px 0 #0000003d",
+          "shadow-overlay": "0 8px 24px #00000052, 0 2px 6px #00000033",
+          "shadow-modal": "0 4px 8px 0 #0b0b0b14, 0 12px 28px -2px #0000003d",
+          "on-surface-mark": "#d97757",
+          "shadow-float": "0 4px 20px 0 #00000013",
+          "on-disabled": "#838383"
         }
       },
       "fonts": {
-        "sans": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif",
-        "heading": "ui-serif, Georgia, Cambria, \"Times New Roman\", serif",
-        "mono": "\"JetBrains Mono\", ui-monospace, SFMono-Regular, monospace"
+        "sans": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, Helvetica, Arial, sans-serif",
+        "heading": "ui-serif, Georgia, \"Times New Roman\", serif",
+        "mono": "ui-monospace, \"SF Mono\", Menlo, Consolas, monospace",
+        "reading": "ui-serif, Georgia, \"Times New Roman\", serif"
       }
     }
   },
@@ -353,6 +389,11 @@
         "light": "{steel.100}",
         "dark": "{steel.800}",
         "job": "Muted fill: skeleton, table header, kbd"
+      },
+      "surface-popover": {
+        "light": "{white}",
+        "dark": "{steel.950}",
+        "job": "Popover, menu, dropdown, message composer (a raised surface; equals surface-1 unless a theme lifts it)"
       },
       "inverse": {
         "light": "{steel.900}",
@@ -516,6 +557,11 @@
         "dark": "{system.accent-text-hover}",
         "job": "Hover of link"
       },
+      "on-surface-mark": {
+        "light": "{system.accent-mark}",
+        "dark": "{system.accent-mark}",
+        "job": "Decorative brand glyph without text: logo, greeting icon (3:1)"
+      },
       "on-surface-negative": {
         "light": "{crimson.700}",
         "dark": "{crimson.400}",
@@ -648,6 +694,10 @@
       "shadow-modal": {
         "light": "0 16px 48px -8px {ink.a16}",
         "dark": "0 16px 48px -8px {black}"
+      },
+      "shadow-float": {
+        "light": "0 4px 20px 0 {ink.a08}",
+        "dark": "0 4px 20px 0 {black}"
       }
     }
   },
@@ -660,6 +710,7 @@
           "surface-1",
           "surface-2",
           "surface-3",
+          "surface-popover",
           "selected",
           "neutral-subtle",
           "brand-subtle",
@@ -676,6 +727,7 @@
           "surface-1",
           "surface-2",
           "surface-3",
+          "surface-popover",
           "selected",
           "neutral-subtle"
         ]
@@ -685,7 +737,9 @@
         [
           "surface-1",
           "surface-2",
-          "surface-3"
+          "surface-3",
+          "surface-popover",
+          "selected"
         ]
       ],
       [
@@ -825,6 +879,10 @@
       [
         "chart-5",
         "surface-1"
+      ],
+      [
+        "on-surface-mark",
+        "surface-1"
       ]
     ]
   },
@@ -908,6 +966,12 @@
       "weight": 700,
       "family": "heading"
     },
+    "display-sm": {
+      "size": 32,
+      "lineHeight": 38,
+      "weight": 400,
+      "family": "heading"
+    },
     "heading-lg": {
       "size": 24,
       "lineHeight": 32,
@@ -933,8 +997,14 @@
       "family": "sans"
     },
     "reading": {
-      "size": 16,
-      "lineHeight": 26,
+      "size": 15,
+      "lineHeight": 21,
+      "weight": 400,
+      "family": "reading"
+    },
+    "message": {
+      "size": 15,
+      "lineHeight": 21,
       "weight": 400,
       "family": "sans"
     },
@@ -953,6 +1023,12 @@
     "caption": {
       "size": 12,
       "lineHeight": 16,
+      "weight": 400,
+      "family": "sans"
+    },
+    "footnote": {
+      "size": 13,
+      "lineHeight": 17,
       "weight": 400,
       "family": "sans"
     },

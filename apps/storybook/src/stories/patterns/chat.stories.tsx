@@ -16,38 +16,49 @@ function expectStyle(el: Element, expected: Record<string, string>, what: string
   });
 }
 
+const KIT = REFERENCE.kit;
+const strip = ({ $why: _, ...v }: Record<string, string>) => v;
+
 export const Conversation: StoryObj = {
-  globals: { theme: "reading", mode: "light", density: "comfortable" },
+  globals: { theme: "reading", mode: "light", density: "compact" },
   render: () => <ChatScreen history instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const thread = canvas.getByRole("log", { name: "Sohbet" });
     await expectStyle(thread.parentElement!, REFERENCE.page, "page background");
     await expectStyle(thread, REFERENCE.thread, "thread padding");
+    // kit-allow: DOM query selector, not a class
+    const sidebar = canvasElement.querySelector('[data-slot="sidebar"]')!;
+    await expectStyle(sidebar, REFERENCE.sidebar, "sidebar");
 
     // kit-allow: DOM query selector, not a class
     const messages = thread.querySelectorAll('[data-slot="chat-message"]');
     await expect(messages.length).toBe(4);
     for (const m of messages) await expectStyle(m, REFERENCE.column, "message column");
+    await expectStyle(messages[0], REFERENCE.userMessage, "user message spacing");
+    await expectStyle(messages[1], REFERENCE.assistantMessage, "assistant message spacing");
 
     // kit-allow: DOM query selector, not a class
     const bubble = messages[0].querySelector('[data-slot="chat-message-content"]')!;
     await expect(bubble).toHaveTextContent("Siparişim nerede?");
-    await expectStyle(bubble, REFERENCE.userBubble, "user bubble");
-    await expect(bubble.getBoundingClientRect().right).toBeCloseTo(messages[0].getBoundingClientRect().right, 0);
+    await expectStyle(bubble, { ...REFERENCE.userBubble, ...strip(KIT.userBubble) }, "user bubble");
+    await expect(bubble.getBoundingClientRect().right).toBeCloseTo(messages[0].getBoundingClientRect().right - 16, 0);
 
     // kit-allow: DOM query selector, not a class
     const reply = messages[1].querySelector('[data-slot="chat-message-content"]')!;
-    await expectStyle(reply, REFERENCE.assistantText, "assistant text");
+    await expectStyle(reply, { ...REFERENCE.assistantText, ...strip(KIT.assistantText) }, "assistant text");
     await expect(getComputedStyle(reply).fontFamily).toMatch(/^(ui-serif|Georgia)/);
 
     // kit-allow: DOM query selector, not a class
     const composer = canvasElement.querySelector('[data-slot="chat-composer"]')!;
     await expectStyle(composer, REFERENCE.composer, "composer");
-    for (const name of ["Dosya ekle", "Mesajı gönder"]) {
-      const r = canvas.getByRole("button", { name }).getBoundingClientRect();
-      await expect({ width: r.width, height: r.height }, name).toEqual(REFERENCE.iconButton);
-    }
+    await expect(composer.getBoundingClientRect().height).toBe(REFERENCE.composerHeight.inline);
+    await expectStyle(canvas.getByRole("textbox", { name: "Yanıtla" }), REFERENCE.composerInput, "composer text");
+    const send = canvas.getByRole("button", { name: "Mesajı gönder" }).getBoundingClientRect();
+    await expect({ width: send.width, height: send.height }, "send").toEqual(REFERENCE.iconButton);
+    const action = canvas.getAllByRole("button", { name: "Kopyala" })[0].getBoundingClientRect();
+    await expect({ width: action.width, height: action.height }, "message action").toEqual(REFERENCE.messageAction);
+    await expectStyle(canvas.getByRole("button", { name: /^Ara/ }), REFERENCE.navItem, "sidebar row");
     await expectStyle(canvas.getByRole("button", { name: "Kargoyu izle" }), REFERENCE.brand, "primary button fill");
 
     // A2UI surfaces render inside the replies.
@@ -59,7 +70,7 @@ export const Conversation: StoryObj = {
 
 export const Phone: StoryObj = {
   name: "Conversation (phone width)",
-  globals: { theme: "reading", mode: "light", density: "comfortable" },
+  globals: { theme: "reading", mode: "light", density: "compact" },
   parameters: { viewport: { defaultViewport: "mobile1" } },
   render: () => (
     <div className="w-96">
@@ -67,19 +78,24 @@ export const Phone: StoryObj = {
     </div>
   ),
   play: async ({ canvasElement }) => {
-    const box = within(canvasElement).getByRole("textbox", { name: "Size nasıl yardımcı olabilirim?" });
+    const box = within(canvasElement).getByRole("textbox", { name: "Yanıtla" });
     // One empty line: the box does not keep a height measured before it had its width.
-    await waitFor(() => expect(box.getBoundingClientRect().height).toBeLessThanOrEqual(28));
+    await waitFor(() => expect(box.getBoundingClientRect().height).toBeLessThanOrEqual(21));
   },
 };
 
 export const NewChat: StoryObj = {
   name: "New chat (dark)",
-  globals: { theme: "reading", mode: "dark" },
+  globals: { theme: "reading", mode: "dark", density: "compact" },
   render: () => <ChatScreen instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    await expect(canvas.getByRole("heading", { level: 1, name: "Günaydın, Şule" })).toBeVisible();
+    const heading = canvas.getByRole("heading", { level: 1, name: "Günaydın, Şule" });
+    await expect(heading).toBeVisible();
+    await expectStyle(heading, REFERENCE.greeting, "greeting");
+    // kit-allow: DOM query selector, not a class
+    const composer = canvasElement.querySelector('[data-slot="chat-composer"]')!;
+    await expect(composer.getBoundingClientRect().height).toBe(REFERENCE.composerHeight.stacked);
     await expect(canvas.getByRole("button", { name: "Mesajı gönder" })).toBeDisabled();
   },
 };

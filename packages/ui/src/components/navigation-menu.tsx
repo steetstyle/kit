@@ -60,7 +60,7 @@ export function NavigationMenuViewport({ className, ...props }: React.ComponentP
       <NavPrimitive.Viewport
         data-slot="navigation-menu-viewport"
         className={cn(
-          "origin-top-center relative mt-1.5 h-(--radix-navigation-menu-viewport-height) w-full overflow-hidden rounded-md bg-surface-1 text-on-surface shadow-overlay md:w-(--radix-navigation-menu-viewport-width)",
+          "origin-top-center relative mt-1.5 h-(--radix-navigation-menu-viewport-height) w-full overflow-hidden rounded-md bg-surface-popover text-on-surface shadow-overlay md:w-(--radix-navigation-menu-viewport-width)",
           "data-[state=open]:animate-in data-[state=open]:zoom-in-90 data-[state=closed]:animate-out data-[state=closed]:zoom-out-95",
           className,
         )}

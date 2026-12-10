@@ -79,7 +79,7 @@ export function SelectContent({ className, children, position = "popper", ...pro
         <TextClassContext.Provider value="text-on-surface">
           <SelectPrimitive.Content
             position={position}
-            className={cn("z-50 min-w-32 overflow-hidden rounded-md bg-surface-1 p-1 shadow-overlay", className)}
+            className={cn("z-50 min-w-32 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay", className)}
             {...props}
           >
             <SelectPrimitive.Viewport>

@@ -6,7 +6,7 @@ import type * as React from "react";
 import { cn } from "../lib/utils";
 
 const popup =
-  "z-50 min-w-40 overflow-hidden rounded-md bg-surface-1 p-1 text-on-surface shadow-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95";
+  "z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 text-on-surface shadow-overlay data-[state=open]:animate-in data-[state=open]:fade-in-0 data-[state=open]:zoom-in-95 data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=closed]:zoom-out-95";
 const item =
   "relative flex min-h-menu-item cursor-default items-center gap-2 rounded-sm px-2 text-body-md outline-none select-none data-[highlighted]:bg-overlay-hover data-[disabled]:pointer-events-none data-[disabled]:text-on-disabled [&_svg]:size-icon-md [&_svg]:shrink-0";
 

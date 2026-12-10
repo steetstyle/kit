@@ -415,11 +415,12 @@ function DateTimeNode({ node, ctx }: NodeProps) {
           <DatePicker
             id={dateId}
             locale={ctx.processor.options.locale}
+            className="min-w-0 flex-1"
             value={date}
             onValueChange={(d) => write(d ? `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}` : "", timePart.slice(0, 5))}
           />
         ) : null}
-        {enableTime ? <Input type="time" aria-label={title ? `${title}: time` : "Time"} value={timePart.slice(0, 5)} onChange={(e) => write(datePart, e.target.value)} className="w-32" /> : null}
+        {enableTime ? <Input type="time" aria-label={title ? `${title}: time` : "Time"} value={timePart.slice(0, 5)} onChange={(e) => write(datePart, e.target.value)} className="w-32 shrink-0" /> : null}
       </div>
     </div>
   );

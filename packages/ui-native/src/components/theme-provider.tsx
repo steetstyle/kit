@@ -54,7 +54,7 @@ export function ThemeProvider({ children, defaultTheme = tokenDefaultTheme, defa
 
   const fonts = React.useMemo<ResolvedFonts>(() => {
     const f = (tokens.themes as Record<string, { fonts?: Record<string, string> }>)[theme]?.fonts ?? {};
-    return { sans: resolveFontStack(f.sans, fontFamilies), heading: resolveFontStack(f.heading, fontFamilies), mono: resolveFontStack(f.mono, fontFamilies) };
+    return { sans: resolveFontStack(f.sans, fontFamilies), heading: resolveFontStack(f.heading, fontFamilies), mono: resolveFontStack(f.mono, fontFamilies), reading: resolveFontStack(f.reading ?? f.sans, fontFamilies) };
   }, [theme, fontFamilies]);
 
   return (

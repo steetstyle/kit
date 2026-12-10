@@ -19,7 +19,7 @@ export function PopoverContent({ className, align = "center", sideOffset = 4, ..
           <PopoverPrimitive.Content
             align={align}
             sideOffset={sideOffset}
-            className={cn("z-50 w-72 rounded-md bg-surface-1 p-4 shadow-overlay", className)}
+            className={cn("z-50 w-72 rounded-md bg-surface-popover p-4 shadow-overlay", className)}
             {...props}
           />
         </TextClassContext.Provider>
