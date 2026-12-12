@@ -9,13 +9,16 @@ import { TextClassContext } from "./text";
 cssInterop(HoverCardPrimitive.Content, { className: { target: "style" } });
 
 /** Preview card. On touch screens it opens with a press on the trigger; never keep information only here. */
+// On the web the overlay is a positioned layer in <body>: without a z-index it would sit under an open dialog (z-50).
+const ABOVE_DIALOGS = { zIndex: 50 };
+
 export const HoverCard = HoverCardPrimitive.Root;
 export const HoverCardTrigger = HoverCardPrimitive.Trigger;
 
 export function HoverCardContent({ className, align = "center", sideOffset = 4, ...props }: React.ComponentProps<typeof HoverCardPrimitive.Content>) {
   return (
     <HoverCardPrimitive.Portal>
-      <HoverCardPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : undefined}>
+      <HoverCardPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
           <HoverCardPrimitive.Content
             align={align}

@@ -11,6 +11,8 @@ import { ArtifactsPage, ExplorePage, PluginsPage, ProjectsPage, RecentsPage, Sch
 import { SearchDialog } from "./search-dialog";
 import { Thread } from "./thread";
 
+const CREATE_PROMPT = { doc: "Bir belge hazırla: ", slides: "Bir sunum hazırla: ", design: "Bir tasarım yap: " } as const;
+
 export interface AssistantAppProps extends DemoChatOptions {
   /** Greeting on the new-chat screen. */
   greeting?: string;
@@ -57,6 +59,16 @@ export function AssistantApp({ greeting = "Günaydın, Şule", initialPage, ...o
     chat.open(index);
     setConversation(index);
     setPage("chat");
+  };
+  const compose = (text: string) => {
+    chat.reset();
+    setConversation(undefined);
+    chat.send(text);
+    setPage("chat");
+  };
+  const create = (kind: "doc" | "slides" | "design") => {
+    newChat();
+    chat.setDraft(CREATE_PROMPT[kind]);
   };
   const send = (text: string) => {
     chat.send(text);
@@ -140,7 +152,15 @@ export function AssistantApp({ greeting = "Günaydın, Şule", initialPage, ...o
         </TopBar>
         {main}
       </SidebarInset>
-      <SearchDialog open={searchOpen} onOpenChange={setSearchOpen} onOpenConversation={openConversation} onNewChat={newChat} />
+      <SearchDialog
+        open={searchOpen}
+        onOpenChange={setSearchOpen}
+        onOpenConversation={openConversation}
+        onNewChat={newChat}
+        onNavigate={setPage}
+        onCreate={create}
+        onCompose={compose}
+      />
     </SidebarProvider>
   );
 }

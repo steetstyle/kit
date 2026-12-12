@@ -379,6 +379,40 @@ export const cases = [
     await page.getByText("Günlük özet").first().click(T);
     await visible(page.getByText("Kaldır", { exact: true }));
   } },
+  { id: "search palette: tabs, / filters, chips, result menu, new chat", covers: ["dialog", "dropdown-menu", "badge"], run: async ({ page }) => {
+    await openChat(page);
+    const open = async () => {
+      await page.getByRole("button", { name: "Kenar çubuğunu aç" }).click(T);
+      await page.getByRole("dialog").getByText("Ara", { exact: true }).click(T);
+      await visible(page.getByRole("tab", { name: "Tümü" }));
+    };
+    await open();
+    const box = page.getByRole("textbox", { name: "Ara", exact: true });
+    // Tabs narrow the list.
+    await page.getByRole("tab", { name: "Projeler" }).click(T);
+    await visible(text(page, "Kış kampanyası"));
+    await page.getByRole("tab", { name: "Kod" }).click(T);
+    await visible(text(page, "Sonuç bulunamadı"));
+    await text(page, "Tümünde ara").click(T);
+    // "/" lists the filters; Tarih → Bugün adds a chip that hides older chats.
+    await box.fill("/");
+    await visible(page.getByRole("button", { name: "Filtrele: Arşiv" }));
+    await page.getByRole("button", { name: "Filtrele: Tarih" }).click(T);
+    await eventually(async () => (await box.inputValue()) === "tarih:", "date values");
+    await page.getByRole("button", { name: "Bugün", exact: true }).click(T);
+    await visible(page.getByRole("button", { name: "Bugün filtresini kaldır" }));
+    await gone(page.getByRole("button", { name: "İade politikası", exact: true }));
+    await page.getByRole("button", { name: "Bugün filtresini kaldır" }).click(T);
+    // A query shows matches; the ⋯ menu pins a chat.
+    await box.fill("kahve");
+    await visible(page.getByRole("button", { name: "Kahve önerileri", exact: true }));
+    await page.getByRole("button", { name: "Kahve önerileri için işlemler" }).click(T);
+    await text(page, "Sabitle").click(T);
+    await visible(page.locator("svg[aria-label=Sabitlendi]"));
+    // The last row starts a new chat with what was typed.
+    await page.getByRole("button", { name: "“kahve” ile yeni sohbet" }).click(T);
+    await visible(text(page, "kahve"));
+  } },
   { id: "prompt box: + menu, / menu, attachment, pickers, voice mode", covers: ["chat", "dropdown-menu", "popover", "dialog"], run: async ({ page }) => {
     await openChat(page);
     const box = page.getByLabel("Mesajınızı yazın");

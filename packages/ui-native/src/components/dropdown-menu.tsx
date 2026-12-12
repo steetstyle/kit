@@ -23,7 +23,8 @@ export const DropdownMenuGroup = MenuPrimitive.Group;
 export const DropdownMenuSub = MenuPrimitive.Sub;
 export const DropdownMenuRadioGroup = MenuPrimitive.RadioGroup;
 
-const fullScreen = Platform.OS !== "web" ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 } : undefined;
+// On the web the overlay is a positioned layer in <body>: without a z-index it would sit under an open dialog (z-50).
+const fullScreen = Platform.OS !== "web" ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 } : { zIndex: 50 };
 // On the web the menu never runs past the window: Radix measures the room left and the menu scrolls inside it.
 const fitWindow = Platform.OS === "web" ? ({ maxHeight: "var(--radix-dropdown-menu-content-available-height)", overflowY: "auto" } as object) : undefined;
 const item = "relative min-h-menu-item flex-row items-center gap-2 rounded-sm px-2 active:bg-overlay-pressed web:hover:bg-overlay-hover";

@@ -139,9 +139,7 @@ export const Navigation: StoryObj = {
     await expect(await canvas.findByText("İade süresi kaç gün?")).toBeVisible();
     // ⌘K opens the search; picking a conversation opens it.
     await userEvent.keyboard("{Meta>}k{/Meta}");
-    const dialog = await screen.findByRole("dialog", {
-      name: "Sohbetlerde ara",
-    });
+    const dialog = await screen.findByRole("dialog", { name: "Ara" });
     await userEvent.type(within(dialog).getByRole("combobox"), "kahve");
     await userEvent.click(within(dialog).getByRole("option", { name: /Kahve önerileri/ }));
     await expect(await canvas.findByText("Sabahları ne içmeliyim?")).toBeVisible();

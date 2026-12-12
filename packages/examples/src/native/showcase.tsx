@@ -103,11 +103,13 @@ import {
   CarouselPrevious,
   Combobox,
   Command,
+  CommandDialog,
   CommandEmpty,
   CommandGroup,
   CommandInput,
   CommandItem,
   CommandList,
+  CommandShortcut,
   DatePicker,
   Drawer,
   DrawerClose,
@@ -508,6 +510,7 @@ function FormExtras() {
   const [date, setDate] = React.useState<Date | undefined>(new Date(2026, 11, 10));
   const [range, setRange] = React.useState<DateRange | undefined>({ from: new Date(2026, 11, 14), to: new Date(2026, 11, 18) });
   const [code, setCode] = React.useState("");
+  const [palette, setPalette] = React.useState(false);
   return (
     <Card>
       <CardHeader>
@@ -535,6 +538,25 @@ function FormExtras() {
             </CommandGroup>
           </CommandList>
         </Command>
+        <Button variant="outline" className="self-start" onPress={() => setPalette(true)}>
+          <Text>Komut paletini aç</Text>
+        </Button>
+        <CommandDialog open={palette} onOpenChange={setPalette} title="Komut paleti" description="Bir komut arayın ve çalıştırın">
+          <CommandInput placeholder="Komut ara…" />
+          <CommandList>
+            <CommandEmpty>Sonuç yok.</CommandEmpty>
+            <CommandGroup heading="Siparişler">
+              <CommandItem value="Yeni sipariş" onSelect={() => setPalette(false)}>
+                <Text className="flex-1">Yeni sipariş</Text>
+                <CommandShortcut>⌘N</CommandShortcut>
+              </CommandItem>
+              <CommandItem value="Siparişleri dışa aktar" onSelect={() => setPalette(false)}>
+                <Text className="flex-1">Siparişleri dışa aktar</Text>
+                <CommandShortcut>⇧⌘E</CommandShortcut>
+              </CommandItem>
+            </CommandGroup>
+          </CommandList>
+        </CommandDialog>
         <Field label="Doğrulama kodu" description="SMS ile gelen 6 haneli kod.">
           <InputOTP maxLength={6} value={code} onChange={setCode} pattern={REGEXP_ONLY_DIGITS}>
             <InputOTPGroup>

@@ -8,9 +8,12 @@ export const TEXT_STYLES = ["display", "display-sm", "heading-lg", "heading-md",
 export const SHADOWS = ["raised", "overlay", "modal", "float"] as const;
 // Icon and control sizes are tokens too, so "[&>svg]:size-icon-lg" replaces a component's "[&>svg]:size-icon-md".
 const SIZES = ["icon-sm", "icon-md", "icon-lg", "icon-xl", "control-xs", "control-sm", "control-md", "control-lg", "control-xl"];
+// Density spacings, so "p-0" replaces a component's "p-inset-dialog" and "gap-0" its "gap-stack-form".
+const SPACINGS = ["inset-card", "inset-control", "inset-dialog", "stack-form", "stack-page"];
 
 const twMerge = extendTailwindMerge({
   extend: {
+    theme: { spacing: SPACINGS },
     classGroups: {
       "font-size": [{ text: [...TEXT_STYLES] }],
       shadow: [{ shadow: [...SHADOWS] }],

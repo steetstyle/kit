@@ -21,6 +21,9 @@ cssInterop(SelectPrimitive.ItemIndicator, { className: { target: "style" } });
 cssInterop(SelectPrimitive.Label, { className: { target: "style" } });
 cssInterop(SelectPrimitive.Separator, { className: { target: "style" } });
 
+// On the web the overlay is a positioned layer in <body>: without a z-index it would sit under an open dialog (z-50).
+const ABOVE_DIALOGS = { zIndex: 50 };
+
 export type SelectOption = SelectPrimitive.Option;
 
 /** What Field gives its control. Select has no view of its own, so SelectTrigger receives these. */
@@ -75,7 +78,7 @@ export function SelectTrigger({ className, children, size = "md", ...props }: Re
 export function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
     <SelectPrimitive.Portal>
-      <SelectPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : undefined}>
+      <SelectPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-on-surface">
           <SelectPrimitive.Content
             position={position}

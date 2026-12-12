@@ -75,6 +75,8 @@ export const TASK_TEMPLATES: TaskTemplate[] = [
 export interface Recent {
   title: string;
   when: string;
+  /** Age in days, for the search date filter. */
+  days: number;
   /** Index into CONVERSATIONS in chat-demo. */
   conversation: number;
   archived?: boolean;
@@ -82,12 +84,12 @@ export interface Recent {
 }
 
 export const RECENTS: Recent[] = [
-  { title: "Sipariş 1042 kargo durumu", when: "Şimdi", conversation: 0 },
-  { title: "Cumartesi masa rezervasyonu", when: "2 saat önce", conversation: 1 },
-  { title: "İade politikası", when: "Dün", conversation: 2, shared: true },
-  { title: "Kahve önerileri", when: "3 gün önce", conversation: 3 },
-  { title: "Fatura adresi değişikliği", when: "22 Kas", conversation: 4 },
-  { title: "Şubat stok sayımı", when: "12 Kas", conversation: 4, archived: true },
+  { title: "Sipariş 1042 kargo durumu", when: "Şimdi", days: 0, conversation: 0 },
+  { title: "Cumartesi masa rezervasyonu", when: "2 saat önce", days: 0, conversation: 1 },
+  { title: "İade politikası", when: "Dün", days: 1, conversation: 2, shared: true },
+  { title: "Kahve önerileri", when: "3 gün önce", days: 3, conversation: 3 },
+  { title: "Fatura adresi değişikliği", when: "22 Kas", days: 20, conversation: 4 },
+  { title: "Şubat stok sayımı", when: "12 Kas", days: 30, conversation: 4, archived: true },
 ];
 
 export interface Plugin {

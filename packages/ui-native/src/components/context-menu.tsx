@@ -19,7 +19,8 @@ export const ContextMenu = MenuPrimitive.Root;
 export const ContextMenuTrigger = MenuPrimitive.Trigger;
 export const ContextMenuGroup = MenuPrimitive.Group;
 
-const fullScreen = Platform.OS !== "web" ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 } : undefined;
+// On the web the overlay is a positioned layer in <body>: without a z-index it would sit under an open dialog (z-50).
+const fullScreen = Platform.OS !== "web" ? { position: "absolute" as const, top: 0, right: 0, bottom: 0, left: 0 } : { zIndex: 50 };
 const item = "relative min-h-menu-item flex-row items-center gap-2 rounded-sm px-2 active:bg-overlay-pressed web:hover:bg-overlay-hover";
 
 export function ContextMenuContent({ className, ...props }: React.ComponentProps<typeof MenuPrimitive.Content>) {

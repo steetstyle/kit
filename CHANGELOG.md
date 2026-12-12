@@ -4,6 +4,16 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **Search palette (⌘K) as in the reference app** (web and native, `SearchDialog` in `@kit/examples/web` and `/native`; the assistant app and `Patterns/Search palette` use it):
+  - **Tabs:** Tümü, Çıktılar (a thumbnail grid), Sohbetler, Kod, Projeler, Zamanlanmış. ← → switch them while the box is empty.
+  - **Recents and actions:** recent chats and artifacts, then Yeni sohbet, Yeni belge, Yeni sunum and Yeni tasarım.
+  - **"/" filters:** Sahip, Tarih, Tür, Arşiv and İşlemler. "tarih:" lists a filter's values; a picked value becomes a chip in the box, and Backspace in an empty box removes it. "Sonuç bulunamadı" offers "Tümünde ara".
+  - **Results:** matched letters are bold, the date is on the right, and typing a type's name ("proje") offers it as a filter.
+  - **Menu per result:** ⌥↵ or ⋯ opens Aç, Yeni sekmede aç, Sabitle, Okunmadı olarak işaretle, Yeniden adlandır, Sil. Number keys 1–6 pick an item.
+  - **Tab** turns the box into a new message: Enter sends it as a new chat. On touch screens, a row under the results does the same.
+  - The dialog is now named "Ara" (was "Sohbetlerde ara").
+- Fix: `cn` now knows the density spacings (`inset-*`, `stack-*`), so `p-0` or `gap-0` passed to a component replaces its `p-inset-dialog` or `gap-stack-form` instead of keeping both. Before, `CommandDialog` kept the dialog padding.
+- Fix (native, web only): menus, selects, popovers and hover cards opened from inside a dialog showed under the dialog's scrim and could not be pressed.
 - **Prompt box: every tool works, as in the reference app** (web and native, `PromptBox` in `@kit/examples/web` and `/native`; the assistant app and `Patterns/Prompt box` use it):
   - **+ menu:** Yükle (⌘U opens the file dialog; files show as chips that can be removed), Çıktılarınız, Tasarım sistemi ›, Eklentiler › (a skill puts `/skill ` in the box), Cihazlar › (where tasks run), Araştırma (shown as a chip next to +) and Bellek, which leaves the menu open.
   - **Dictation:** the mic listens and adds what it heard to the box. Its menu shows the microphone level and sets the language.
