@@ -1,9 +1,17 @@
 import {
   Badge,
   Button,
+  Checkbox,
+  cn,
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   Empty,
   EmptyContent,
@@ -37,6 +45,8 @@ import {
   ToggleGroupItem,
 } from "@kit/ui";
 import {
+  ArchiveIcon,
+  ArchiveRestoreIcon,
   ArrowDownUpIcon,
   ArrowRightIcon,
   BadgeCheckIcon,
@@ -51,8 +61,10 @@ import {
   EllipsisIcon,
   FileTextIcon,
   FolderIcon,
+  FolderInputIcon,
   FolderPlusIcon,
   InboxIcon,
+  LayoutGridIcon,
   LightbulbIcon,
   ListFilterIcon,
   ListIcon,
@@ -62,6 +74,7 @@ import {
   MessageSquareIcon,
   NotebookIcon,
   PaletteIcon,
+  PinIcon,
   PlusIcon,
   PresentationIcon,
   SearchIcon,
@@ -72,16 +85,45 @@ import {
   SunIcon,
   TableIcon,
   TimerIcon,
+  Trash2Icon,
+  XIcon,
   type LucideIcon,
 } from "lucide-react";
 import * as React from "react";
-import { ARTIFACT_KINDS, ARTIFACTS, PLUGINS, PROJECTS, RECENTS, TASK_TEMPLATES, type Plugin, type TaskTemplate } from "../../shared/assistant-demo";
+import { ARTIFACT_KINDS, ARTIFACTS, PLUGINS, PROJECTS, RECENTS, TASK_TEMPLATES, type Plugin, type Project, type Recent, type TaskTemplate } from "../../shared/assistant-demo";
+import {
+  ARTIFACT_DATES,
+  ARTIFACT_OWNERS,
+  ARTIFACT_SHARING,
+  ARTIFACT_SORTS,
+  artifactFilterCount,
+  DEFAULT_ARTIFACT_FILTERS,
+  DEFAULT_TASK_FILTERS,
+  describeTask,
+  listArtifacts,
+  listProjects,
+  listRecents,
+  listTasks,
+  matchesQuery,
+  openedLabel,
+  PROJECT_SORTS,
+  TASK_SORTS,
+  TASK_SOURCES,
+  TASK_STATUS_LABEL,
+  TASK_STATUSES,
+  taskFromTemplate,
+  type ArtifactFilters,
+  type ProjectSort,
+  type ScheduledTask,
+  type TaskFilters,
+} from "../../shared/list-demo";
 import { ArtifactCard } from "./artifact-card";
+import { ScheduledTaskDialog } from "./scheduled-task-dialog";
 
 /** A 28px ghost icon button with a label for screen readers. */
-function IconAction({ label, icon: Icon, onClick }: { label: string; icon: LucideIcon; onClick?: () => void }) {
+function IconAction({ label, icon: Icon, pressed, className, ...props }: { label: string; icon: LucideIcon; pressed?: boolean } & React.ComponentProps<typeof Button>) {
   return (
-    <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
+    <Button variant="ghost" size="icon-sm" aria-label={label} aria-pressed={pressed} className={cn(pressed && "bg-overlay-pressed", className)} {...props}>
       <Icon />
     </Button>
   );
@@ -96,25 +138,118 @@ function IconTile({ icon: Icon }: { icon: LucideIcon }) {
   );
 }
 
+/** The search icon of a list page; it opens into a box ("Görevlerde ara…"). Escape or × clears and closes it. */
+function PageSearch({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
+  const [open, setOpen] = React.useState(!!value);
+  if (!open) return <IconAction label={label} icon={SearchIcon} onClick={() => setOpen(true)} />;
+  const close = () => {
+    onChange("");
+    setOpen(false);
+  };
+  return (
+    <InputGroup className="h-control-sm w-60">
+      <InputGroupAddon>
+        <SearchIcon />
+      </InputGroupAddon>
+      <InputGroupInput
+        autoFocus
+        type="search"
+        aria-label={label}
+        placeholder={`${label}…`}
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") {
+            e.preventDefault();
+            close();
+          }
+        }}
+        onBlur={() => !value && setOpen(false)}
+      />
+      <InputGroupAddon>
+        <Button variant="ghost" size="icon-xs" aria-label="Aramayı kapat" onMouseDown={(e) => e.preventDefault()} onClick={close}>
+          <XIcon />
+        </Button>
+      </InputGroupAddon>
+    </InputGroup>
+  );
+}
+
+/** A radio item with the check on the right, as in the reference app's filter and sort menus. */
+function RadioRow({ checked, onSelect, children }: { checked: boolean; onSelect: () => void; children: React.ReactNode }) {
+  return (
+    <DropdownMenuItem role="menuitemradio" aria-checked={checked} onSelect={onSelect}>
+      <span className="flex-1">{children}</span>
+      {checked ? <CheckIcon className="text-on-surface-brand" /> : null}
+    </DropdownMenuItem>
+  );
+}
+
+/** A toggle item that keeps the menu open. */
+function ToggleRow({ checked, onChange, children }: { checked: boolean; onChange: (v: boolean) => void; children: React.ReactNode }) {
+  return (
+    <DropdownMenuItem
+      role="menuitemcheckbox"
+      aria-checked={checked}
+      onSelect={(e) => {
+        e.preventDefault();
+        onChange(!checked);
+      }}
+    >
+      <span className="flex flex-1 flex-col">{children}</span>
+      {checked ? <CheckIcon className="text-on-surface-brand" /> : null}
+    </DropdownMenuItem>
+  );
+}
+
+function NoMatches({ onClear }: { onClear: () => void }) {
+  return (
+    <Empty className="mt-8">
+      <EmptyHeader>
+        <EmptyTitle>Sonuç yok</EmptyTitle>
+        <EmptyDescription>Aramanızı ya da filtreleri değiştirin.</EmptyDescription>
+      </EmptyHeader>
+      <EmptyContent>
+        <Button variant="secondary" size="sm" onClick={onClear}>
+          Filtreleri temizle
+        </Button>
+      </EmptyContent>
+    </Empty>
+  );
+}
+
 export function ProjectsPage({ onNewChat }: { onNewChat: () => void }) {
-  const [projects, setProjects] = React.useState(PROJECTS);
+  const [projects, setProjects] = React.useState<Project[]>(PROJECTS);
+  const [query, setQuery] = React.useState("");
+  const [sort, setSort] = React.useState<ProjectSort>("updated");
+  const [grouped, setGrouped] = React.useState(false);
   const add = () =>
-    setProjects((p) => [
-      {
-        id: `p${Date.now()}`,
-        name: "Adsız proje",
-        description: "Açıklama ekleyin",
-        updated: "Şimdi",
-      },
-      ...p,
-    ]);
+    setProjects((p) => [{ id: `p${Date.now()}`, name: "Adsız proje", description: "Açıklama ekleyin", updated: "Şimdi", days: 0, createdDays: 0, kind: "chat" }, ...p]);
+  const groups = listProjects(projects, query, sort, grouped);
   return (
     <Page>
       <PageHeader>
         <PageTitle>Projeler</PageTitle>
         <PageActions>
-          <IconAction label="Projelerde ara" icon={SearchIcon} />
-          <IconAction label="Projeleri sırala" icon={ArrowDownUpIcon} />
+          <PageSearch label="Projelerde ara" value={query} onChange={setQuery} />
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon-sm" aria-label="Projeleri sırala">
+                <ArrowDownUpIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-52">
+              {PROJECT_SORTS.map((s) => (
+                <RadioRow key={s.id} checked={sort === s.id} onSelect={() => setSort(s.id)}>
+                  {s.label}
+                </RadioRow>
+              ))}
+              <DropdownMenuSeparator />
+              <ToggleRow checked={grouped} onChange={setGrouped}>
+                Türe göre grupla
+              </ToggleRow>
+            </DropdownMenuContent>
+          </DropdownMenu>
           <Button size="sm" className="ml-2" onClick={add}>
             Yeni proje
           </Button>
@@ -135,23 +270,32 @@ export function ProjectsPage({ onNewChat }: { onNewChat: () => void }) {
             </Button>
           </EmptyContent>
         </Empty>
+      ) : groups.every((g) => !g.projects.length) ? (
+        <NoMatches onClear={() => setQuery("")} />
       ) : (
-        <PageSection aria-label="Projeler">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {projects.map((p) => (
-              <Item key={p.id} variant="outline" asChild className="flex-col items-start gap-6 rounded-xl p-4">
-                <button type="button" onClick={onNewChat}>
-                  <FolderIcon className="size-icon-lg text-on-surface-subtle" />
-                  <ItemContent className="w-full">
-                    <ItemTitle>{p.name}</ItemTitle>
-                    <ItemDescription className="line-clamp-2">{p.description}</ItemDescription>
-                    <span className="mt-2 text-caption text-on-surface-subtle">Güncellendi: {p.updated}</span>
-                  </ItemContent>
-                </button>
-              </Item>
-            ))}
-          </div>
-        </PageSection>
+        groups.map((g) => (
+          <PageSection key={g.heading ?? "all"} aria-label={g.heading ?? "Projeler"}>
+            {g.heading ? (
+              <PageSectionTitle variant="label" className="mb-3">
+                {g.heading}
+              </PageSectionTitle>
+            ) : null}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+              {g.projects.map((p) => (
+                <Item key={p.id} variant="outline" asChild className="flex-col items-start gap-6 rounded-xl p-4">
+                  <button type="button" onClick={onNewChat}>
+                    {p.kind === "code" ? <CodeIcon className="size-icon-lg text-on-surface-subtle" /> : <FolderIcon className="size-icon-lg text-on-surface-subtle" />}
+                    <ItemContent className="w-full">
+                      <ItemTitle>{p.name}</ItemTitle>
+                      <ItemDescription className="line-clamp-2">{p.description}</ItemDescription>
+                      <span className="mt-2 text-caption text-on-surface-subtle">Güncellendi: {p.updated}</span>
+                    </ItemContent>
+                  </button>
+                </Item>
+              ))}
+            </div>
+          </PageSection>
+        ))
       )}
     </Page>
   );
@@ -166,15 +310,35 @@ const KIND_ICON: Record<string, LucideIcon> = {
   board: ShapesIcon,
 };
 
+/** A filter with a sub-menu of choices; its current value shows on the right, as in the reference app. */
+function FilterSub({ label, value, children }: { label: string; value: string; children: React.ReactNode }) {
+  return (
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <span className="flex-1">{label}</span>
+        <span className="text-caption text-on-surface-subtle">{value}</span>
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent className="w-48">{children}</DropdownMenuSubContent>
+    </DropdownMenuSub>
+  );
+}
+
 export function ArtifactsPage() {
-  const [tab, setTab] = React.useState("all");
-  const list = tab === "shared" ? [] : ARTIFACTS;
+  const [tab, setTab] = React.useState<"all" | "mine" | "shared">("all");
+  const [query, setQuery] = React.useState("");
+  const [filters, setFilters] = React.useState<ArtifactFilters>(DEFAULT_ARTIFACT_FILTERS);
+  const [view, setView] = React.useState<"grid" | "list">("grid");
+  const set = (patch: Partial<ArtifactFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const list = listArtifacts(ARTIFACTS, tab, query, filters);
+  const count = artifactFilterCount(filters);
+  const typeLabel = filters.types.length === 0 ? "Hepsi" : filters.types.length === 1 ? ARTIFACT_KINDS.find((k) => k.id === filters.types[0])!.label : `${filters.types.length} tür`;
+  const narrowed = !!query.trim() || count > 0;
   return (
     <Page>
       <PageHeader>
         <PageTitle>Çıktılar</PageTitle>
       </PageHeader>
-      <Tabs value={tab} onValueChange={setTab} className="gap-0">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="gap-0">
         <PageToolbar>
           <TabsList variant="line" aria-label="Çıktı listesi" className="-ml-3">
             <TabsTrigger value="all">Tümü</TabsTrigger>
@@ -182,9 +346,73 @@ export function ArtifactsPage() {
             <TabsTrigger value="shared">Seninle paylaşılan</TabsTrigger>
           </TabsList>
           <PageActions>
-            <IconAction label="Çıktılarda ara" icon={SearchIcon} />
-            <IconAction label="Süz ve sırala" icon={ListFilterIcon} />
-            <IconAction label="Liste görünümü" icon={ListIcon} />
+            <PageSearch label="Çıktılarda ara" value={query} onChange={setQuery} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="ghost" size={count ? "sm" : "icon-sm"} aria-label={count ? `Süz ve sırala, ${count} filtre` : "Süz ve sırala"}>
+                  <ListFilterIcon />
+                  {count ? <span className="text-caption">{count}</span> : null}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-60">
+                <FilterSub label="Sırala" value={ARTIFACT_SORTS.find((s) => s.id === filters.sort)!.label}>
+                  {ARTIFACT_SORTS.map((s) => (
+                    <RadioRow key={s.id} checked={filters.sort === s.id} onSelect={() => set({ sort: s.id })}>
+                      {s.label}
+                    </RadioRow>
+                  ))}
+                </FilterSub>
+                <DropdownMenuSeparator />
+                <FilterSub label="Sahip" value={ARTIFACT_OWNERS.find((s) => s.id === filters.owner)!.label}>
+                  {ARTIFACT_OWNERS.map((s) => (
+                    <RadioRow key={s.id} checked={filters.owner === s.id} onSelect={() => set({ owner: s.id })}>
+                      {s.label}
+                    </RadioRow>
+                  ))}
+                </FilterSub>
+                <FilterSub label="Tür" value={typeLabel}>
+                  {ARTIFACT_KINDS.map((k) => (
+                    <DropdownMenuCheckboxItem
+                      key={k.id}
+                      checked={filters.types.includes(k.id)}
+                      onSelect={(e) => e.preventDefault()}
+                      onCheckedChange={(on) => set({ types: on ? [...filters.types, k.id] : filters.types.filter((t) => t !== k.id) })}
+                    >
+                      {k.label}
+                    </DropdownMenuCheckboxItem>
+                  ))}
+                </FilterSub>
+                <FilterSub label="Açılma tarihi" value={ARTIFACT_DATES.find((s) => s.id === filters.date)!.label}>
+                  {ARTIFACT_DATES.map((s) => (
+                    <RadioRow key={s.id} checked={filters.date === s.id} onSelect={() => set({ date: s.id })}>
+                      {s.label}
+                    </RadioRow>
+                  ))}
+                </FilterSub>
+                <FilterSub label="Paylaşım" value={ARTIFACT_SHARING.find((s) => s.id === filters.sharing)!.label}>
+                  {ARTIFACT_SHARING.map((s) => (
+                    <RadioRow key={s.id} checked={filters.sharing === s.id} onSelect={() => set({ sharing: s.id })}>
+                      {s.label}
+                    </RadioRow>
+                  ))}
+                </FilterSub>
+                <DropdownMenuSeparator />
+                <ToggleRow checked={filters.pinned} onChange={(pinned) => set({ pinned })}>
+                  Sabitlenenler
+                </ToggleRow>
+                {count ? (
+                  <>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem onSelect={() => setFilters({ ...DEFAULT_ARTIFACT_FILTERS, sort: filters.sort })}>Filtreleri temizle</DropdownMenuItem>
+                  </>
+                ) : null}
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <IconAction
+              label={view === "grid" ? "Liste görünümü" : "Izgara görünümü"}
+              icon={view === "grid" ? ListIcon : LayoutGridIcon}
+              onClick={() => setView((v) => (v === "grid" ? "list" : "grid"))}
+            />
             <IconAction label="Yeni çıktı" icon={PlusIcon} />
           </PageActions>
         </PageToolbar>
@@ -209,12 +437,43 @@ export function ArtifactsPage() {
         </PageSection>
         <TabsContent value={tab}>
           <PageSection aria-label="Çıktılar">
-            {list.length ? (
+            {list.length && view === "grid" ? (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {list.map((a) => (
                   <ArtifactCard key={a.id} artifact={a} />
                 ))}
               </div>
+            ) : list.length ? (
+              <ul className="-mx-3 flex flex-col" aria-label="Çıktı listesi">
+                {list.map((a) => {
+                  const Icon = KIND_ICON[a.kind] ?? FileTextIcon;
+                  return (
+                    <li key={a.id} className="relative">
+                      <Item asChild size="sm" className="rounded-md px-3 pr-12">
+                        <button type="button">
+                          <ItemMedia className="size-control-sm rounded-sm bg-surface-3 [&_svg]:size-icon-sm">
+                            <Icon />
+                          </ItemMedia>
+                          <ItemContent>
+                            <ItemTitle className="font-normal">{a.title}</ItemTitle>
+                          </ItemContent>
+                          <span className="text-caption text-on-surface-subtle">{openedLabel(a)}</span>
+                        </button>
+                      </Item>
+                      <Button variant="ghost" size="icon-sm" aria-label={`${a.title} için seçenekler`} className="absolute top-1/2 right-3 -translate-y-1/2">
+                        <EllipsisIcon />
+                      </Button>
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : narrowed ? (
+              <NoMatches
+                onClear={() => {
+                  setQuery("");
+                  setFilters(DEFAULT_ARTIFACT_FILTERS);
+                }}
+              />
             ) : (
               <Empty>
                 <EmptyHeader>
@@ -239,16 +498,29 @@ const TASK_ICON: Record<TaskTemplate["icon"], LucideIcon> = {
   binoculars: BinocularsIcon,
 };
 
+/** Tasks Kit set up itself (in team chat and in code); hidden unless the filter shows them. */
+const KIT_TASKS: ScheduledTask[] = [
+  { ...taskFromTemplate(TASK_TEMPLATES[3]!), id: "kit-weekly", source: "team", byKit: true, status: "active", nextRunIn: 4 * 24 * 60 },
+  { ...taskFromTemplate(TASK_TEMPLATES[5]!), id: "kit-monitor", source: "code", byKit: true, status: "paused", nextRunIn: 30 },
+];
+
 export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
-  const [tasks, setTasks] = React.useState<TaskTemplate[]>([]);
+  const [tasks, setTasks] = React.useState<ScheduledTask[]>(KIT_TASKS);
   const [tab, setTab] = React.useState("mine");
+  const [query, setQuery] = React.useState("");
+  const [filters, setFilters] = React.useState<TaskFilters>(DEFAULT_TASK_FILTERS);
+  const [manual, setManual] = React.useState(false);
+  const set = (patch: Partial<TaskFilters>) => setFilters((f) => ({ ...f, ...patch }));
+  const shown = listTasks(tasks, query, filters);
+  const filtered = filters.source !== "all" || filters.status !== "all" || filters.showByKit;
+  const addTemplate = (t: TaskTemplate) => setTasks((list) => (list.some((x) => x.id === `task-${t.id}`) ? list : [...list, taskFromTemplate(t)]));
   const templates = (
     <div className="grid grid-cols-1 gap-x-6 gap-y-4 md:grid-cols-2">
-      {TASK_TEMPLATES.map((t) => {
+      {TASK_TEMPLATES.filter((t) => tab !== "templates" || matchesQuery(`${t.title} ${t.description}`, query)).map((t) => {
         const Icon = TASK_ICON[t.icon];
         return (
           <Item key={t.id} asChild size="sm" className="items-start">
-            <button type="button" onClick={() => setTasks((list) => (list.some((x) => x.id === t.id) ? list : [...list, t]))}>
+            <button type="button" onClick={() => addTemplate(t)}>
               <IconTile icon={Icon} />
               <ItemContent>
                 <ItemTitle>{t.title}</ItemTitle>
@@ -276,9 +548,48 @@ export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
             <TabsTrigger value="templates">Şablonlar</TabsTrigger>
           </TabsList>
           <PageActions>
-            <IconAction label="Görevlerde ara" icon={SearchIcon} />
-            <IconAction label="Görevleri süz" icon={ListFilterIcon} />
-            <IconAction label="Görevleri sırala" icon={ArrowDownUpIcon} />
+            <PageSearch label="Görevlerde ara" value={query} onChange={setQuery} />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconAction label="Görevleri süz" icon={ListFilterIcon} pressed={filtered} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Kaynak</DropdownMenuLabel>
+                {TASK_SOURCES.map((s) => (
+                  <RadioRow key={s.id} checked={filters.source === s.id} onSelect={() => set({ source: s.id })}>
+                    {s.label}
+                  </RadioRow>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>Durum</DropdownMenuLabel>
+                {TASK_STATUSES.map((s) => (
+                  <RadioRow key={s.id} checked={filters.status === s.id} onSelect={() => set({ status: s.id })}>
+                    {s.label}
+                  </RadioRow>
+                ))}
+                <DropdownMenuSeparator />
+                <ToggleRow checked={filters.showByKit} onChange={(showByKit) => set({ showByKit })}>
+                  Kit'in kurduğu görevleri göster
+                  <span className="text-caption text-on-surface-subtle">Ekip sohbetinde, bir projede ya da kodda</span>
+                </ToggleRow>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <IconAction label="Görevleri sırala" icon={ArrowDownUpIcon} />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                {TASK_SORTS.map((s) => (
+                  <RadioRow key={s.id} checked={filters.sort === s.id} onSelect={() => set({ sort: s.id })}>
+                    {s.label}
+                  </RadioRow>
+                ))}
+                <DropdownMenuSeparator />
+                <ToggleRow checked={filters.includeCompleted} onChange={(includeCompleted) => set({ includeCompleted })}>
+                  Tamamlananları dahil et
+                </ToggleRow>
+              </DropdownMenuContent>
+            </DropdownMenu>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button size="sm" className="ml-2">
@@ -286,12 +597,13 @@ export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
                   <ChevronDownIcon />
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
+              {/* Opening the dialog from the menu: the menu must not take focus back to its trigger, or the first keys go there. */}
+              <DropdownMenuContent align="end" onCloseAutoFocus={(e) => manual && e.preventDefault()}>
                 <DropdownMenuItem onSelect={onNewChat}>
                   <MessageCircleIcon />
-                  Sohbetle oluştur
+                  Kit ile oluştur
                 </DropdownMenuItem>
-                <DropdownMenuItem onSelect={() => setTab("templates")}>
+                <DropdownMenuItem onSelect={() => setManual(true)}>
                   <SettingsIcon />
                   Elle kur
                 </DropdownMenuItem>
@@ -300,7 +612,14 @@ export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
           </PageActions>
         </PageToolbar>
         <TabsContent value="mine">
-          {tasks.length === 0 ? (
+          {shown.length === 0 && (query.trim() || filtered) ? (
+            <NoMatches
+              onClear={() => {
+                setQuery("");
+                setFilters(DEFAULT_TASK_FILTERS);
+              }}
+            />
+          ) : shown.length === 0 ? (
             <Empty className="mt-8">
               <EmptyHeader>
                 <EmptyMedia>
@@ -309,24 +628,39 @@ export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
                 <EmptyDescription>Henüz zamanlanmış görev yok.</EmptyDescription>
               </EmptyHeader>
               <EmptyContent>
-                <Button variant="secondary" size="sm" onClick={() => setTab("templates")}>
+                <Button variant="secondary" size="sm" onClick={() => setManual(true)}>
                   Elle kur
                 </Button>
               </EmptyContent>
             </Empty>
           ) : (
             <PageSection aria-label="Görevlerin">
-              {tasks.map((t) => (
+              {shown.map((t) => (
                 <Item key={t.id} variant="outline" size="sm" className="rounded-lg">
                   <IconTile icon={TASK_ICON[t.icon]} />
                   <ItemContent>
-                    <ItemTitle>{t.title}</ItemTitle>
-                    <ItemDescription>{t.schedule}</ItemDescription>
+                    <ItemTitle>
+                      {t.title}
+                      {t.status !== "active" ? <Badge tone="warning">{TASK_STATUS_LABEL[t.status]}</Badge> : null}
+                    </ItemTitle>
+                    <ItemDescription>{describeTask(t)}</ItemDescription>
                   </ItemContent>
                   <ItemActions>
-                    <Button variant="ghost" size="sm" onClick={() => setTasks((list) => list.filter((x) => x.id !== t.id))}>
-                      Kaldır
-                    </Button>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" aria-label={`${t.title} için seçenekler`}>
+                          <EllipsisIcon />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => setTasks((list) => list.map((x) => (x.id === t.id ? { ...x, status: x.status === "paused" ? "active" : "paused" } : x)))}>
+                          {t.status === "paused" ? "Sürdür" : "Duraklat"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onSelect={() => setTasks((list) => list.filter((x) => x.id !== t.id))}>
+                          Kaldır
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </ItemActions>
                 </Item>
               ))}
@@ -339,69 +673,138 @@ export function ScheduledPage({ onNewChat }: { onNewChat: () => void }) {
           <PageSection>{templates}</PageSection>
         </TabsContent>
       </Tabs>
+      <ScheduledTaskDialog open={manual} onOpenChange={setManual} onCreate={(t) => setTasks((list) => [...list, t])} onSetUpWithKit={onNewChat} />
     </Page>
   );
 }
 
 export function RecentsPage({ onOpenConversation, onNewChat }: { onOpenConversation: (index: number) => void; onNewChat: () => void }) {
-  const [tab, setTab] = React.useState("active");
-  const rows = RECENTS.filter((r) => (tab === "archived" ? r.archived : tab === "shared" ? r.shared : !r.archived));
+  const [tab, setTab] = React.useState<"active" | "shared" | "archived">("active");
+  const [recents, setRecents] = React.useState(RECENTS);
+  const [query, setQuery] = React.useState("");
+  const [selecting, setSelecting] = React.useState(false);
+  const [selected, setSelected] = React.useState<ReadonlySet<string>>(new Set());
+  const [pinned, setPinned] = React.useState<ReadonlySet<string>>(new Set());
+  const rows = listRecents(recents, tab, query).sort((a, b) => Number(pinned.has(b.title)) - Number(pinned.has(a.title)));
+  const stopSelecting = () => {
+    setSelecting(false);
+    setSelected(new Set());
+  };
+  const toggle = (title: string) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(title)) next.delete(title);
+      else next.add(title);
+      return next;
+    });
+  const apply = (fn: (r: Recent) => Recent | null) => {
+    setRecents((list) => list.flatMap((r) => (selected.has(r.title) ? (fn(r) ?? []) : [r])));
+    stopSelecting();
+  };
   return (
     <Page>
       <PageHeader>
         <PageTitle>Son sohbetler</PageTitle>
       </PageHeader>
-      <Tabs value={tab} onValueChange={setTab} className="gap-0">
+      <Tabs value={tab} onValueChange={(v) => setTab(v as typeof tab)} className="gap-0">
         <PageToolbar>
-          <TabsList variant="line" aria-label="Sohbet listesi" className="-ml-3">
-            <TabsTrigger value="active">Etkin</TabsTrigger>
-            <TabsTrigger value="shared">Paylaşılan</TabsTrigger>
-            <TabsTrigger value="archived">Arşiv</TabsTrigger>
-          </TabsList>
-          <PageActions>
-            <IconAction label="Sohbetlerde ara" icon={SearchIcon} />
-            <Button variant="secondary" size="sm">
-              Seç
-            </Button>
-            <Button size="sm" onClick={onNewChat}>
-              Yeni sohbet
-            </Button>
-          </PageActions>
+          {selecting ? (
+            <div className="ml-auto flex items-center gap-2" role="toolbar" aria-label="Seçili sohbetler">
+              <span className="text-caption text-on-surface-subtle" aria-live="polite">
+                {selected.size} seçildi
+              </span>
+              <Button variant="secondary" size="sm" onClick={() => setSelected(new Set(rows.map((r) => r.title)))}>
+                Tümünü seç
+              </Button>
+              <div className="flex items-center rounded-md bg-neutral-subtle">
+                <IconAction
+                  label="Sabitle"
+                  icon={PinIcon}
+                  onClick={() => {
+                    setPinned((p) => new Set([...p, ...selected]));
+                    stopSelecting();
+                  }}
+                />
+                <IconAction label={tab === "archived" ? "Arşivden çıkar" : "Arşivle"} icon={tab === "archived" ? ArchiveRestoreIcon : ArchiveIcon} onClick={() => apply((r) => ({ ...r, archived: tab !== "archived" }))} />
+                <IconAction label="Projeye taşı" icon={FolderInputIcon} onClick={stopSelecting} />
+                <IconAction label="Sil" icon={Trash2Icon} onClick={() => apply(() => null)} />
+              </div>
+              <IconAction label="Seçimi kapat" icon={XIcon} onClick={stopSelecting} />
+            </div>
+          ) : (
+            <>
+              <TabsList variant="line" aria-label="Sohbet listesi" className="-ml-3">
+                <TabsTrigger value="active">Etkin</TabsTrigger>
+                <TabsTrigger value="shared">Paylaşılan</TabsTrigger>
+                <TabsTrigger value="archived">Arşiv</TabsTrigger>
+              </TabsList>
+              <PageActions>
+                <PageSearch label="Sohbetlerde ara" value={query} onChange={setQuery} />
+                <Button variant="secondary" size="sm" onClick={() => setSelecting(true)} disabled={!rows.length}>
+                  Seç
+                </Button>
+                <Button size="sm" onClick={onNewChat}>
+                  Yeni sohbet
+                </Button>
+              </PageActions>
+            </>
+          )}
         </PageToolbar>
         <TabsContent value={tab}>
           <ul className="-mx-3 mt-7 flex flex-col" aria-label="Sohbetler">
             {rows.map((r) => (
               <li key={r.title} className="group relative">
-                <Item asChild className="min-h-13 rounded-md px-3 pr-12">
-                  <button type="button" onClick={() => onOpenConversation(r.conversation)}>
-                    <ItemContent>
-                      <ItemTitle className="font-normal">{r.title}</ItemTitle>
-                    </ItemContent>
+                {selecting ? (
+                  <label className={cn("flex min-h-13 cursor-pointer items-center gap-3 rounded-md px-3 hover:bg-overlay-hover", selected.has(r.title) && "bg-overlay-hover")}>
+                    <Checkbox checked={selected.has(r.title)} onCheckedChange={() => toggle(r.title)} aria-label={`Seç: ${r.title}`} />
+                    <span className="flex-1 text-body-md">{r.title}</span>
                     <span className="text-caption text-on-surface-subtle">{r.when}</span>
-                  </button>
-                </Item>
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon-sm" aria-label={`${r.title} için seçenekler`} className="absolute top-3 right-3">
-                      <EllipsisIcon />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem>Yeniden adlandır</DropdownMenuItem>
-                    <DropdownMenuItem>Projeye ekle</DropdownMenuItem>
-                    <DropdownMenuItem>Arşivle</DropdownMenuItem>
-                    <DropdownMenuItem variant="destructive">Sil</DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  </label>
+                ) : (
+                  <>
+                    <Item asChild className="min-h-13 rounded-md px-3 pr-12">
+                      <button type="button" onClick={() => onOpenConversation(r.conversation)}>
+                        <ItemContent>
+                          <ItemTitle className="font-normal">
+                            {pinned.has(r.title) ? <PinIcon aria-label="Sabitlendi" className="size-icon-sm text-on-surface-subtle" /> : null}
+                            {r.title}
+                          </ItemTitle>
+                        </ItemContent>
+                        <span className="text-caption text-on-surface-subtle">{r.when}</span>
+                      </button>
+                    </Item>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button variant="ghost" size="icon-sm" aria-label={`${r.title} için seçenekler`} className="absolute top-3 right-3">
+                          <EllipsisIcon />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem>Yeniden adlandır</DropdownMenuItem>
+                        <DropdownMenuItem>Projeye ekle</DropdownMenuItem>
+                        <DropdownMenuItem onSelect={() => setRecents((list) => list.map((x) => (x === r ? { ...x, archived: !x.archived } : x)))}>
+                          {r.archived ? "Arşivden çıkar" : "Arşivle"}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem variant="destructive" onSelect={() => setRecents((list) => list.filter((x) => x !== r))}>
+                          Sil
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </>
+                )}
               </li>
             ))}
           </ul>
           {rows.length === 0 ? (
-            <Empty>
-              <EmptyHeader>
-                <EmptyDescription>Bu listede sohbet yok.</EmptyDescription>
-              </EmptyHeader>
-            </Empty>
+            query.trim() ? (
+              <NoMatches onClear={() => setQuery("")} />
+            ) : (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyDescription>Bu listede sohbet yok.</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            )
           ) : null}
         </TabsContent>
       </Tabs>

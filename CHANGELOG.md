@@ -4,6 +4,19 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **"Elle kur": set up a scheduled task by hand, as in the reference app** (web and native, `ScheduledTaskDialog` in `@kit/examples/web` and `/native`; `Patterns/Scheduled task dialog` shows it). "Yeni görev ▾ › Elle kur" and the empty state's "Elle kur" open it:
+  - **Form:** Ad, Talimatlar, permission mode (Otomatik / Elle, with a note on what it means) and model.
+  - **Triggers:** Zamanlama (Saatlik, Günlük, Hafta içi, Haftalık + day, Aylık + day of month, and a time), Depo olayı or API. "+" adds a second trigger, × removes it.
+  - **Gelişmiş ayarlar:** Genel (a repository makes it a code task), Bağlayıcılar and Bildirimler.
+  - "Oluştur" waits for a name and instructions. Closing a changed form asks "Kaydedilmemiş değişiklikler silinsin mi?".
+  - On phones the time is an hour menu and a minute menu, and the form scrolls inside the dialog.
+- **Search, filters and sorting on the list pages, as in the reference app** (web and native; the logic is shared in `list-demo.ts`). Search ignores case and Turkish letters ("kis" finds "Kış"):
+  - **Projeler:** search, and a sort menu: Son güncellenen, Oluşturulma tarihi, Alfabetik, and "Türe göre grupla".
+  - **Çıktılar:** search, and one filter menu: Sırala ›, Sahip ›, Tür › (several at once), Açılma tarihi ›, Paylaşım ›, Sabitlenenler. The button shows how many filters are on. The list / grid button switches views. The tabs now filter too ("Seninle paylaşılan" shows what others shared).
+  - **Zamanlanmış:** search, a filter menu (Kaynak, Durum, "Kit'in kurduğu görevleri göster") and a sort menu (Sonraki çalışma, Ad, "Tamamlananları dahil et"). Each task has a ⋯ menu (Duraklat / Sürdür, Kaldır), and paused tasks carry a badge.
+  - **Son sohbetler:** search, and "Seç": pick chats, then Tümünü seç, Sabitle, Arşivle, Projeye taşı or Sil.
+  - With no match, a page says "Sonuç yok" and offers "Filtreleri temizle".
+- Storybook: the `Screens/Assistant` stories now run in every theme. Only the stories measured against the reference app (Conversation, New chat, Projects page) keep the reading theme.
 - **Search palette (⌘K) as in the reference app** (web and native, `SearchDialog` in `@kit/examples/web` and `/native`; the assistant app and `Patterns/Search palette` use it):
   - **Tabs:** Tümü, Çıktılar (a thumbnail grid), Sohbetler, Kod, Projeler, Zamanlanmış. ← → switch them while the box is empty.
   - **Recents and actions:** recent chats and artifacts, then Yeni sohbet, Yeni belge, Yeni sunum and Yeni tasarım.

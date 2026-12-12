@@ -6,7 +6,6 @@ import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 const meta = {
   title: "Screens/Assistant",
   parameters: { layout: "fullscreen", bleed: true },
-  globals: { theme: "reading", density: "compact" },
 } satisfies Meta;
 export default meta;
 
@@ -75,8 +74,10 @@ export const Conversation: StoryObj = {
   },
 };
 
+/** The greeting is measured against the reference app, so it keeps the reading theme; the other stories run in every theme. */
 export const NewChat: StoryObj = {
   name: "New chat",
+  globals: { theme: "reading", density: "compact" },
   render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -95,7 +96,6 @@ export const NewChat: StoryObj = {
 
 export const BookingFlow: StoryObj = {
   name: "Booking flow (A2UI round trip)",
-  globals: { theme: "reading" },
   render: () => <AssistantApp instant />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -159,6 +159,7 @@ export const Navigation: StoryObj = {
 
 export const Projects: StoryObj = {
   name: "Projects page",
+  globals: { theme: "reading", density: "compact" },
   render: () => <AssistantApp instant initialPage="projects" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -173,6 +174,36 @@ export const Projects: StoryObj = {
   },
 };
 
+const menu = async () => {
+  const m = await screen.findByRole("menu");
+  await waitFor(() => expect(m).toHaveFocus());
+  return m;
+};
+
+export const ProjectsSearchSort: StoryObj = {
+  name: "Projects page: search, sort, group",
+  render: () => <AssistantApp instant initialPage="projects" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const cards = () => canvas.getAllByRole("button", { name: /Güncellendi/ }).map((b) => b.textContent);
+    // The search icon opens into a box; the match ignores case and Turkish letters (“kis” finds “Kış”).
+    await userEvent.click(canvas.getByRole("button", { name: "Projelerde ara" }));
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Projelerde ara" }), "kis");
+    await expect(cards()).toHaveLength(1);
+    await userEvent.keyboard("{Escape}");
+    await expect(cards()).toHaveLength(3);
+    // Sort: alphabetical (Turkish order), then group by type.
+    await userEvent.click(canvas.getByRole("button", { name: "Projeleri sırala" }));
+    await userEvent.click(within(await menu()).getByRole("menuitemradio", { name: "Alfabetik" }));
+    await waitFor(() => expect(cards()[0]).toMatch(/^Çağla/));
+    await userEvent.click(canvas.getByRole("button", { name: "Projeleri sırala" }));
+    await userEvent.click(within(await menu()).getByRole("menuitemcheckbox", { name: "Türe göre grupla" }));
+    await userEvent.keyboard("{Escape}");
+    await expect(await canvas.findByRole("region", { name: "Kod projeleri" })).toBeVisible();
+    await expect(canvas.getByRole("region", { name: "Sohbet projeleri" })).toBeVisible();
+  },
+};
+
 export const Artifacts: StoryObj = {
   name: "Artifacts page",
   render: () => <AssistantApp instant initialPage="artifacts" />,
@@ -181,7 +212,39 @@ export const Artifacts: StoryObj = {
     await expect(canvas.getByRole("tab", { name: "Tümü" })).toHaveAttribute("aria-selected", "true");
     await expect(canvas.getByRole("button", { name: /Kahve menüsü/ })).toBeVisible();
     await userEvent.click(canvas.getByRole("tab", { name: "Seninle paylaşılan" }));
-    await expect(canvas.getByText("Henüz seninle paylaşılan çıktı yok")).toBeVisible();
+    await expect(await canvas.findByRole("button", { name: /Mağaza açılış sunumu/ })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Kahve menüsü/ })).toBeNull();
+  },
+};
+
+export const ArtifactsFilter: StoryObj = {
+  name: "Artifacts page: search, filter, list view",
+  render: () => <AssistantApp instant initialPage="artifacts" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Type › Slides leaves the one deck; the filter button counts the filters.
+    await userEvent.click(canvas.getByRole("button", { name: "Süz ve sırala" }));
+    await userEvent.click(within(await menu()).getByRole("menuitem", { name: /^Tür/ }));
+    const sub = (await screen.findAllByRole("menu")).at(-1)!;
+    await userEvent.click(within(sub).getByRole("menuitemcheckbox", { name: "Sunum" }));
+    await userEvent.keyboard("{Escape}{Escape}");
+    await waitFor(() => expect(canvas.getByRole("button", { name: "Süz ve sırala, 1 filtre" })).toBeVisible());
+    await expect(canvas.getByRole("button", { name: /Mağaza açılış sunumu/ })).toBeVisible();
+    await expect(canvas.queryByRole("button", { name: /Kahve menüsü/ })).toBeNull();
+    // A search with no match says so and offers to clear everything.
+    await userEvent.click(canvas.getByRole("button", { name: "Çıktılarda ara" }));
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Çıktılarda ara" }), "şemsiye");
+    await expect(canvas.getByText("Sonuç yok")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Filtreleri temizle" }));
+    await expect(canvas.getByRole("button", { name: /Kahve menüsü/ })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Süz ve sırala" })).toBeVisible();
+    // List view: one row per artifact with the date it was opened.
+    await userEvent.click(canvas.getByRole("button", { name: "Liste görünümü" }));
+    const rows = within(canvas.getByRole("list", { name: "Çıktı listesi" })).getAllByRole("listitem");
+    await expect(rows).toHaveLength(3);
+    await expect(rows[0]).toHaveTextContent("Açıldı: bugün");
+    await userEvent.click(canvas.getByRole("button", { name: "Izgara görünümü" }));
+    await expect(canvas.queryByRole("list", { name: "Çıktı listesi" })).toBeNull();
   },
 };
 
@@ -192,13 +255,66 @@ export const Scheduled: StoryObj = {
     const canvas = within(canvasElement);
     await expect(canvas.getByText("Henüz zamanlanmış görev yok.")).toBeVisible();
     await userEvent.click(canvas.getAllByRole("button", { name: /Günlük özet/ })[0]!);
-    await expect(canvas.getByRole("button", { name: "Kaldır" })).toBeVisible();
-    // "Yeni görev" opens a menu: start from a chat or set it up by hand.
+    const mine = canvas.getByRole("region", { name: "Görevlerin" });
+    await expect(within(mine).getByText("Hafta içi 08:00")).toBeVisible();
+    // Each task has a menu: pause, then remove.
+    await userEvent.click(within(mine).getByRole("button", { name: "Günlük özet için seçenekler" }));
+    await userEvent.click(within(await menu()).getByRole("menuitem", { name: "Duraklat" }));
+    await expect(await within(mine).findByText("Duraklatıldı")).toBeVisible();
+    // The filter shows the tasks Kit set up itself; the status filter narrows them.
+    await userEvent.click(await canvas.findByRole("button", { name: "Görevleri süz" }));
+    await userEvent.click(within(await menu()).getByRole("menuitemcheckbox", { name: /Kit'in kurduğu görevleri göster/ }));
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(within(mine).getAllByRole("button", { name: /için seçenekler/ })).toHaveLength(3));
+    await expect(await canvas.findByRole("button", { name: "Görevleri süz" })).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(await canvas.findByRole("button", { name: "Görevleri süz" }));
+    await userEvent.click(within(await menu()).getByRole("menuitemradio", { name: "Duraklatıldı" }));
+    await waitFor(() => expect(within(mine).getAllByRole("button", { name: /için seçenekler/ })).toHaveLength(2));
+    // Search inside the list.
+    await userEvent.click(await canvas.findByRole("button", { name: "Görevlerde ara" }));
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Görevlerde ara" }), "özet");
+    await waitFor(() => expect(within(mine).getAllByRole("button", { name: /için seçenekler/ })).toHaveLength(1));
+  },
+};
+
+export const ScheduledManual: StoryObj = {
+  name: "Scheduled tasks: set up manually",
+  render: () => <AssistantApp instant initialPage="scheduled" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
     await userEvent.click(canvas.getByRole("button", { name: "Yeni görev" }));
-    const menu = await screen.findByRole("menu");
-    await waitFor(() => expect(within(menu).getByRole("menuitem", { name: "Sohbetle oluştur" })).toBeVisible());
-    await userEvent.click(within(menu).getByRole("menuitem", { name: "Elle kur" }));
-    await waitFor(() => expect(canvas.getByRole("tab", { name: "Şablonlar" })).toHaveAttribute("aria-selected", "true"));
+    const m = await menu();
+    await waitFor(() => expect(within(m).getByRole("menuitem", { name: "Kit ile oluştur" })).toBeVisible());
+    await userEvent.click(within(m).getByRole("menuitem", { name: "Elle kur" }));
+    const dialog = await screen.findByRole("dialog", { name: "Yeni zamanlanmış görev" });
+    await waitFor(() => expect(dialog).toBeVisible());
+    const create = within(dialog).getByRole("button", { name: "Oluştur" });
+    await expect(create).toBeDisabled();
+    // Escape with a change asks before throwing it away; "Düzenlemeye devam et" keeps the form.
+    const name = within(dialog).getByRole("textbox", { name: /^Ad/ });
+    await waitFor(() => expect(name).toHaveFocus());
+    await userEvent.type(name, "Haftalık stok özeti");
+    await userEvent.keyboard("{Escape}");
+    const confirm = await screen.findByRole("alertdialog", { name: "Kaydedilmemiş değişiklikler silinsin mi?" });
+    await userEvent.click(within(confirm).getByRole("button", { name: "Düzenlemeye devam et" }));
+    await expect(within(dialog).getByRole("textbox", { name: /^Ad/ })).toHaveValue("Haftalık stok özeti");
+    await userEvent.type(within(dialog).getByRole("textbox", { name: /^Talimatlar/ }), "Depodaki ürünleri say, azalanları listele.");
+    // Weekly on Tuesday, plus a repository trigger.
+    await userEvent.click(within(dialog).getByRole("combobox", { name: "Sıklık" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Haftalık" }));
+    await userEvent.click(await within(dialog).findByRole("combobox", { name: "Gün" }));
+    await userEvent.click(await screen.findByRole("option", { name: "Salı" }));
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Tetikleyici ekle" }));
+    await userEvent.click(within(await menu()).getByRole("menuitem", { name: /Depo olayı/ }));
+    await expect(await within(dialog).findByRole("group", { name: "Tetikleyici: Depo olayı" })).toBeVisible();
+    // Advanced settings: a repository makes it a code task.
+    await userEvent.click(await within(dialog).findByRole("button", { name: "Gelişmiş ayarlar" }));
+    await expect(within(dialog).getByRole("tab", { name: "Genel" })).toHaveAttribute("aria-selected", "true");
+    await userEvent.click(create);
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Yeni zamanlanmış görev" })).toBeNull());
+    const mine = await canvas.findByRole("region", { name: "Görevlerin" });
+    await expect(within(mine).getByText("Haftalık stok özeti")).toBeVisible();
+    await expect(within(mine).getByText("Her salı 09:00 · Depo: Çekme isteği açıldı")).toBeVisible();
   },
 };
 
@@ -207,10 +323,27 @@ export const Recents: StoryObj = {
   render: () => <AssistantApp instant initialPage="recents" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    const list = canvas.getByRole("list", { name: "Sohbetler" });
-    await expect(within(list).getAllByRole("listitem")).toHaveLength(5);
+    const rows = () => within(canvas.getByRole("list", { name: "Sohbetler" })).queryAllByRole("listitem");
+    await expect(rows()).toHaveLength(5);
     await userEvent.click(canvas.getByRole("tab", { name: "Arşiv" }));
-    await expect(within(canvas.getByRole("list", { name: "Sohbetler" })).getAllByRole("listitem")).toHaveLength(1);
+    await expect(rows()).toHaveLength(1);
+    await userEvent.click(canvas.getByRole("tab", { name: "Etkin" }));
+    // Search.
+    await userEvent.click(canvas.getByRole("button", { name: "Sohbetlerde ara" }));
+    await userEvent.type(canvas.getByRole("searchbox", { name: "Sohbetlerde ara" }), "kahve");
+    await expect(rows()).toHaveLength(1);
+    await userEvent.click(canvas.getByRole("button", { name: "Aramayı kapat" }));
+    await expect(rows()).toHaveLength(5);
+    // Select two, archive them: they move to the archive tab.
+    await userEvent.click(canvas.getByRole("button", { name: "Seç" }));
+    const boxes = canvas.getAllByRole("checkbox");
+    await userEvent.click(boxes[0]!);
+    await userEvent.click(boxes[1]!);
+    await expect(canvas.getByText("2 seçildi")).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Arşivle" }));
+    await expect(rows()).toHaveLength(3);
+    await userEvent.click(canvas.getByRole("tab", { name: "Arşiv" }));
+    await expect(rows()).toHaveLength(3);
   },
 };
 

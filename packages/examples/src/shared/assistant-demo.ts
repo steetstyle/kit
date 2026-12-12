@@ -17,12 +17,16 @@ export interface Project {
   name: string;
   description: string;
   updated: string;
+  /** Days since the last update and since it was created, for sorting. */
+  days: number;
+  createdDays: number;
+  kind: "chat" | "code";
 }
 
 export const PROJECTS: Project[] = [
-  { id: "p1", name: "Kış kampanyası", description: "İçerik takvimi, görseller ve e-posta metinleri", updated: "2 gün önce" },
-  { id: "p2", name: "Müşteri destek kılavuzu", description: "İade, kargo ve fatura soruları için yanıtlar", updated: "1 hafta önce" },
-  { id: "p3", name: "Çağla'nın tez çalışması", description: "Kaynakça ve bölüm taslakları", updated: "3 hafta önce" },
+  { id: "p1", name: "Kış kampanyası", description: "İçerik takvimi, görseller ve e-posta metinleri", updated: "2 gün önce", days: 2, createdDays: 40, kind: "chat" },
+  { id: "p2", name: "Müşteri destek kılavuzu", description: "İade, kargo ve fatura soruları için yanıtlar", updated: "1 hafta önce", days: 7, createdDays: 90, kind: "chat" },
+  { id: "p3", name: "Çağla'nın tez çalışması", description: "Kaynakça ve bölüm taslakları", updated: "3 hafta önce", days: 21, createdDays: 25, kind: "code" },
 ];
 
 export interface ArtifactKind {
@@ -47,12 +51,20 @@ export interface Artifact {
   kind: string;
   /** First lines of the document, drawn as the thumbnail. */
   preview: string[];
+  /** Days since it was last opened and last edited, for the filters and sorting. */
+  openedDays: number;
+  editedDays: number;
+  /** Made by someone else and shared with you. */
+  byOthers?: boolean;
+  /** Shared with other people. */
+  shared?: boolean;
+  pinned?: boolean;
 }
 
 export const ARTIFACTS: Artifact[] = [
-  { id: "a1", title: "Kahve menüsü: kış seçkisi", date: "7 Ara", kind: "doc", preview: ["Kış seçkisi", "Türk kahvesi · Salep · Sıcak çikolata", "Fiyatlar 1 Aralık'tan geçerlidir."] },
-  { id: "a2", title: "Sipariş raporu, Kasım", date: "2 Ara", kind: "data", preview: ["Kasım özeti", "1.248 sipariş · ₺312.450", "İade oranı %2,4"] },
-  { id: "a3", title: "Mağaza açılış sunumu", date: "28 Kas", kind: "slides", preview: ["İzmir şubesi", "Açılış: 15 Ocak", "Ekip, bütçe ve takvim"] },
+  { id: "a1", title: "Kahve menüsü: kış seçkisi", date: "7 Ara", kind: "doc", preview: ["Kış seçkisi", "Türk kahvesi · Salep · Sıcak çikolata", "Fiyatlar 1 Aralık'tan geçerlidir."], openedDays: 0, editedDays: 5, pinned: true },
+  { id: "a2", title: "Sipariş raporu, Kasım", date: "2 Ara", kind: "data", preview: ["Kasım özeti", "1.248 sipariş · ₺312.450", "İade oranı %2,4"], openedDays: 1, editedDays: 10, shared: true },
+  { id: "a3", title: "Mağaza açılış sunumu", date: "28 Kas", kind: "slides", preview: ["İzmir şubesi", "Açılış: 15 Ocak", "Ekip, bütçe ve takvim"], openedDays: 14, editedDays: 14, byOthers: true, shared: true },
 ];
 
 export interface TaskTemplate {

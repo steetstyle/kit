@@ -377,7 +377,55 @@ export const cases = [
     await go("Zamanlanmış");
     await visible(text(page, "Henüz zamanlanmış görev yok."));
     await page.getByText("Günlük özet").first().click(T);
-    await visible(page.getByText("Kaldır", { exact: true }));
+    await visible(text(page, "Hafta içi 08:00"));
+  } },
+  { id: "list pages: search, filter, sort, select, set up a task by hand", covers: ["dropdown-menu", "dialog", "alert-dialog", "checkbox", "switch", "input-group"], run: async ({ page }) => {
+    await openChat(page);
+    const sidebar = page.getByRole("dialog");
+    const go = async (link) => {
+      await page.getByRole("button", { name: "Kenar çubuğunu aç" }).click(T);
+      await sidebar.getByText(link, { exact: true }).click(T);
+      await sidebar.waitFor({ state: "hidden", ...T });
+    };
+    // Projeler: search ignores Turkish letters, sort menu groups by type.
+    await go("Projeler");
+    await page.getByRole("button", { name: "Projelerde ara" }).click(T);
+    await page.getByRole("textbox", { name: "Projelerde ara" }).fill("kis");
+    await visible(text(page, "Kış kampanyası"));
+    await gone(text(page, "Müşteri destek kılavuzu"));
+    await page.getByRole("button", { name: "Aramayı kapat" }).click(T);
+    await page.getByRole("button", { name: "Projeleri sırala" }).click(T);
+    await text(page, "Türe göre grupla").click(T);
+    await closeOverlay(page);
+    await visible(text(page, "Kod projeleri"));
+    // Çıktılar: list view.
+    await go("Çıktılar");
+    await page.getByRole("button", { name: "Liste görünümü" }).click(T);
+    await visible(text(page, "Açıldı: bugün"));
+    // Son sohbetler: select two and archive them.
+    await go("Tümünü gör");
+    await page.getByRole("button", { name: "Seç", exact: true }).click(T);
+    await page.getByRole("checkbox").nth(0).click(T);
+    await page.getByRole("checkbox").nth(1).click(T);
+    await visible(text(page, "2 seçildi"));
+    await page.getByRole("button", { name: "Arşivle", exact: true }).click(T);
+    await text(page, "Arşiv").click(T);
+    await eventually(async () => (await page.getByRole("listitem").count()) === 3, "three archived chats");
+    // Zamanlanmış: "Elle kur" creates a weekly task; leaving a changed form asks first.
+    await go("Zamanlanmış");
+    await page.getByRole("button", { name: "Elle kur" }).click(T);
+    await visible(text(page, "Yeni zamanlanmış görev"));
+    await page.getByPlaceholder("Günlük özet").fill("Haftalık stok özeti");
+    await page.getByRole("button", { name: "Vazgeç" }).click(T);
+    await text(page, "Düzenlemeye devam et").click(T);
+    await page.getByPlaceholder("Bu görevin nasıl yürümesini istediğinizi yazın").fill("Azalan ürünleri listele.");
+    await page.getByRole("button", { name: "Sıklık: Günlük" }).click(T);
+    await page.getByRole("menuitemradio", { name: "Haftalık" }).click(T);
+    await page.getByRole("button", { name: "Gün: Pazartesi" }).click(T);
+    await page.getByRole("menuitemradio", { name: "Salı" }).click(T);
+    await page.getByRole("button", { name: "Oluştur" }).click(T);
+    await visible(text(page, "Haftalık stok özeti"));
+    await visible(text(page, "Her salı 09:00"));
   } },
   { id: "search palette: tabs, / filters, chips, result menu, new chat", covers: ["dialog", "dropdown-menu", "badge"], run: async ({ page }) => {
     await openChat(page);
