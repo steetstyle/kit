@@ -1,4 +1,5 @@
 import type { ComponentId, Render } from "../../shared/catalog";
+import * as data from "./data";
 import * as feedback from "./feedback";
 import * as forms from "./forms";
 import * as layout from "./layout";
@@ -58,4 +59,9 @@ export const WEB_CASES: Record<ComponentId, Record<string, Render>> = {
   "scroll-area": layout.scrollArea,
   page: layout.page,
   "button-group": layout.buttonGroup,
+  card: data.card,
+  item: data.item,
+  table: data.table,
+  "data-table": data.dataTable,
+  carousel: data.carousel,
 };

@@ -1,4 +1,5 @@
 import type { Render, SharedIds } from "../../shared/catalog";
+import * as data from "./data";
 import * as feedback from "./feedback";
 import * as forms from "./forms";
 import * as layout from "./layout";
@@ -54,4 +55,8 @@ export const NATIVE_CASES: Record<SharedIds, Record<string, Render>> = {
   "scroll-area": layout.scrollArea,
   page: layout.page,
   "button-group": layout.buttonGroup,
+  card: data.card,
+  item: data.item,
+  "data-table": data.dataTable,
+  carousel: data.carousel,
 };

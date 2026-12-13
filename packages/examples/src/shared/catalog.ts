@@ -75,6 +75,12 @@ export const CATALOG = {
   "scroll-area": { title: "Scroll area", group: "Layout", cases: ["Vertical", "Horizontal"] },
   page: { title: "Page", group: "Layout", cases: ["Layout"] },
   "button-group": { title: "Button group", group: "Layout", cases: ["Actions", "Vertical"] },
+  // Data
+  card: { title: "Card", group: "Data", cases: ["Basic", "Actions"] },
+  item: { title: "Item", group: "Data", cases: ["Variants", "Link"] },
+  table: { title: "Table", group: "Data", cases: ["Basic"], webOnly: true },
+  "data-table": { title: "Data table", group: "Data", cases: ["Sortable", "Empty"] },
+  carousel: { title: "Carousel", group: "Data", cases: ["Basic"] },
 } as const satisfies Record<string, Entry>;
 
 export type ComponentId = keyof typeof CATALOG;

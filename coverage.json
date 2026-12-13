@@ -6,10 +6,6 @@
   "uncovered": {
     "web": [
       "avatar:AvatarImage",
-      "card:CardHeader",
-      "card:CardTitle",
-      "card:CardDescription",
-      "card:CardFooter",
       "chat:ChatFooter",
       "context-menu:ContextMenuGroup",
       "dialog:DialogPortal",
@@ -24,9 +20,7 @@
       "popover:PopoverAnchor",
       "select:SelectGroup",
       "select:SelectLabel",
-      "select:SelectSeparator",
-      "table:TableFooter",
-      "table:TableCaption"
+      "select:SelectSeparator"
     ],
     "native": [
       "avatar:AvatarImage",
