@@ -58,7 +58,6 @@ system fonts. No font files are included in this repository.
 
 ## Trademarks
 
-Kit UI is an independent project and is not affiliated with, endorsed by or sponsored by another company. "Reading" and
-"the reference app" are trademarks of its owner. The `reading` theme and the example assistant screens are an
-interface study modelled on the layout of the reference app. They use no another company logos, fonts or other assets, and all sample
-content is fictional. Names of other products are the trademarks of their owners and are used only to describe compatibility.
+Kit UI is an independent project. Its themes, example screens and sample content are original or fictional and use no
+other company's logos, fonts or brand assets. Product names that appear (shadcn/ui, Figma as an import format, font
+names) belong to their owners and are used only to credit the work or to describe compatibility.

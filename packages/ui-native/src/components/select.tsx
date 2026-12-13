@@ -2,7 +2,7 @@ import * as SelectPrimitive from "@rn-primitives/select";
 import { CheckIcon, ChevronDownIcon } from "lucide-react-native";
 import { cssInterop } from "react-native-css-interop";
 import * as React from "react";
-import { Platform, ScrollView } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import { cn, focusRing } from "../lib/utils";
 import { Icon } from "./icon";
 import { TextClassContext } from "./text";
@@ -75,20 +75,28 @@ export function SelectTrigger({ className, children, size = "md", ...props }: Re
   );
 }
 
+// Native draws no shadow ring, so a line marks the edge there (visible in dark mode, where the shadow is not).
+const surface = "z-50 min-w-32 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line";
+
 export function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-on-surface">
-          <SelectPrimitive.Content
-            position={position}
-            className={cn("z-50 min-w-32 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay", className)}
-            {...props}
-          >
-            <SelectPrimitive.Viewport>
-              <ScrollView className="max-h-80">{children}</ScrollView>
-            </SelectPrimitive.Viewport>
-          </SelectPrimitive.Content>
+          {Platform.OS === "web" ? (
+            <SelectPrimitive.Content position={position} className={cn(surface, className)} {...props}>
+              <SelectPrimitive.Viewport>
+                <ScrollView className="max-h-80">{children}</ScrollView>
+              </SelectPrimitive.Viewport>
+            </SelectPrimitive.Content>
+          ) : (
+            // On iOS / Android the primitive's own view drops className, so the surface is an inner View.
+            <SelectPrimitive.Content position={position} {...props}>
+              <View className={cn(surface, className)}>
+                <ScrollView className="max-h-80">{children}</ScrollView>
+              </View>
+            </SelectPrimitive.Content>
+          )}
         </TextClassContext.Provider>
       </SelectPrimitive.Overlay>
     </SelectPrimitive.Portal>

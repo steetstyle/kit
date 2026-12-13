@@ -54,7 +54,7 @@ export const NewChatEmpty: StoryObj = {
   render: () => <Box layout="stacked" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
-    // reference app: no send button until there is text.
+    // As in the reference app: no send button until there is text.
     await expect(canvas.queryByRole("button", { name: "Mesajı gönder" })).toBeNull();
     for (const name of ["Dosya, bağlayıcı ve daha fazlasını ekle", "Dikte et", "Mikrofon ayarları", "Sesli modu kullan", "Proje", "Model: Derin 5.5 Orta", "İzin modu: Otomatik"])
       await expect(canvas.getByRole("button", { name })).toBeVisible();

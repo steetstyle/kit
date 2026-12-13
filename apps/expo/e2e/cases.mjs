@@ -308,7 +308,7 @@ export const cases = [
     assert.ok(await page.getByRole("separator").count(), "at least one separator");
   } },
   { id: "chat matches the reference measurements", covers: ["chat"], run: async ({ page }) => {
-    // The reference is the reference app in light mode; Kit draws it with the reading theme in compact density.
+    // The reference was measured in light mode; Kit draws it with the reading theme in compact density.
     await page.getByRole("button", { name: "Açık", exact: true }).click(T);
     await openChat(page, { density: "compact", history: true });
     const KIT = REFERENCE.kit;

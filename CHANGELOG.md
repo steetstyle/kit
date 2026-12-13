@@ -4,6 +4,8 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- Expo on iOS / Android: Metro resolves NativeWind, css-interop, React and Reanimated to one copy (a second copy left every component unstyled). Native Select draws its surface on an inner View; native popovers get a `border-line` edge in place of the web shadow ring.
+- The serif assistant theme is `reading` (label "Reading"), and the example models are fictional (Derin, Denge, Çevik). Kit uses no other company's names or brand colours.
 - Published under the MIT license: `LICENSE`, `THIRD_PARTY_NOTICES.md` (shadcn/ui notice, dependency licenses, fonts, trademarks) and a license section in the README. The packages that are published (`@kit/tokens`, `@kit/ui`, `@kit/ui-native`, `@kit/a2ui`) carry a copy of the license.
 - **"Elle kur": set up a scheduled task by hand, as in the reference app** (web and native, `ScheduledTaskDialog` in `@kit/examples/web` and `/native`; `Patterns/Scheduled task dialog` shows it). "Yeni görev ▾ › Elle kur" and the empty state's "Elle kur" open it:
   - **Form:** Ad, Talimatlar, permission mode (Otomatik / Elle, with a note on what it means) and model.
@@ -31,7 +33,7 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 - **Prompt box: every tool works, as in the reference app** (web and native, `PromptBox` in `@kit/examples/web` and `/native`; the assistant app and `Patterns/Prompt box` use it):
   - **+ menu:** Yükle (⌘U opens the file dialog; files show as chips that can be removed), Çıktılarınız, Tasarım sistemi ›, Eklentiler › (a skill puts `/skill ` in the box), Cihazlar › (where tasks run), Araştırma (shown as a chip next to +) and Bellek, which leaves the menu open.
   - **Dictation:** the mic listens and adds what it heard to the box. Its menu shows the microphone level and sets the language.
-  - **Voice mode:** a full dialog with an orb in the theme's mark colour, a status ("Dinliyorum…", "Konuşuyor…"), the transcript, mute and Bitir. the reference app's own voice mode could not be opened (the browser blocked the microphone), so this design is our own.
+  - **Voice mode:** a full dialog with an orb in the theme's mark colour, a status ("Dinliyorum…", "Konuşuyor…"), the transcript, mute and Bitir. The reference app's own voice mode could not be opened (the browser blocked the microphone), so this design is our own.
   - **"/" menu:** lists actions and skills and filters as you type. ↑ ↓ choose, Enter or Tab inserts, Escape closes; on phones a tap picks.
   - **Project picker:** search, select, "Yeni proje".
   - **Model picker:** model, Efor › and Diğer modeller ›.

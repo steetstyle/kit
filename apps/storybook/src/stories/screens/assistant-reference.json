@@ -95,7 +95,7 @@
     "fontWeight": "500"
   },
   "pageColumn": {
-    "$why": "the reference app at 1440px: the 960px column starts 96px into the 1152px main area.",
+    "$why": "The reference app at 1440px: the 960px column starts 96px into the 1152px main area.",
     "left": 96,
     "width": 960
   },

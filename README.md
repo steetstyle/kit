@@ -106,4 +106,4 @@ CI runs the same: `.github/workflows/ci.yml` or `.gitlab-ci.yml`.
 
 [MIT](LICENSE). Kit UI builds on shadcn/ui and other open-source work; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Kit UI is an independent project, not affiliated with or endorsed by another company. "Reading" is a trademark of its owner; the `reading` theme and the assistant examples only study the layout of the reference app and use none of its logos, fonts or assets.
+Product and company names mentioned in the docs (for example the design tools a theme can be imported from) belong to their owners and are used only to describe compatibility.

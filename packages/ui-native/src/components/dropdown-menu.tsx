@@ -34,7 +34,7 @@ export function DropdownMenuContent({ className, ...props }: React.ComponentProp
     <MenuPrimitive.Portal>
       <MenuPrimitive.Overlay style={fullScreen}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
-          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay", className)} style={fitWindow} {...props} />
+          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line", className)} style={fitWindow} {...props} />
         </TextClassContext.Provider>
       </MenuPrimitive.Overlay>
     </MenuPrimitive.Portal>

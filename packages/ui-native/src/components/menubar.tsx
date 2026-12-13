@@ -61,7 +61,7 @@ export function MenubarContent({ className, align = "start", ...props }: React.C
     <MenuPrimitive.Portal>
       <MenuPrimitive.Overlay style={fullScreen}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
-          <MenuPrimitive.Content align={align} className={cn("z-50 min-w-48 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay", className)} {...props} />
+          <MenuPrimitive.Content align={align} className={cn("z-50 min-w-48 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line", className)} {...props} />
         </TextClassContext.Provider>
       </MenuPrimitive.Overlay>
     </MenuPrimitive.Portal>
