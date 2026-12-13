@@ -120,16 +120,21 @@ export function ResizableHandle({ withHandle, className, ...props }: React.Compo
   const ctx = React.useContext(GroupContext);
   const index = React.useContext(HandleIndexContext);
   const horizontal = ctx?.orientation !== "vertical";
+  // One responder for the whole gesture: rebuilding it on every size change resets the drag.
+  const live = React.useRef({ ctx, index, horizontal });
+  live.current = { ctx, index, horizontal };
   const responder = React.useMemo(
     () =>
       PanResponder.create({
         onStartShouldSetPanResponder: () => true,
         onMoveShouldSetPanResponder: () => true,
-        onPanResponderGrant: () => ctx?.begin(),
-        onPanResponderMove: (_, g) => ctx?.drag(index, horizontal ? g.dx : g.dy),
+        // Keep the drag when a parent ScrollView asks for the touch.
+        onPanResponderTerminationRequest: () => false,
+        onShouldBlockNativeResponder: () => true,
+        onPanResponderGrant: () => live.current.ctx?.begin(),
+        onPanResponderMove: (_, g) => live.current.ctx?.drag(live.current.index, live.current.horizontal ? g.dx : g.dy),
       }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ctx?.begin, ctx?.drag, index, horizontal],
+    [],
   );
   return (
     <View

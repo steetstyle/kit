@@ -64,6 +64,17 @@ export const CATALOG = {
   pagination: { title: "Pagination", group: "Navigation", cases: ["Pages", "Ellipsis"] },
   tabs: { title: "Tabs", group: "Navigation", cases: ["Pill", "Line"] },
   sidebar: { title: "Sidebar", group: "Navigation", cases: ["Menu"] },
+  // Feedback
+  alert: { title: "Alert", group: "Feedback", cases: ["Tones", "Action"] },
+  empty: { title: "Empty", group: "Feedback", cases: ["Action", "Search"] },
+  toast: { title: "Toast", group: "Feedback", cases: ["Tones"], webOnly: true },
+  // Layout
+  accordion: { title: "Accordion", group: "Layout", cases: ["Single", "Multiple"] },
+  collapsible: { title: "Collapsible", group: "Layout", cases: ["Basic"] },
+  resizable: { title: "Resizable", group: "Layout", cases: ["Split", "Nested"] },
+  "scroll-area": { title: "Scroll area", group: "Layout", cases: ["Vertical", "Horizontal"] },
+  page: { title: "Page", group: "Layout", cases: ["Layout"] },
+  "button-group": { title: "Button group", group: "Layout", cases: ["Actions", "Vertical"] },
 } as const satisfies Record<string, Entry>;
 
 export type ComponentId = keyof typeof CATALOG;

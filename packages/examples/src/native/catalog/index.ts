@@ -1,5 +1,7 @@
 import type { Render, SharedIds } from "../../shared/catalog";
+import * as feedback from "./feedback";
 import * as forms from "./forms";
+import * as layout from "./layout";
 import * as navigation from "./navigation";
 import * as overlays from "./overlays";
 import * as primitives from "./primitives";
@@ -44,4 +46,12 @@ export const NATIVE_CASES: Record<SharedIds, Record<string, Render>> = {
   pagination: navigation.pagination,
   tabs: navigation.tabs,
   sidebar: navigation.sidebar,
+  alert: feedback.alert,
+  empty: feedback.empty,
+  accordion: layout.accordion,
+  collapsible: layout.collapsible,
+  resizable: layout.resizable,
+  "scroll-area": layout.scrollArea,
+  page: layout.page,
+  "button-group": layout.buttonGroup,
 };

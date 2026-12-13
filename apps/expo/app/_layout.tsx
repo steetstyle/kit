@@ -15,7 +15,8 @@ export default function RootLayout() {
       {/* Persist the choice with onChange (AsyncStorage, MMKV …) if the app needs it. */}
       <ThemeProvider defaultTheme="electric" defaultMode="system" defaultDensity="touch">
         <ThemedStatusBar />
-        <Stack screenOptions={{ headerShown: false }} />
+        {/* Back-swipe only from the screen edge, so sliders, carousels and resize handles keep horizontal drags. */}
+        <Stack screenOptions={{ headerShown: false, fullScreenGestureEnabled: false }} />
       </ThemeProvider>
     </SafeAreaProvider>
   );
