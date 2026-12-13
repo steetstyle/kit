@@ -3,7 +3,7 @@ import { CheckIcon, ChevronDownIcon } from "lucide-react-native";
 import { cssInterop } from "react-native-css-interop";
 import * as React from "react";
 import { Platform, ScrollView, View } from "react-native";
-import { cn, focusRing } from "../lib/utils";
+import { cn, focusRing, SCREEN_INSETS } from "../lib/utils";
 import { Icon } from "./icon";
 import { TextClassContext } from "./text";
 
@@ -97,14 +97,14 @@ export function SelectContent({ className, children, position = "popper", ...pro
       <SelectPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-on-surface">
           {Platform.OS === "web" ? (
-            <SelectPrimitive.Content position={position} className={cn(surface, className)} {...props}>
+            <SelectPrimitive.Content insets={SCREEN_INSETS} position={position} className={cn(surface, className)} {...props}>
               <SelectPrimitive.Viewport>
                 <ScrollView className="max-h-80">{children}</ScrollView>
               </SelectPrimitive.Viewport>
             </SelectPrimitive.Content>
           ) : (
             // On iOS / Android the primitive's own view drops className, so the surface is an inner View.
-            <SelectPrimitive.Content position={position} {...props}>
+            <SelectPrimitive.Content insets={SCREEN_INSETS} position={position} {...props}>
               <NativeSurface className={className}>{children}</NativeSurface>
             </SelectPrimitive.Content>
           )}

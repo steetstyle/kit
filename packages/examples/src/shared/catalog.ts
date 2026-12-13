@@ -46,6 +46,18 @@ export const CATALOG = {
   combobox: { title: "Combobox", group: "Forms", cases: ["Default", "Invalid", "Disabled"] },
   calendar: { title: "Calendar", group: "Forms", cases: ["Single", "Range", "Limited"] },
   "date-picker": { title: "Date picker", group: "Forms", cases: ["Default", "Invalid", "Disabled"] },
+  // Overlays
+  dialog: { title: "Dialog", group: "Overlays", cases: ["Confirm", "Form"] },
+  "alert-dialog": { title: "Alert dialog", group: "Overlays", cases: ["Destructive", "Neutral"] },
+  drawer: { title: "Drawer", group: "Overlays", cases: ["Bottom", "Side"] },
+  sheet: { title: "Sheet", group: "Overlays", cases: ["Right", "Bottom"], webOnly: true },
+  popover: { title: "Popover", group: "Overlays", cases: ["Text", "Form"] },
+  "hover-card": { title: "Hover card", group: "Overlays", cases: ["Profile"] },
+  tooltip: { title: "Tooltip", group: "Overlays", cases: ["Text", "Icon"], webOnly: true },
+  "dropdown-menu": { title: "Dropdown menu", group: "Overlays", cases: ["Actions", "Checkboxes", "Radio", "Submenu"] },
+  "context-menu": { title: "Context menu", group: "Overlays", cases: ["Actions", "Checkboxes"] },
+  menubar: { title: "Menubar", group: "Overlays", cases: ["Menus", "Checkboxes"] },
+  command: { title: "Command", group: "Overlays", cases: ["Inline", "Dialog"] },
 } as const satisfies Record<string, Entry>;
 
 export type ComponentId = keyof typeof CATALOG;

@@ -3,7 +3,7 @@ import { CheckIcon } from "lucide-react-native";
 import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform, View } from "react-native";
-import { cn } from "../lib/utils";
+import { cn, SCREEN_INSETS } from "../lib/utils";
 import { Icon } from "./icon";
 import { Text, TextClassContext } from "./text";
 
@@ -28,7 +28,7 @@ export function ContextMenuContent({ className, ...props }: React.ComponentProps
     <MenuPrimitive.Portal>
       <MenuPrimitive.Overlay style={fullScreen}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
-          <MenuPrimitive.Content className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line", className)} {...props} />
+          <MenuPrimitive.Content insets={SCREEN_INSETS} className={cn("z-50 min-w-40 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line", className)} {...props} />
         </TextClassContext.Provider>
       </MenuPrimitive.Overlay>
     </MenuPrimitive.Portal>

@@ -2,7 +2,7 @@ import * as PopoverPrimitive from "@rn-primitives/popover";
 import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform } from "react-native";
-import { cn } from "../lib/utils";
+import { cn, SCREEN_INSETS } from "../lib/utils";
 import { TextClassContext } from "./text";
 
 // Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
@@ -20,6 +20,7 @@ export function PopoverContent({ className, align = "center", sideOffset = 4, ..
       <PopoverPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-on-surface">
           <PopoverPrimitive.Content
+            insets={SCREEN_INSETS}
             align={align}
             sideOffset={sideOffset}
             className={cn("z-50 w-72 rounded-md bg-surface-popover p-4 shadow-overlay native:border native:border-line", className)}

@@ -1,5 +1,6 @@
 import type { Render, SharedIds } from "../../shared/catalog";
 import * as forms from "./forms";
+import * as overlays from "./overlays";
 import * as primitives from "./primitives";
 
 /** Every native case, by component id and case name (see shared/catalog.ts). */
@@ -28,4 +29,13 @@ export const NATIVE_CASES: Record<SharedIds, Record<string, Render>> = {
   combobox: forms.combobox,
   calendar: forms.calendar,
   "date-picker": forms.datePicker,
+  dialog: overlays.dialog,
+  "alert-dialog": overlays.alertDialog,
+  drawer: overlays.drawer,
+  popover: overlays.popover,
+  "hover-card": overlays.hoverCard,
+  "dropdown-menu": overlays.dropdownMenu,
+  "context-menu": overlays.contextMenu,
+  menubar: overlays.menubar,
+  command: overlays.command,
 };

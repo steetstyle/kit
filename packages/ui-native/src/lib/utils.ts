@@ -30,3 +30,6 @@ export function cn(...inputs: ClassValue[]) {
 
 /** Focus ring for react-native-web; native platforms show their own focus. */
 export const focusRing = "web:outline-none web:focus-visible:outline-2 web:focus-visible:outline-offset-2 web:focus-visible:outline-line-focus";
+
+/** Distance positioned overlays (popover, menus, select) keep from the screen edge on native, as collisionPadding on web. */
+export const SCREEN_INSETS = { top: 12, bottom: 12, left: 12, right: 12 } as const;

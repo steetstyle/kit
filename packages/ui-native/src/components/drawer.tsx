@@ -1,7 +1,8 @@
 import * as DialogPrimitive from "@rn-primitives/dialog";
 import { cssInterop } from "react-native-css-interop";
 import * as React from "react";
-import { Platform, View } from "react-native";
+import { Platform, View, type ViewStyle } from "react-native";
+import { SafeAreaInsetsContext } from "react-native-safe-area-context";
 import { cn } from "../lib/utils";
 import { Text, TextClassContext } from "./text";
 
@@ -28,16 +29,17 @@ export function Drawer({ direction = "bottom", ...props }: React.ComponentProps<
 const OVERLAY: Record<Direction, string> = {
   bottom: "justify-end",
   top: "justify-start",
-  left: "flex-row justify-start",
-  right: "flex-row justify-end",
+  // The panel places itself (self-start / self-end): on iOS the pressable overlay ignored flex-row.
+  left: "justify-start",
+  right: "justify-start",
 };
 
 const PANEL: Record<Direction, string> = {
   bottom: "w-full max-h-4/5 rounded-t-xl border-t border-line",
   top: "w-full max-h-4/5 rounded-b-xl border-b border-line",
   // A percentage width would be taken from the shrink-wrapped portal wrapper, so side drawers use a fixed width.
-  left: "h-full w-72 max-w-full border-r border-line",
-  right: "h-full w-72 max-w-full border-l border-line",
+  left: "h-full w-72 max-w-full self-start border-r border-line",
+  right: "h-full w-72 max-w-full self-end border-l border-line",
 };
 
 export function DrawerOverlay({ className, ...props }: React.ComponentProps<typeof DialogPrimitive.Overlay>) {
@@ -45,13 +47,26 @@ export function DrawerOverlay({ className, ...props }: React.ComponentProps<type
   return <DialogPrimitive.Overlay className={cn("absolute inset-0 z-50 bg-scrim", OVERLAY[direction], Platform.OS === "web" && "fixed", className)} {...props} />;
 }
 
-export function DrawerContent({ className, children, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
+/** Keeps panel content out of the status bar and home indicator. Without a SafeAreaProvider it adds nothing. */
+function useEdgePadding(direction: Direction): ViewStyle | undefined {
+  const insets = React.useContext(SafeAreaInsetsContext);
+  if (!insets || Platform.OS === "web") return undefined;
+  return {
+    paddingTop: direction === "bottom" ? 0 : insets.top,
+    paddingBottom: direction === "top" ? 0 : insets.bottom,
+    paddingLeft: direction === "right" ? 0 : insets.left,
+    paddingRight: direction === "left" ? 0 : insets.right,
+  };
+}
+
+export function DrawerContent({ className, children, style, ...props }: React.ComponentProps<typeof DialogPrimitive.Content>) {
   const direction = React.useContext(DirectionContext);
+  const edges = useEdgePadding(direction);
   return (
     <DialogPrimitive.Portal>
       <DrawerOverlay>
         <TextClassContext.Provider value="text-on-surface">
-          <DialogPrimitive.Content className={cn("bg-surface-1 shadow-modal", PANEL[direction], className)} {...props}>
+          <DialogPrimitive.Content className={cn("bg-surface-1 shadow-modal", PANEL[direction], className)} style={edges ? [edges, style as ViewStyle] : style} {...props}>
             {direction === "bottom" ? <View className="mx-auto mt-3 h-1.5 w-12 shrink-0 rounded-full bg-neutral-mark" /> : null}
             {children}
           </DialogPrimitive.Content>

@@ -13,7 +13,7 @@ const read = (p) => readFileSync(join(root, p), "utf8");
 const walk = (d) => readdirSync(join(root, d), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
 
 const SURFACES = {
-  web: { pkg: "packages/ui", haystack: () => [...walk("apps/storybook/src"), ...walk("apps/storybook/.storybook")].filter((f) => f.endsWith(".tsx")).map(read).join("\n") },
+  web: { pkg: "packages/ui", haystack: () => [...walk("apps/storybook/src"), ...walk("apps/storybook/.storybook"), ...walk("packages/examples/src/web/catalog")].filter((f) => f.endsWith(".tsx")).map(read).join("\n") },
   native: { pkg: "packages/ui-native", haystack: () => walk("packages/examples/src/native").filter((f) => f.endsWith(".tsx")).map(read).join("\n") },
 };
 

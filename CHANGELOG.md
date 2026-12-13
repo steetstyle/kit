@@ -4,6 +4,8 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- **One standard for Storybook and the Expo catalog.** `packages/examples/src/shared/catalog.ts` lists every component with its group and its cases; web and native render the same case names (TypeScript checks it). Each story file has an `Overview` (every case) and one story per case, with short names. Stories moved to `Primitives/*` and `Components/<Group>/*` (Forms, Overlays so far); the Expo app has a "Bileşenler" catalog (`/catalog/<id>?case=`). `scripts/catalog.test.mjs` keeps the files, names and titles in line.
+- **Native fixes found on an iPhone:** a side Drawer opened on the wrong side and slid under the status bar (it now uses the safe area; `react-native-safe-area-context` is a peer dependency of `@kit/ui-native`); Dialog and AlertDialog move above the keyboard; popovers, menus and Select keep 12px from the screen edge; a disabled Select looks disabled and its list is as wide as the field.
 - Expo on iOS / Android: Metro resolves NativeWind, css-interop, React and Reanimated to one copy (a second copy left every component unstyled). Native Select draws its surface on an inner View; native popovers get a `border-line` edge in place of the web shadow ring.
 - The serif assistant theme is `reading` (label "Reading"), and the example models are fictional (Derin, Denge, Çevik). Kit uses no other company's names or brand colours.
 - Published under the MIT license: `LICENSE`, `THIRD_PARTY_NOTICES.md` (shadcn/ui notice, dependency licenses, fonts, trademarks) and a license section in the README. The packages that are published (`@kit/tokens`, `@kit/ui`, `@kit/ui-native`, `@kit/a2ui`) carry a copy of the license.

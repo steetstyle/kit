@@ -2,7 +2,7 @@ import * as HoverCardPrimitive from "@rn-primitives/hover-card";
 import { cssInterop } from "react-native-css-interop";
 import type * as React from "react";
 import { Platform } from "react-native";
-import { cn } from "../lib/utils";
+import { cn, SCREEN_INSETS } from "../lib/utils";
 import { TextClassContext } from "./text";
 
 // Precompiled primitives drop className; register them so NativeWind turns it into style (as in Icon).
@@ -21,6 +21,7 @@ export function HoverCardContent({ className, align = "center", sideOffset = 4, 
       <HoverCardPrimitive.Overlay style={Platform.OS !== "web" ? { position: "absolute", top: 0, right: 0, bottom: 0, left: 0 } : ABOVE_DIALOGS}>
         <TextClassContext.Provider value="text-body-md text-on-surface">
           <HoverCardPrimitive.Content
+            insets={SCREEN_INSETS}
             align={align}
             sideOffset={sideOffset}
             className={cn("z-50 w-64 rounded-md bg-surface-popover p-4 shadow-overlay native:border native:border-line", className)}
