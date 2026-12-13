@@ -1,24 +1,9 @@
-import { Badge } from "@kit/ui";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta } from "@storybook/react-vite";
+import { overview, story } from "../cases";
 
-const meta = { title: "Primitives/Badge" } satisfies Meta;
-export default meta;
+export default { title: "Primitives/Badge" } satisfies Meta;
 
-const TONES = ["neutral", "brand", "positive", "warning", "negative", "info"] as const;
-
-export const Badges: StoryObj = {
-  name: "Overview",
-  render: () => (
-    <div className="flex flex-col gap-3">
-      {(["soft", "solid", "outline"] as const).map((a) => (
-        <div key={a} className="flex flex-wrap gap-2">
-          {TONES.map((t) => (
-            <Badge key={t} tone={t} appearance={a}>
-              {t}
-            </Badge>
-          ))}
-        </div>
-      ))}
-    </div>
-  ),
-};
+export const Overview = overview("badge");
+export const Soft = story("badge", "Soft");
+export const Solid = story("badge", "Solid");
+export const Outline = story("badge", "Outline");

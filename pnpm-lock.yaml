@@ -327,12 +327,18 @@ importers:
       '@kit/ui-native':
         specifier: workspace:*
         version: link:../ui-native
+      date-fns:
+        specifier: ^4.4.0
+        version: 4.4.0
       lucide-react:
         specifier: ^0.544.0
         version: 0.544.0(react@19.3.0)
       lucide-react-native:
         specifier: '>=0.500.0'
         version: 0.544.0(react-native-svg@15.16.0(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0))(react-native@0.88.1(@babel/core@7.29.16)(@react-native/metro-config@0.88.1(@babel/core@7.29.16))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)
+      react-day-picker:
+        specifier: ^10.0.2
+        version: 10.0.2(@types/react@19.3.3)(react@19.3.0)
     devDependencies:
       '@kit/tsconfig':
         specifier: workspace:*
@@ -11884,6 +11890,14 @@ snapshots:
       '@types/react-dom': 19.3.0(@types/react@19.3.3)
 
   range-parser@1.2.1: {}
+
+  react-day-picker@10.0.2(@types/react@19.3.3)(react@19.3.0):
+    dependencies:
+      '@date-fns/tz': 1.5.0
+      date-fns: 4.4.0
+      react: 19.3.0
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   react-day-picker@10.0.2(@types/react@19.3.3)(react@19.3.1):
     dependencies:

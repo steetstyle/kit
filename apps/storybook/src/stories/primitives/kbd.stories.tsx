@@ -1,18 +1,13 @@
-import { Kbd } from "@kit/ui";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { overview, story } from "../cases";
 
-const meta = { title: "Primitives/Kbd" } satisfies Meta;
-export default meta;
+export default { title: "Primitives/Kbd" } satisfies Meta;
 
-export const KbdStory: StoryObj = {
-  name: "Overview",
-  render: () => (
-    <p className="text-body-md text-on-surface">
-      Komut paletini açmak için <Kbd>⌘</Kbd> + <Kbd>K</Kbd>, kenar çubuğu için <Kbd>Ctrl</Kbd> + <Kbd>B</Kbd> tuşlarına basın.
-    </p>
-  ),
+export const Overview = overview("kbd");
+export const Keys = story("kbd", "Keys");
+export const Shortcut = story("kbd", "Shortcut", {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByText("K").tagName).toBe("KBD");
   },
-};
+});

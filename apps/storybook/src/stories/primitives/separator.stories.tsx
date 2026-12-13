@@ -1,30 +1,13 @@
-import { Separator } from "@kit/ui";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta } from "@storybook/react-vite";
 import { expect, within } from "storybook/test";
+import { overview, story } from "../cases";
 
-const meta = { title: "Primitives/Separator" } satisfies Meta;
-export default meta;
+export default { title: "Primitives/Separator" } satisfies Meta;
 
-export const SeparatorStory: StoryObj = {
-  name: "Overview",
-  render: () => (
-    <div className="flex w-72 flex-col gap-3 text-body-md">
-      <p>Sipariş 1042</p>
-      <Separator />
-      <div className="flex h-5 items-center gap-3">
-        <span>Ayrıntı</span>
-        <Separator orientation="vertical" />
-        <span>Kargo</span>
-        <Separator orientation="vertical" decorative={false} />
-        <span>Fatura</span>
-      </div>
-    </div>
-  ),
+export const Overview = overview("separator");
+export const Horizontal = story("separator", "Horizontal");
+export const Vertical = story("separator", "Vertical", {
   play: async ({ canvasElement }) => {
-    const seps = within(canvasElement).getAllByRole("separator", {
-      hidden: true,
-    });
-    await expect(seps.length).toBeGreaterThan(0);
     await expect(within(canvasElement).getByRole("separator")).toHaveAttribute("aria-orientation", "vertical");
   },
-};
+});

@@ -45,12 +45,14 @@ export function Select({ nativeID, "aria-labelledby": labelledBy, invalid, ...pr
 export const SelectGroup = SelectPrimitive.Group;
 
 export function SelectValue({ className, ...props }: React.ComponentProps<typeof SelectPrimitive.Value>) {
-  const { value } = SelectPrimitive.useRootContext();
-  return <SelectPrimitive.Value className={cn("text-body-md", value ? "text-on-surface" : "text-on-surface-subtlest", className)} {...props} />;
+  const { value, disabled } = SelectPrimitive.useRootContext();
+  return <SelectPrimitive.Value className={cn("text-body-md", disabled ? "text-on-disabled" : value ? "text-on-surface" : "text-on-surface-subtlest", className)} {...props} />;
 }
 
 export function SelectTrigger({ className, children, size = "md", ...props }: React.ComponentProps<typeof SelectPrimitive.Trigger> & { size?: "sm" | "md" }) {
   const { invalid, ...field } = React.useContext(SelectFieldContext);
+  // <Select disabled> sets it on the root; the trigger draws it either way.
+  const disabled = props.disabled ?? SelectPrimitive.useRootContext().disabled;
   return (
     <SelectPrimitive.Trigger
       {...field}
@@ -60,10 +62,11 @@ export function SelectTrigger({ className, children, size = "md", ...props }: Re
         focusRing,
         size === "sm" ? "h-control-sm" : "h-control-md",
         invalid && "border-line-negative",
-        props.disabled && "border-line-disabled bg-disabled",
+        disabled && "border-line-disabled bg-disabled",
         className,
       )}
       {...props}
+      disabled={disabled}
     >
       {(state) => (
         <>
@@ -77,6 +80,16 @@ export function SelectTrigger({ className, children, size = "md", ...props }: Re
 
 // Native draws no shadow ring, so a line marks the edge there (visible in dark mode, where the shadow is not).
 const surface = "z-50 min-w-32 overflow-hidden rounded-md bg-surface-popover p-1 shadow-overlay native:border native:border-line";
+
+/** At least as wide as the trigger, as on the web (Radix sets the width from the trigger there). */
+function NativeSurface({ className, children }: { className?: string; children: React.ReactNode }) {
+  const { triggerPosition } = SelectPrimitive.useRootContext();
+  return (
+    <View className={cn(surface, className)} style={triggerPosition ? { minWidth: triggerPosition.width } : undefined}>
+      <ScrollView className="max-h-80">{children}</ScrollView>
+    </View>
+  );
+}
 
 export function SelectContent({ className, children, position = "popper", ...props }: React.ComponentProps<typeof SelectPrimitive.Content>) {
   return (
@@ -92,9 +105,7 @@ export function SelectContent({ className, children, position = "popper", ...pro
           ) : (
             // On iOS / Android the primitive's own view drops className, so the surface is an inner View.
             <SelectPrimitive.Content position={position} {...props}>
-              <View className={cn(surface, className)}>
-                <ScrollView className="max-h-80">{children}</ScrollView>
-              </View>
+              <NativeSurface className={className}>{children}</NativeSurface>
             </SelectPrimitive.Content>
           )}
         </TextClassContext.Provider>

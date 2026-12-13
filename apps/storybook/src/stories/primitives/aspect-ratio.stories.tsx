@@ -1,19 +1,8 @@
-import { AspectRatio } from "@kit/ui";
-import type { Meta, StoryObj } from "@storybook/react-vite";
+import type { Meta } from "@storybook/react-vite";
+import { overview, story } from "../cases";
 
-const meta = { title: "Primitives/Aspect ratio" } satisfies Meta;
-export default meta;
+export default { title: "Primitives/Aspect ratio" } satisfies Meta;
 
-export const AspectRatioStory: StoryObj = {
-  name: "Overview",
-  render: () => (
-    <div className="grid max-w-lg grid-cols-2 gap-4">
-      <AspectRatio ratio={16 / 9} className="flex items-center justify-center rounded-lg bg-surface-3 text-caption text-on-surface-subtle">
-        16 / 9
-      </AspectRatio>
-      <AspectRatio ratio={1} className="flex items-center justify-center rounded-lg bg-surface-3 text-caption text-on-surface-subtle">
-        1 / 1
-      </AspectRatio>
-    </div>
-  ),
-};
+export const Overview = overview("aspect-ratio");
+export const Wide = story("aspect-ratio", "Wide");
+export const Square = story("aspect-ratio", "Square");
