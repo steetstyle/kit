@@ -4,6 +4,7 @@ All notable changes. Breaking changes (renamed roles, props, components) are mar
 
 ## Unreleased
 
+- Published under the MIT license: `LICENSE`, `THIRD_PARTY_NOTICES.md` (shadcn/ui notice, dependency licenses, fonts, trademarks) and a license section in the README. The packages that are published (`@kit/tokens`, `@kit/ui`, `@kit/ui-native`, `@kit/a2ui`) carry a copy of the license.
 - **"Elle kur": set up a scheduled task by hand, as in the reference app** (web and native, `ScheduledTaskDialog` in `@kit/examples/web` and `/native`; `Patterns/Scheduled task dialog` shows it). "Yeni görev ▾ › Elle kur" and the empty state's "Elle kur" open it:
   - **Form:** Ad, Talimatlar, permission mode (Otomatik / Elle, with a note on what it means) and model.
   - **Triggers:** Zamanlama (Saatlik, Günlük, Hafta içi, Haftalık + day, Aylık + day of month, and a time), Depo olayı or API. "+" adds a second trigger, × removes it.

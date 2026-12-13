@@ -101,3 +101,9 @@ CI runs the same: `.github/workflows/ci.yml` or `.gitlab-ci.yml`.
 - [docs/theming.md](docs/theming.md): bringing a design in
 - [docs/adding-a-component.md](docs/adding-a-component.md): checklist
 - [AGENTS.md](AGENTS.md): rules for this repo; [packages/tokens/AGENTS.md](packages/tokens/AGENTS.md): rules for products
+
+## License
+
+[MIT](LICENSE). Kit UI builds on shadcn/ui and other open-source work; see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Kit UI is an independent project, not affiliated with or endorsed by another company. "Reading" is a trademark of its owner; the `reading` theme and the assistant examples only study the layout of the reference app and use none of its logos, fonts or assets.

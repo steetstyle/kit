@@ -1,6 +1,7 @@
 {
   "name": "kit",
   "private": true,
+  "license": "MIT",
   "description": "Design system starter: one token source, shadcn-style components for React (web) and React Native.",
   "packageManager": "pnpm@10.18.0",
   "engines": {
