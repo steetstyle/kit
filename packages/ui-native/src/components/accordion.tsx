@@ -22,11 +22,13 @@ export function AccordionItem({ className, ...props }: React.ComponentProps<type
 }
 
 export function AccordionTrigger({ className, children, ...props }: React.ComponentProps<typeof AccordionPrimitive.Trigger>) {
-  const { value: open } = AccordionPrimitive.useRootContext();
-  const { value } = AccordionPrimitive.useItemContext();
+  const { value: open, disabled: rootDisabled } = AccordionPrimitive.useRootContext();
+  const { value, disabled: itemDisabled } = AccordionPrimitive.useItemContext();
+  // Disabled may be set on the root, the item or the trigger, as in the primitive.
+  const disabled = props.disabled || rootDisabled || itemDisabled;
   const isOpen = Array.isArray(open) ? open.includes(value) : open === value;
   return (
-    <TextClassContext.Provider value={cn("text-label text-on-surface", props.disabled && "text-on-disabled")}>
+    <TextClassContext.Provider value={cn("text-label text-on-surface", disabled && "text-on-disabled")}>
       <AccordionPrimitive.Header className="flex-row">
         <AccordionPrimitive.Trigger
           className={cn("min-h-menu-item flex-1 flex-row items-center justify-between gap-4 rounded-sm py-3", focusRing, className)}
@@ -35,7 +37,8 @@ export function AccordionTrigger({ className, children, ...props }: React.Compon
           {(state) => (
             <>
               {typeof children === "function" ? children(state) : children}
-              <View className={cn(isOpen && "rotate-180")}>
+              {/* Always set a rotate class: NativeWind cannot add a CSS variable after the first render. */}
+              <View className={isOpen ? "rotate-180" : "rotate-0"}>
                 <Icon as={ChevronDownIcon} className="text-on-surface-subtle" />
               </View>
             </>

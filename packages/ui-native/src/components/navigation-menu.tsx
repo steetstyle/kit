@@ -52,7 +52,8 @@ export function NavigationMenuTrigger({ className, children, ...props }: React.C
         {(state) => (
           <>
             {typeof children === "function" ? children(state) : children}
-            <View className={cn(open && "rotate-180")}>
+            {/* Always set a rotate class: NativeWind cannot add a CSS variable after the first render. */}
+            <View className={open ? "rotate-180" : "rotate-0"}>
               <Icon as={ChevronDownIcon} className="size-icon-sm" />
             </View>
           </>
@@ -75,10 +76,19 @@ export function NavigationMenuContent({ className, ...props }: React.ComponentPr
 /** Kept for the same API as the web menu; on native the content is positioned by NavigationMenuContent itself. */
 export const NavigationMenuViewport = NavPrimitive.Viewport;
 
-export function NavigationMenuLink({ className, ...props }: React.ComponentProps<typeof NavPrimitive.Link>) {
+export function NavigationMenuLink({ className, onPress, ...props }: React.ComponentProps<typeof NavPrimitive.Link>) {
+  const { onValueChange } = NavPrimitive.useRootContext();
   return (
     <TextClassContext.Provider value="text-body-md text-on-surface">
-      <NavPrimitive.Link className={cn("min-h-menu-item gap-1 rounded-sm p-2 active:bg-overlay-pressed web:hover:bg-overlay-hover", className)} {...props} />
+      <NavPrimitive.Link
+        className={cn("min-h-menu-item gap-1 rounded-sm p-2 active:bg-overlay-pressed web:hover:bg-overlay-hover", className)}
+        // Choosing a link closes the menu, as on web; otherwise the open panel stays above the next screen.
+        onPress={(e) => {
+          onPress?.(e);
+          onValueChange(""); // "" is closed, as in the primitive; undefined would mean uncontrolled.
+        }}
+        {...props}
+      />
     </TextClassContext.Provider>
   );
 }
