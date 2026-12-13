@@ -65,7 +65,7 @@ import { expect, waitFor, within } from "storybook/test";
  * Charts: one family per story. Colours are the chart-* roles (chart-up / chart-down for prices), so every theme and
  * mode recolours them; run the stories in dark mode from the toolbar. The same names render on native.
  */
-const meta = { title: "Components/Chart" } satisfies Meta;
+const meta = { title: "Components/Data/Chart" } satisfies Meta;
 export default meta;
 
 const short = (v: string) => v.slice(0, 3);
@@ -93,8 +93,22 @@ const filledWith = (el: HTMLElement, selector: string, role: string, attr: "fill
     expect(getComputedStyle(mark!)[attr]).toBe(roleColor(el, role));
   });
 
+/** Every chart type on one page; each type also has its own story below. */
 export const Overview: StoryObj = {
-  name: "Overview (bar and line)",
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {CASES.map(([label, story]) => (
+        <div key={label} role="group" aria-label={label} className="flex flex-col gap-3">
+          <h2 className="text-label text-on-surface-subtle">{label}</h2>
+          <Case story={story} />
+        </div>
+      ))}
+    </div>
+  ),
+};
+
+export const BarLine: StoryObj = {
+  name: "Bar and line",
   render: () => (
     <div className="grid max-w-3xl gap-8 sm:grid-cols-2">
       <ChartContainer config={monthlyConfig} className="h-56 w-full" role="img" aria-label="Aylık satış ve iade, sütun grafik">
@@ -125,7 +139,7 @@ export const Overview: StoryObj = {
 };
 
 export const Analytics: StoryObj = {
-  name: "Analytics (KPI cards and sparklines)",
+  name: "KPI cards",
   render: () => (
     <div className="grid max-w-4xl gap-3 sm:grid-cols-2 lg:grid-cols-4">
       {KPIS.map((k) => (
@@ -159,7 +173,7 @@ export const Analytics: StoryObj = {
 };
 
 export const StackedArea: StoryObj = {
-  name: "Area (stacked)",
+  name: "Stacked area",
   render: () => (
     <ChartContainer config={monthlyConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Satış ve iade, yığılmış alan grafik">
       <AreaChart data={MONTHLY} accessibilityLayer>
@@ -177,7 +191,7 @@ export const StackedArea: StoryObj = {
 };
 
 export const HorizontalBars: StoryObj = {
-  name: "Bar (horizontal, stacked)",
+  name: "Horizontal bar",
   render: () => (
     <ChartContainer config={monthlyConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Aylara göre satış ve iade, yatay yığılmış çubuk">
       <BarChart data={MONTHLY} layout="vertical" accessibilityLayer>
@@ -194,7 +208,7 @@ export const HorizontalBars: StoryObj = {
 };
 
 export const Composed: StoryObj = {
-  name: "Composed (actual against target)",
+  name: "Composed",
   render: () => (
     <ChartContainer config={monthlyConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Satış ve hedef, karma grafik">
       <ComposedChart data={MONTHLY} accessibilityLayer>
@@ -213,7 +227,7 @@ export const Composed: StoryObj = {
 };
 
 export const Donut: StoryObj = {
-  name: "Pie and donut (shares)",
+  name: "Pie",
   render: () => (
     <div className="grid max-w-2xl gap-8 sm:grid-cols-2">
       {[0, 56].map((inner) => (
@@ -239,7 +253,7 @@ export const Donut: StoryObj = {
 };
 
 export const RadarStory: StoryObj = {
-  name: "Radar (profiles)",
+  name: "Radar",
   render: () => (
     <ChartContainer config={skillsConfig} className="h-72 w-full max-w-md" role="img" aria-label="Destek ekipleri, radar grafik">
       <RadarChart data={SKILLS} accessibilityLayer>
@@ -256,7 +270,7 @@ export const RadarStory: StoryObj = {
 };
 
 export const ScatterStory: StoryObj = {
-  name: "Scatter (statistics)",
+  name: "Scatter",
   render: () => (
     <ChartContainer config={ordersConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Sepet tutarı ve teslim süresi, saçılım grafik">
       <ScatterChart accessibilityLayer>
@@ -272,7 +286,7 @@ export const ScatterStory: StoryObj = {
 };
 
 export const FunnelStory: StoryObj = {
-  name: "Funnel (conversion)",
+  name: "Funnel",
   render: () => (
     <ChartContainer config={funnelConfig} className="h-72 w-full max-w-xl" role="img" aria-label="Satın alma hunisi: ziyaretten siparişe">
       <FunnelChart accessibilityLayer>
@@ -292,7 +306,7 @@ export const FunnelStory: StoryObj = {
 const PRICES_MA = movingAverage(PRICES, "close", 3);
 
 export const Trading: StoryObj = {
-  name: "Trading (candles, moving average, volume)",
+  name: "Candles",
   render: () => (
     <div className="flex max-w-3xl flex-col gap-2">
       <ChartContainer config={{ ...pricesConfig, ...maConfig }} className="h-72 w-full" role="img" aria-label="KITAŞ hisse fiyatı, mum grafik ve 3 günlük ortalama">
@@ -333,7 +347,7 @@ export const Trading: StoryObj = {
 };
 
 export const OrderBookDepth: StoryObj = {
-  name: "Trading (order book depth)",
+  name: "Depth",
   render: () => (
     <ChartContainer config={depthConfig} className="h-64 w-full max-w-2xl" role="img" aria-label="Emir defteri derinliği: alış ve satış">
       <AreaChart data={DEPTH} accessibilityLayer>
@@ -354,7 +368,7 @@ export const OrderBookDepth: StoryObj = {
 };
 
 export const FunnelConversion: StoryObj = {
-  name: "Funnel (conversion and drop-off)",
+  name: "Drop-off",
   render: () => (
     <FunnelSteps
       steps={FUNNEL_STEPS}
@@ -376,7 +390,7 @@ export const FunnelConversion: StoryObj = {
 };
 
 export const Retention: StoryObj = {
-  name: "Retention (cohorts)",
+  name: "Retention",
   render: () => (
     <RetentionGrid cohorts={RETENTION} periods={RETENTION_PERIODS} cohortLabel="Kurulum haftası" sizeLabel="Kullanıcı" className="max-w-2xl" />
   ),
@@ -389,7 +403,7 @@ export const Retention: StoryObj = {
 };
 
 export const Lifecycle: StoryObj = {
-  name: "Lifecycle (new, returning, dormant)",
+  name: "Lifecycle",
   render: () => (
     <ChartContainer config={lifecycleConfig} className="h-72 w-full max-w-2xl" role="img" aria-label="Haftalık kullanıcı yaşam döngüsü">
       <BarChart data={LIFECYCLE} stackOffset="sign" accessibilityLayer>
@@ -411,3 +425,25 @@ export const Lifecycle: StoryObj = {
     await filledWith(canvasElement, ".recharts-bar-rectangle path", "chart-1");
   },
 };
+
+const CASES: [string, StoryObj][] = [
+  ["Bar and line", BarLine],
+  ["KPI cards", Analytics],
+  ["Stacked area", StackedArea],
+  ["Horizontal bar", HorizontalBars],
+  ["Composed", Composed],
+  ["Pie", Donut],
+  ["Radar", RadarStory],
+  ["Scatter", ScatterStory],
+  ["Funnel", FunnelStory],
+  ["Candles", Trading],
+  ["Depth", OrderBookDepth],
+  ["Drop-off", FunnelConversion],
+  ["Retention", Retention],
+  ["Lifecycle", Lifecycle],
+];
+
+/** Renders a story as its own component, so its hooks belong to it. */
+function Case({ story }: { story: StoryObj }) {
+  return <>{story.render?.({}, {} as never)}</>;
+}

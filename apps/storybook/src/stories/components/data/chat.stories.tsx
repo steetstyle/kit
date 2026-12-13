@@ -17,12 +17,33 @@ import { CopyIcon, PlusIcon, SparkleIcon, ThumbsUpIcon } from "lucide-react";
 import * as React from "react";
 import { expect, fn, userEvent, within } from "storybook/test";
 
-const meta = { title: "Components/Chat" } satisfies Meta;
+const meta = {
+  title: "Components/Data/Chat",
+  // Each story fills the viewport; the Overview gives each case a fixed frame instead.
+  decorators: [(Story) => <div className="h-dvh">{Story()}</div>],
+} satisfies Meta;
 export default meta;
+
+/** Every chat case on one page, each in a phone-height frame. */
+export const Overview: StoryObj = {
+  decorators: [(Story) => <div>{Story()}</div>],
+  render: () => (
+    <div className="flex flex-col gap-10">
+      {CASES.map(([label, story]) => (
+        <div key={label} role="group" aria-label={label} className="flex flex-col gap-3">
+          <h2 className="text-label text-on-surface-subtle">{label}</h2>
+          <div className="h-160 overflow-hidden rounded-md border border-line">
+            <Case story={story} />
+          </div>
+        </div>
+      ))}
+    </div>
+  ),
+};
 
 export const Messages: StoryObj = {
   render: () => (
-    <div className="flex h-dvh flex-col bg-surface-2">
+    <div className="flex h-full min-h-0 flex-col bg-surface-2">
       <ChatThread aria-label="Sohbet">
         <ChatMessage from="user">
           <ChatMessageContent>Siparişim nerede?</ChatMessageContent>
@@ -128,7 +149,6 @@ export const Composer: StoryObj = {
 };
 
 export const Attachment: StoryObj = {
-  name: "Attachment (in the composer header)",
   render: function Render() {
     const [files, setFiles] = React.useState(["fatura-aralık.pdf", "stok-sayımı-şubat.xlsx"]);
     const [value, setValue] = React.useState("");
@@ -166,7 +186,7 @@ export const Attachment: StoryObj = {
 export const Empty: StoryObj = {
   name: "New chat",
   render: () => (
-    <div className="flex h-dvh flex-col bg-surface-2">
+    <div className="flex h-full min-h-0 flex-col bg-surface-2">
       <ChatEmpty icon={<SparkleIcon className="fill-current" />} title="Günaydın, Şule">
         <ComposerDemo onSubmit={fn()} />
       </ChatEmpty>
@@ -176,3 +196,15 @@ export const Empty: StoryObj = {
     await expect(within(canvasElement).getByRole("heading", { level: 1, name: "Günaydın, Şule" })).toBeVisible();
   },
 };
+
+const CASES: [string, StoryObj][] = [
+  ["Messages", Messages],
+  ["Composer", Composer],
+  ["Attachment", Attachment],
+  ["New chat", Empty],
+];
+
+/** Renders a story as its own component, so its hooks belong to it. */
+function Case({ story }: { story: StoryObj }) {
+  return <>{story.render?.({}, {} as never)}</>;
+}
