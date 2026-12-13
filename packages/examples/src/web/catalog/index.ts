@@ -1,5 +1,6 @@
 import type { ComponentId, Render } from "../../shared/catalog";
 import * as forms from "./forms";
+import * as navigation from "./navigation";
 import * as overlays from "./overlays";
 import * as primitives from "./primitives";
 
@@ -41,4 +42,9 @@ export const WEB_CASES: Record<ComponentId, Record<string, Render>> = {
   "context-menu": overlays.contextMenu,
   menubar: overlays.menubar,
   command: overlays.command,
+  breadcrumb: navigation.breadcrumb,
+  "navigation-menu": navigation.navigationMenu,
+  pagination: navigation.pagination,
+  tabs: navigation.tabs,
+  sidebar: navigation.sidebar,
 };

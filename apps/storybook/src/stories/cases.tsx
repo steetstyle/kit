@@ -12,10 +12,10 @@ function All({ id }: { id: ComponentId }) {
       {caseNames(id, "web").map((name) => {
         const Case = WEB_CASES[id][name];
         return (
-          <section key={name} aria-label={caseLabel(name)} className="flex flex-col gap-3">
+          <div key={name} role="group" aria-label={caseLabel(name)} className="flex flex-col gap-3">
             <h2 className="text-label text-on-surface-subtle">{caseLabel(name)}</h2>
             <Case />
-          </section>
+          </div>
         );
       })}
     </div>

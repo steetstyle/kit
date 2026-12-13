@@ -58,6 +58,12 @@ export const CATALOG = {
   "context-menu": { title: "Context menu", group: "Overlays", cases: ["Actions", "Checkboxes"] },
   menubar: { title: "Menubar", group: "Overlays", cases: ["Menus", "Checkboxes"] },
   command: { title: "Command", group: "Overlays", cases: ["Inline", "Dialog"] },
+  // Navigation
+  breadcrumb: { title: "Breadcrumb", group: "Navigation", cases: ["Basic", "Collapsed"] },
+  "navigation-menu": { title: "Navigation menu", group: "Navigation", cases: ["Menu"] },
+  pagination: { title: "Pagination", group: "Navigation", cases: ["Pages", "Ellipsis"] },
+  tabs: { title: "Tabs", group: "Navigation", cases: ["Pill", "Line"] },
+  sidebar: { title: "Sidebar", group: "Navigation", cases: ["Menu"] },
 } as const satisfies Record<string, Entry>;
 
 export type ComponentId = keyof typeof CATALOG;

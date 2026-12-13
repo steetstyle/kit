@@ -30,7 +30,6 @@
     ],
     "native": [
       "avatar:AvatarImage",
-      "breadcrumb:BreadcrumbEllipsis",
       "context-menu:ContextMenuGroup",
       "drawer:DrawerPortal",
       "drawer:DrawerOverlay",
@@ -39,11 +38,9 @@
       "menubar:MenubarGroup",
       "menubar:MenubarLabel",
       "navigation-menu:NavigationMenuViewport",
-      "pagination:PaginationEllipsis",
       "select:SelectGroup",
       "select:SelectLabel",
       "select:SelectSeparator",
-      "sidebar:SidebarSeparator",
       "text:TextClassContext"
     ]
   }
