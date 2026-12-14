@@ -2,6 +2,7 @@ export { Showcase } from "./showcase";
 export { SignIn } from "./sign-in";
 export { ThemeSwitcher } from "./theme-switcher";
 export { AssistantApp, type AssistantAppProps } from "./assistant/app";
+export type { AssistantPage } from "../shared/assistant-demo";
 export { PromptBox, type PromptBoxProps } from "./assistant/prompt-box";
 export { SearchDialog, type SearchDialogProps } from "./assistant/search-dialog";
 export { ScheduledTaskDialog, type ScheduledTaskDialogProps } from "./assistant/scheduled-task-dialog";

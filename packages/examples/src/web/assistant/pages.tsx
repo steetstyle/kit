@@ -1,6 +1,9 @@
 import {
+  Avatar,
+  AvatarFallback,
   Badge,
   Button,
+  Card,
   Checkbox,
   cn,
   DropdownMenu,
@@ -8,6 +11,8 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
@@ -52,9 +57,13 @@ import {
   BadgeCheckIcon,
   BarChart3Icon,
   BinocularsIcon,
+  BookOpenIcon,
+  CameraIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   CodeIcon,
   DatabaseIcon,
@@ -63,15 +72,20 @@ import {
   FolderIcon,
   FolderInputIcon,
   FolderPlusIcon,
+  Gamepad2Icon,
+  GlobeIcon,
   InboxIcon,
   LayoutGridIcon,
+  LeafIcon,
   LightbulbIcon,
   ListFilterIcon,
   ListIcon,
   ListTodoIcon,
   MailIcon,
+  MapIcon,
   MessageCircleIcon,
   MessageSquareIcon,
+  MusicIcon,
   NotebookIcon,
   PaletteIcon,
   PinIcon,
@@ -81,16 +95,33 @@ import {
   SettingsIcon,
   ShapesIcon,
   SheetIcon,
+  SparklesIcon,
   StickyNoteIcon,
   SunIcon,
   TableIcon,
   TimerIcon,
+  WalletIcon,
   Trash2Icon,
   XIcon,
   type LucideIcon,
 } from "lucide-react";
 import * as React from "react";
-import { ARTIFACT_KINDS, ARTIFACTS, PLUGINS, PROJECTS, RECENTS, TASK_TEMPLATES, type Plugin, type Project, type Recent, type TaskTemplate } from "../../shared/assistant-demo";
+import {
+  ARTIFACT_KINDS,
+  ARTIFACTS,
+  EXPLORE_CATEGORIES,
+  EXPLORE_COLLECTIONS,
+  EXPLORE_FEATURED,
+  EXPLORE_PICKS,
+  exploreItem,
+  PLUGINS,
+  PROJECTS,
+  RECENTS,
+  TASK_TEMPLATES,
+  type ExploreCategory,
+  type ExploreItem,
+  type ExploreTone,
+  type Plugin, type Project, type Recent, type TaskTemplate } from "../../shared/assistant-demo";
 import {
   ARTIFACT_DATES,
   ARTIFACT_OWNERS,
@@ -925,22 +956,191 @@ export function PluginsPage() {
   );
 }
 
+const EXPLORE_ICONS: Record<ExploreItem["icon"], LucideIcon> = {
+  calendar: CalendarIcon,
+  chart: BarChart3Icon,
+  palette: PaletteIcon,
+  map: MapIcon,
+  music: MusicIcon,
+  book: BookOpenIcon,
+  camera: CameraIcon,
+  gamepad: Gamepad2Icon,
+  leaf: LeafIcon,
+  globe: GlobeIcon,
+  sparkles: SparklesIcon,
+  wallet: WalletIcon,
+};
+
+const TONE_FILLS: Record<ExploreTone, string> = {
+  brand: "bg-brand-subtle",
+  info: "bg-info-subtle",
+  positive: "bg-positive-subtle",
+  warning: "bg-warning-subtle",
+  negative: "bg-negative-subtle",
+  neutral: "bg-neutral-subtle",
+};
+
+/** The picture of a made thing: its tone's subtle fill with a large icon (the demo has no screenshots). */
+function ExplorePreview({ item, large, className }: { item: ExploreItem; large?: boolean; className?: string }) {
+  const Icon = EXPLORE_ICONS[item.icon];
+  return (
+    <div aria-hidden className={cn("flex items-center justify-center rounded-lg text-on-surface", TONE_FILLS[item.tone], className)}>
+      {/* An illustration, not a control icon: it scales with the tile. */}
+      <Icon className={large ? "size-20" : "size-12"} strokeWidth={1} />
+    </div>
+  );
+}
+
+function ExploreAuthor({ author }: { author: string }) {
+  return (
+    <span className="flex items-center gap-2 text-footnote text-on-surface-subtle">
+      <Avatar size="sm">
+        <AvatarFallback>{author.slice(1, 2).toLocaleUpperCase("tr-TR")}</AvatarFallback>
+      </Avatar>
+      {author}
+    </span>
+  );
+}
+
+function ExploreCard({ item }: { item: ExploreItem }) {
+  return (
+    <li className="w-64 shrink-0 snap-start">
+      <a href={`#${item.id}`} className="group flex flex-col gap-3 rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-line-focus">
+        <ExplorePreview item={item} className="aspect-4/3 group-hover:bg-overlay-hover" />
+        <span className="flex flex-col gap-1">
+          <span className="text-body-md font-medium text-on-surface">{item.title}</span>
+          <span className="line-clamp-2 text-footnote text-on-surface-subtle">{item.description}</span>
+        </span>
+      </a>
+      <div className="mt-2">
+        <ExploreAuthor author={item.author} />
+      </div>
+    </li>
+  );
+}
+
+const EXPLORE_ANY = "Her şey";
+
 export function ExplorePage() {
+  const [pick, setPick] = React.useState(0);
+  const [category, setCategory] = React.useState<ExploreCategory | null>(null);
+  const current = exploreItem(EXPLORE_PICKS[pick]!);
+  const featured = exploreItem(EXPLORE_FEATURED);
+  const shown = (ids: string[]) => ids.map(exploreItem).filter((i) => !category || i.category === category);
+  const today = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  const step = (by: number) => setPick((p) => (p + by + EXPLORE_PICKS.length) % EXPLORE_PICKS.length);
   return (
     <Page>
       <PageHeader>
         <PageTitle>Keşfet</PageTitle>
-        <Badge>Beta</Badge>
+        <span className="text-body-md text-on-surface-subtle">{today}</span>
+        <PageActions>
+          <Button variant="outline" size="sm">
+            Profil oluştur
+          </Button>
+        </PageActions>
       </PageHeader>
-      <Empty className="mt-16">
-        <EmptyHeader>
-          <EmptyMedia>
-            <StickyNoteIcon />
-          </EmptyMedia>
-          <EmptyTitle>Yakında</EmptyTitle>
-          <EmptyDescription>Bu sayfa 4. aşamada gelecek.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+
+      <PageSection aria-roledescription="carousel" aria-labelledby="explore-pick">
+        <PageSectionTitle id="explore-pick" variant="label">
+          Editörün seçimi
+        </PageSectionTitle>
+        <ExplorePreview item={current} large className="aspect-video sm:aspect-21/9" />
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-w-0 grow flex-col gap-1">
+            <h3 className="text-heading-sm text-on-surface" aria-live="polite">
+              {current.title}
+            </h3>
+            <ExploreAuthor author={current.author} />
+          </div>
+          <Button variant="secondary" size="icon" aria-label="Önceki seçim" onClick={() => step(-1)}>
+            <ChevronLeftIcon />
+          </Button>
+          <Button variant="secondary" size="icon" aria-label="Sonraki seçim" onClick={() => step(1)}>
+            <ChevronRightIcon />
+          </Button>
+          <Button>Aç</Button>
+        </div>
+      </PageSection>
+
+      <PageSection className="mt-12 rounded-xl bg-surface-2 p-6" aria-labelledby="explore-mood">
+        <h2 id="explore-mood" className="flex flex-wrap items-baseline justify-center gap-x-2 text-center text-heading-md text-on-surface">
+          Şunu arıyorum:
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="h-auto px-1 text-heading-md text-on-surface-brand">
+                {category ? EXPLORE_CATEGORIES.find((c) => c.id === category)!.title.toLocaleLowerCase("tr-TR") : EXPLORE_ANY.toLocaleLowerCase("tr-TR")}
+                <ChevronDownIcon />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center">
+              <DropdownMenuRadioGroup value={category ?? "any"} onValueChange={(v) => setCategory(v === "any" ? null : (v as ExploreCategory))}>
+                <DropdownMenuRadioItem value="any">{EXPLORE_ANY}</DropdownMenuRadioItem>
+                {EXPLORE_CATEGORIES.map((c) => (
+                  <DropdownMenuRadioItem key={c.id} value={c.id}>
+                    {c.title}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </h2>
+        <div role="group" aria-label="Kategoriler" className="grid grid-cols-1 gap-3 md:grid-cols-3">
+          {EXPLORE_CATEGORIES.map((c) => (
+            <Item
+              key={c.id}
+              variant="outline"
+              asChild
+              className={cn("items-start rounded-xl bg-surface-1", category === c.id && "border-line-selected")}
+            >
+              <button type="button" aria-pressed={category === c.id} onClick={() => setCategory((v) => (v === c.id ? null : c.id))}>
+                <ItemContent>
+                  <ItemTitle>{c.title}</ItemTitle>
+                  <ItemDescription>{c.description}</ItemDescription>
+                </ItemContent>
+              </button>
+            </Item>
+          ))}
+        </div>
+      </PageSection>
+
+      {EXPLORE_COLLECTIONS.map((col) => {
+        const items = shown(col.items);
+        return items.length ? (
+          <PageSection key={col.id} className="mt-12" aria-labelledby={`explore-${col.id}`}>
+            <div className="flex flex-col gap-1">
+              <span className="text-caption text-on-surface-subtle">Koleksiyon</span>
+              <PageSectionTitle id={`explore-${col.id}`}>{col.title}</PageSectionTitle>
+              <p className="text-body-md text-on-surface-subtle">{col.description}</p>
+            </div>
+            <ul className="-mx-1 flex snap-x gap-4 overflow-x-auto px-1 pb-2">
+              {items.map((i) => (
+                <ExploreCard key={i.id} item={i} />
+              ))}
+            </ul>
+          </PageSection>
+        ) : null;
+      })}
+
+      {!category || featured.category === category ? (
+        <PageSection className="mt-12" aria-labelledby="explore-featured">
+          <Card className="overflow-hidden p-0 md:flex-row">
+            <ExplorePreview item={featured} large className="aspect-video rounded-none md:aspect-auto md:w-1/2" />
+            <div className="flex flex-col gap-3 p-6 md:w-1/2">
+              <span className="text-caption text-on-surface-subtle">Öne çıkan çıktı</span>
+              <h2 id="explore-featured" className="text-heading-md text-on-surface">
+                {featured.title}
+              </h2>
+              <p className="text-body-md text-on-surface-subtle">{featured.description}</p>
+              <ExploreAuthor author={featured.author} />
+              <div className="mt-auto flex gap-2 pt-3">
+                <Button>Aç</Button>
+                <Button variant="outline">Kendin yap</Button>
+              </div>
+            </div>
+          </Card>
+        </PageSection>
+      ) : null}
     </Page>
   );
 }

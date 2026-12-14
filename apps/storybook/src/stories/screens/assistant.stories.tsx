@@ -358,3 +358,32 @@ export const Plugins: StoryObj = {
     await expect(canvas.getByRole("button", { name: "Posta kurulu" })).toHaveAttribute("aria-pressed", "true");
   },
 };
+
+export const Explore: StoryObj = {
+  name: "Explore page",
+  render: () => <AssistantApp instant initialPage="explore" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("heading", { level: 3, name: "İmzalı tebrik kartı" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Sonraki seçim" }));
+    await expect(canvas.getByRole("heading", { level: 3, name: "Kıtaların kayması" })).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Önceki seçim" }));
+    await userEvent.click(canvas.getByRole("button", { name: "Önceki seçim" }));
+    await expect(canvas.getByRole("heading", { level: 3, name: "Ritim makinesi" })).toBeVisible();
+    // A category keeps only its things: "Ekipçe kullanılanlar" stays, the creative collection's
+    // "Kelime bulmacası" (personal) goes, and the featured team board stays.
+    const team = canvas.getByRole("button", { name: /Ekip araçları/ });
+    await userEvent.click(team);
+    await expect(team).toHaveAttribute("aria-pressed", "true");
+    await expect(canvas.queryByText("Kelime bulmacası")).toBeNull();
+    await expect(canvas.getByRole("heading", { level: 2, name: "Ekipçe kullanılanlar" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { level: 2, name: "Çeyrek hedefleri" })).toBeVisible();
+    // The "Şunu arıyorum" menu sets the same filter.
+    await userEvent.click(canvas.getByRole("button", { name: /ekip araçları/ }));
+    await userEvent.click(await screen.findByRole("menuitemradio", { name: "Kişisel araçlar" }));
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+    await expect(canvas.getByText("Kelime bulmacası")).toBeVisible();
+    await expect(canvas.queryByRole("heading", { level: 2, name: "Çeyrek hedefleri" })).toBeNull();
+    await expect(canvas.getByRole("button", { name: /Kişisel araçlar/ })).toHaveAttribute("aria-pressed", "true");
+  },
+};

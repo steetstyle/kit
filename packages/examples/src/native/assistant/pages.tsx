@@ -1,6 +1,9 @@
 import {
+  Avatar,
+  AvatarFallback,
   Badge,
   Button,
+  Card,
   Checkbox,
   cn,
   DropdownMenu,
@@ -18,6 +21,7 @@ import {
   EmptyHeader,
   EmptyMedia,
   EmptyTitle,
+  focusRing,
   Icon,
   InputGroup,
   InputGroupAddon,
@@ -53,9 +57,13 @@ import {
   BadgeCheckIcon,
   BarChart3Icon,
   BinocularsIcon,
+  BookOpenIcon,
+  CameraIcon,
   CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   ClockIcon,
   CodeIcon,
   DatabaseIcon,
@@ -64,15 +72,20 @@ import {
   FolderIcon,
   FolderInputIcon,
   FolderPlusIcon,
+  Gamepad2Icon,
+  GlobeIcon,
   InboxIcon,
   LayoutGridIcon,
+  LeafIcon,
   LightbulbIcon,
   ListFilterIcon,
   ListIcon,
   ListTodoIcon,
   MailIcon,
+  MapIcon,
   MessageCircleIcon,
   MessageSquareIcon,
+  MusicIcon,
   NotebookIcon,
   PaletteIcon,
   PinIcon,
@@ -82,17 +95,34 @@ import {
   SettingsIcon,
   ShapesIcon,
   SheetIcon,
+  SparklesIcon,
   StickyNoteIcon,
   SunIcon,
   TableIcon,
   TimerIcon,
+  WalletIcon,
   Trash2Icon,
   XIcon,
   type LucideIcon,
 } from "lucide-react-native";
 import * as React from "react";
-import { View } from "react-native";
-import { ARTIFACT_KINDS, ARTIFACTS, PLUGINS, PROJECTS, RECENTS, TASK_TEMPLATES, type Plugin, type Project, type Recent, type TaskTemplate } from "../../shared/assistant-demo";
+import { Pressable, ScrollView, View } from "react-native";
+import {
+  ARTIFACT_KINDS,
+  ARTIFACTS,
+  EXPLORE_CATEGORIES,
+  EXPLORE_COLLECTIONS,
+  EXPLORE_FEATURED,
+  EXPLORE_PICKS,
+  exploreItem,
+  PLUGINS,
+  PROJECTS,
+  RECENTS,
+  TASK_TEMPLATES,
+  type ExploreCategory,
+  type ExploreItem,
+  type ExploreTone,
+  type Plugin, type Project, type Recent, type TaskTemplate } from "../../shared/assistant-demo";
 import {
   ARTIFACT_DATES,
   ARTIFACT_OWNERS,
@@ -916,24 +946,204 @@ export function PluginsPage() {
   );
 }
 
+const EXPLORE_ICONS: Record<ExploreItem["icon"], LucideIcon> = {
+  calendar: CalendarIcon,
+  chart: BarChart3Icon,
+  palette: PaletteIcon,
+  map: MapIcon,
+  music: MusicIcon,
+  book: BookOpenIcon,
+  camera: CameraIcon,
+  gamepad: Gamepad2Icon,
+  leaf: LeafIcon,
+  globe: GlobeIcon,
+  sparkles: SparklesIcon,
+  wallet: WalletIcon,
+};
+
+const TONE_FILLS: Record<ExploreTone, string> = {
+  brand: "bg-brand-subtle",
+  info: "bg-info-subtle",
+  positive: "bg-positive-subtle",
+  warning: "bg-warning-subtle",
+  negative: "bg-negative-subtle",
+  neutral: "bg-neutral-subtle",
+};
+
+/** The picture of a made thing: its tone's subtle fill with a large icon (the demo has no screenshots). */
+function ExplorePreview({ item, large, className }: { item: ExploreItem; large?: boolean; className?: string }) {
+  return (
+    <View aria-hidden className={cn("items-center justify-center rounded-lg", TONE_FILLS[item.tone], className)}>
+      {/* An illustration, not a control icon: it scales with the tile. */}
+      <Icon as={EXPLORE_ICONS[item.icon]} className={large ? "size-20" : "size-12"} strokeWidth={1} />
+    </View>
+  );
+}
+
+function ExploreAuthor({ author }: { author: string }) {
+  return (
+    <View className="flex-row items-center gap-2">
+      <Avatar size="sm" alt={author}>
+        <AvatarFallback>
+          <Text>{author.slice(1, 2).toLocaleUpperCase("tr-TR")}</Text>
+        </AvatarFallback>
+      </Avatar>
+      <Text className="text-footnote text-on-surface-subtle">{author}</Text>
+    </View>
+  );
+}
+
+function ExploreCard({ item }: { item: ExploreItem }) {
+  return (
+    <View className="w-56 gap-2">
+      <Pressable role="link" aria-label={item.title} className={cn("gap-3 rounded-xl", focusRing)}>
+        {({ pressed }) => (
+          <>
+            <ExplorePreview item={item} className="h-40" />
+            {pressed ? <View className="absolute inset-x-0 top-0 h-40 rounded-lg bg-overlay-pressed" /> : null}
+            <View className="gap-1">
+              <Text className="text-body-md font-medium text-on-surface">{item.title}</Text>
+              <Text numberOfLines={2} className="text-footnote text-on-surface-subtle">
+                {item.description}
+              </Text>
+            </View>
+          </>
+        )}
+      </Pressable>
+      <ExploreAuthor author={item.author} />
+    </View>
+  );
+}
+
+const EXPLORE_ANY = "Her şey";
+
 export function ExplorePage() {
+  const [pick, setPick] = React.useState(0);
+  const [category, setCategory] = React.useState<ExploreCategory | null>(null);
+  const current = exploreItem(EXPLORE_PICKS[pick]!);
+  const featured = exploreItem(EXPLORE_FEATURED);
+  const shown = (ids: string[]) => ids.map(exploreItem).filter((i) => !category || i.category === category);
+  const today = new Date().toLocaleDateString("tr-TR", { day: "numeric", month: "short" });
+  const step = (by: number) => setPick((p) => (p + by + EXPLORE_PICKS.length) % EXPLORE_PICKS.length);
+  const label = (category ? EXPLORE_CATEGORIES.find((c) => c.id === category)!.title : EXPLORE_ANY).toLocaleLowerCase("tr-TR");
   return (
     <Page>
       <PageHeader>
         <PageTitle>Keşfet</PageTitle>
-        <Badge>
-          <Text>Beta</Text>
-        </Badge>
+        <Text className="text-body-md text-on-surface-subtle">{today}</Text>
+        <PageActions>
+          <Button variant="outline" size="sm">
+            <Text>Profil oluştur</Text>
+          </Button>
+        </PageActions>
       </PageHeader>
-      <Empty className="mt-16">
-        <EmptyHeader>
-          <EmptyMedia>
-            <Icon as={StickyNoteIcon} />
-          </EmptyMedia>
-          <EmptyTitle>Yakında</EmptyTitle>
-          <EmptyDescription>Bu sayfa 4. aşamada gelecek.</EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+
+      <PageSection>
+        <PageSectionTitle variant="label">Editörün seçimi</PageSectionTitle>
+        <ExplorePreview item={current} large className="aspect-video" />
+        <View className="flex-row items-center gap-3">
+          <View className="min-w-0 flex-1 gap-1">
+            <Text role="heading" aria-level={3} aria-live="polite" className="text-heading-sm text-on-surface">
+              {current.title}
+            </Text>
+            <ExploreAuthor author={current.author} />
+          </View>
+          <Button variant="secondary" size="icon" aria-label="Önceki seçim" onPress={() => step(-1)}>
+            <Icon as={ChevronLeftIcon} />
+          </Button>
+          <Button variant="secondary" size="icon" aria-label="Sonraki seçim" onPress={() => step(1)}>
+            <Icon as={ChevronRightIcon} />
+          </Button>
+          <Button>
+            <Text>Aç</Text>
+          </Button>
+        </View>
+      </PageSection>
+
+      <PageSection className="mt-10 rounded-xl bg-surface-2 p-5">
+        <View className="flex-row flex-wrap items-center justify-center gap-x-1">
+          <Text role="heading" aria-level={2} className="text-heading-md text-on-surface">
+            Şunu arıyorum:
+          </Text>
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" className="px-1">
+                <Text className="text-heading-md text-on-surface-brand">{label}</Text>
+                <Icon as={ChevronDownIcon} className="text-on-surface-brand" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <RadioRow checked={!category} onPress={() => setCategory(null)}>
+                {EXPLORE_ANY}
+              </RadioRow>
+              {EXPLORE_CATEGORIES.map((c) => (
+                <RadioRow key={c.id} checked={category === c.id} onPress={() => setCategory(c.id)}>
+                  {c.title}
+                </RadioRow>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </View>
+        <View role="group" aria-label="Kategoriler" className="gap-3">
+          {EXPLORE_CATEGORIES.map((c) => (
+            <Item
+              key={c.id}
+              variant="outline"
+              role="button"
+              aria-pressed={category === c.id}
+              onPress={() => setCategory((v) => (v === c.id ? null : c.id))}
+              className={cn("rounded-xl bg-surface-1", category === c.id && "border-line-selected")}
+            >
+              <ItemContent>
+                <ItemTitle>{c.title}</ItemTitle>
+                <ItemDescription>{c.description}</ItemDescription>
+              </ItemContent>
+            </Item>
+          ))}
+        </View>
+      </PageSection>
+
+      {EXPLORE_COLLECTIONS.map((col) => {
+        const items = shown(col.items);
+        return items.length ? (
+          <PageSection key={col.id} className="mt-10">
+            <View className="gap-1">
+              <Text className="text-caption text-on-surface-subtle">Koleksiyon</Text>
+              <PageSectionTitle>{col.title}</PageSectionTitle>
+              <Text className="text-body-md text-on-surface-subtle">{col.description}</Text>
+            </View>
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} className="-mx-6" contentContainerClassName="gap-4 px-6">
+              {items.map((i) => (
+                <ExploreCard key={i.id} item={i} />
+              ))}
+            </ScrollView>
+          </PageSection>
+        ) : null;
+      })}
+
+      {!category || featured.category === category ? (
+        <PageSection className="mt-10">
+          <Card className="overflow-hidden py-0">
+            <ExplorePreview item={featured} large className="aspect-video rounded-none" />
+            <View className="gap-3 p-5">
+              <Text className="text-caption text-on-surface-subtle">Öne çıkan çıktı</Text>
+              <Text role="heading" aria-level={2} className="text-heading-md text-on-surface">
+                {featured.title}
+              </Text>
+              <Text className="text-body-md text-on-surface-subtle">{featured.description}</Text>
+              <ExploreAuthor author={featured.author} />
+              <View className="flex-row gap-2 pt-3">
+                <Button>
+                  <Text>Aç</Text>
+                </Button>
+                <Button variant="outline">
+                  <Text>Kendin yap</Text>
+                </Button>
+              </View>
+            </View>
+          </Card>
+        </PageSection>
+      ) : null}
     </Page>
   );
 }

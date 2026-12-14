@@ -126,3 +126,53 @@ export const PLUGINS: Plugin[] = [
   { id: "db", name: "Veritabanı", description: "Tabloları sorgula, şema ve kayıtları incele", kind: "Bağlayıcı", by: "Örnek Yazılım", icon: "database" },
   { id: "review", name: "Kod incelemesi", description: "Değişiklikleri hatalar ve stil kuralları için incele", kind: "Beceri", by: "Kit", icon: "code" },
 ];
+
+/** Keşfet: things other people made, grouped into collections. */
+export type ExploreCategory = "team" | "creative" | "personal";
+export type ExploreTone = "brand" | "info" | "positive" | "warning" | "negative" | "neutral";
+
+export interface ExploreItem {
+  id: string;
+  title: string;
+  description: string;
+  author: string;
+  category: ExploreCategory;
+  icon: "calendar" | "chart" | "palette" | "map" | "music" | "book" | "camera" | "gamepad" | "leaf" | "globe" | "sparkles" | "wallet";
+  /** Fill of the preview tile (a `*-subtle` role). */
+  tone: ExploreTone;
+}
+
+export const EXPLORE_CATEGORIES: { id: ExploreCategory; title: string; description: string }[] = [
+  { id: "team", title: "Ekip araçları", description: "İşi planlayın, başarıları birlikte kutlayın." },
+  { id: "creative", title: "Yaratıcı araçlar", description: "Fotoğraf, renk ve yazıyla oynayın." },
+  { id: "personal", title: "Kişisel araçlar", description: "Günlük işler için pratik yardımcılar." },
+];
+
+export const EXPLORE_ITEMS: ExploreItem[] = [
+  { id: "kartpostal", title: "İmzalı tebrik kartı", description: "Ekipçe imzalanan, açılınca canlanan bir doğum günü kartı.", author: "@şule", category: "team", icon: "sparkles", tone: "brand" },
+  { id: "vardiya", title: "Vardiya çizelgesi", description: "Haftalık vardiyaları sürükleyip bırakarak dağıtın.", author: "@çağrı", category: "team", icon: "calendar", tone: "info" },
+  { id: "hedef", title: "Çeyrek hedefleri", description: "Ekip hedeflerini ve ilerlemeyi tek panoda izleyin.", author: "@ilkay", category: "team", icon: "chart", tone: "positive" },
+  { id: "palet", title: "Renk paleti üreticisi", description: "Bir fotoğraftan erişilebilir bir renk paleti çıkarın.", author: "@gökçe", category: "creative", icon: "palette", tone: "warning" },
+  { id: "kolaj", title: "Fotoğraf kolajı", description: "Fotoğrafları ızgaraya dizin, kenar ve boşlukları ayarlayın.", author: "@özge", category: "creative", icon: "camera", tone: "negative" },
+  { id: "şiir", title: "Şiir defteri", description: "Ölçü ve uyak sayan, sesli okuyan bir yazı defteri.", author: "@ilkay", category: "creative", icon: "book", tone: "neutral" },
+  { id: "bütçe", title: "Aylık bütçe", description: "Harcamaları kategoriye ayırın, ay sonunu tahmin edin.", author: "@çağrı", category: "personal", icon: "wallet", tone: "positive" },
+  { id: "bitki", title: "Bitki sulama takvimi", description: "Hangi saksının ne zaman su istediğini hatırlatır.", author: "@şule", category: "personal", icon: "leaf", tone: "info" },
+  { id: "rota", title: "Gezi rotası", description: "Duraklarınızı haritada sıralayın, yürüme süresini görün.", author: "@gökçe", category: "personal", icon: "map", tone: "brand" },
+  { id: "kıtalar", title: "Kıtaların kayması", description: "Milyonlarca yıl içinde kıtaların nasıl ayrıldığını izleyin.", author: "@özge", category: "creative", icon: "globe", tone: "info" },
+  { id: "ritim", title: "Ritim makinesi", description: "Davul kalıpları kurun, temposunu değiştirin, çalın.", author: "@ilkay", category: "creative", icon: "music", tone: "warning" },
+  { id: "bulmaca", title: "Kelime bulmacası", description: "Her gün yeni bir Türkçe kelimeyi altı denemede bulun.", author: "@çağrı", category: "personal", icon: "gamepad", tone: "negative" },
+];
+
+/** Editörün seçimi: the carousel at the top. */
+export const EXPLORE_PICKS = ["kartpostal", "kıtalar", "ritim"];
+
+export const EXPLORE_COLLECTIONS: { id: string; title: string; description: string; items: string[] }[] = [
+  { id: "öğren", title: "Çevremizdeki dünyayı öğrenmek", description: "Binaların, doğanın ve büyük fikirlerin içine bakın.", items: ["kıtalar", "bitki", "rota", "şiir"] },
+  { id: "birlikte", title: "Ekipçe kullanılanlar", description: "Planlamak, paylaşmak ve kutlamak için.", items: ["kartpostal", "vardiya", "hedef", "bütçe"] },
+  { id: "oyna", title: "Oynanacak şeyler", description: "Biraz eğlence, biraz merak.", items: ["ritim", "bulmaca", "kolaj", "palet"] },
+];
+
+/** Öne çıkan çıktı. */
+export const EXPLORE_FEATURED = "hedef";
+
+export const exploreItem = (id: string) => EXPLORE_ITEMS.find((i) => i.id === id)!;
