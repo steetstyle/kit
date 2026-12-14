@@ -1,6 +1,7 @@
 import * as React from "react";
 import { TextInput, View } from "react-native";
 import { cn } from "../lib/utils";
+import { useInputTextStyle } from "../lib/input-text";
 import { Text, TextClassContext } from "./text";
 
 interface InputGroupContextValue {
@@ -38,10 +39,14 @@ export function InputGroup({
         )}
         {...props}
       >
-        {/* Native has no sibling selectors: an icon add-on drops its padding on the side that meets the input. */}
+        {/* Native has no sibling selectors: an icon add-on drops its padding on the side that meets the input,
+            and a text add-on draws the line on that side, as first:border-r / last:border-l do on web. */}
         {React.Children.map(children, (child, i) => {
-          if (!React.isValidElement<{ className?: string }>(child) || child.type !== InputGroupAddon) return child;
+          if (!React.isValidElement<{ className?: string }>(child)) return child;
           const count = React.Children.count(children);
+          if (child.type === InputGroupText)
+            return React.cloneElement(child, { className: cn(i === 0 && "border-r", i === count - 1 && i > 0 && "border-l", child.props.className) });
+          if (child.type !== InputGroupAddon) return child;
           return React.cloneElement(child, { className: cn(i > 0 && "pl-0", i < count - 1 && "pr-0", child.props.className) });
         })}
       </View>
@@ -58,16 +63,22 @@ export function InputGroupAddon({ className, ...props }: React.ComponentProps<ty
   );
 }
 
-/** Text add-on with a sunken fill, e.g. "https://" or "₺". */
-export function InputGroupText({ className, ...props }: React.ComponentProps<typeof Text>) {
-  return <Text className={cn("self-stretch bg-surface-2 px-inset-control text-on-surface-subtle web:flex web:items-center", className)} {...props} />;
+/** Text add-on with a sunken fill, e.g. "https://" or "₺". A View centres the text; a bare Text sits at the top on iOS. */
+export function InputGroupText({ className, children, ...props }: React.ComponentProps<typeof View>) {
+  return (
+    <View className={cn("shrink-0 justify-center border-line-input bg-surface-2 px-inset-control", className)} {...props}>
+      <Text className="text-body-md text-on-surface-subtle">{children}</Text>
+    </View>
+  );
 }
 
-export function InputGroupInput({ className, onFocus, onBlur, editable = true, ...props }: React.ComponentProps<typeof TextInput>) {
+export function InputGroupInput({ className, onFocus, onBlur, editable = true, style, ...props }: React.ComponentProps<typeof TextInput>) {
   const { setFocused, field } = React.useContext(InputGroupContext);
+  const textStyle = useInputTextStyle(props.multiline);
   return (
     <TextInput
       {...field}
+      style={[textStyle, style]}
       editable={editable}
       onFocus={(e) => {
         setFocused(true);

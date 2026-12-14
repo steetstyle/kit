@@ -37,7 +37,7 @@ import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, CopyIcon, Ita
 import * as React from "react";
 import { View } from "react-native";
 import type { NativeCases } from "../../shared/catalog";
-import { CITIES, SELECT_CITIES } from "../../shared/form-demo";
+import { CITIES, SELECT_CITIES, TOPPINGS } from "../../shared/form-demo";
 
 const row = "flex-row items-center gap-2";
 
@@ -59,6 +59,30 @@ function Check({ id, label, initial = false, disabled }: { id: string; label: st
     <Choice id={id} label={label} onPress={disabled ? undefined : () => setOn((v) => !v)} disabled={disabled}>
       <Checkbox checked={on} onCheckedChange={setOn} disabled={disabled} aria-labelledby={id} />
     </Choice>
+  );
+}
+
+/** A parent box that is indeterminate while only some of its children are checked. */
+function Toppings() {
+  const [picked, setPicked] = React.useState<string[]>([TOPPINGS[0]!]);
+  const all = picked.length === TOPPINGS.length ? true : picked.length ? "indeterminate" : false;
+  return (
+    <View className="gap-3">
+      <Choice id="cb-all" label="Tüm süslemeler" onPress={() => setPicked(all === true ? [] : TOPPINGS)}>
+        <Checkbox checked={all} onCheckedChange={(c) => setPicked(c ? TOPPINGS : [])} aria-labelledby="cb-all" />
+      </Choice>
+      <View className="gap-3 pl-6">
+        {TOPPINGS.map((t, i) => {
+          const on = picked.includes(t);
+          const toggle = () => setPicked((p) => (on ? p.filter((x) => x !== t) : [...p, t]));
+          return (
+            <Choice key={t} id={`cb-top-${i}`} label={t} onPress={toggle}>
+              <Checkbox checked={on} onCheckedChange={toggle} aria-labelledby={`cb-top-${i}`} />
+            </Choice>
+          );
+        })}
+      </View>
+    </View>
   );
 }
 
@@ -114,6 +138,16 @@ function Volume({ disabled }: { disabled?: boolean }) {
         {disabled ? "Pasif" : `Ses düzeyi: ${value[0]}`}
       </Label>
       <Slider value={value} onValueChange={setValue} disabled={disabled} aria-labelledby={id} />
+    </View>
+  );
+}
+
+function PriceRange() {
+  const [value, setValue] = React.useState([250, 750]);
+  return (
+    <View className="gap-2">
+      <Label nativeID="slider-fiyat">{`Fiyat aralığı: ${value[0]} – ${value[1]} ₺`}</Label>
+      <Slider value={value} onValueChange={setValue} max={1000} step={50} aria-labelledby="slider-fiyat" />
     </View>
   );
 }
@@ -199,6 +233,7 @@ export const checkbox: NativeCases<"checkbox"> = {
       <Check id="cb-off" label="Seçili değil" />
     </View>
   ),
+  Indeterminate: () => <Toppings />,
   Disabled: () => <Check id="cb-disabled" label="Pasif" disabled />,
 };
 
@@ -243,6 +278,7 @@ export const select: NativeCases<"select"> = {
 
 export const slider: NativeCases<"slider"> = {
   Single: () => <Volume />,
+  Range: () => <PriceRange />,
   Disabled: () => <Volume disabled />,
 };
 

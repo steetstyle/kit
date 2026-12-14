@@ -12,7 +12,8 @@ cssInterop(AvatarPrimitive.Fallback, { className: { target: "style" } });
 const SIZES = { sm: "size-control-sm", md: "size-control-md", lg: "size-control-lg", xl: "size-control-xl" } as const;
 
 export function Avatar({ className, size = "md", ...props }: React.ComponentProps<typeof AvatarPrimitive.Root> & { size?: keyof typeof SIZES }) {
-  return <AvatarPrimitive.Root className={cn("relative shrink-0 overflow-hidden rounded-full", SIZES[size], className)} {...props} />;
+  // Web draws a 1px ring outside the circle; NativeWind has no ring, so native draws the same line as a border.
+  return <AvatarPrimitive.Root className={cn("relative shrink-0 overflow-hidden rounded-full border border-line", SIZES[size], className)} {...props} />;
 }
 
 export function AvatarImage({ className, ...props }: React.ComponentProps<typeof AvatarPrimitive.Image>) {

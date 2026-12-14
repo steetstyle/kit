@@ -794,7 +794,8 @@ function ChartFamilies() {
         <ChartContainer config={monthlyConfig} className="h-56">
           <BarChart data={MONTHLY} layout="vertical" accessibilityLayer>
             <CartesianGrid horizontal={false} />
-            <XAxis dataKey="ay" />
+            <XAxis type="number" hide />
+            <YAxis type="category" dataKey="ay" tickLine={false} axisLine={false} width={64} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Bar dataKey="satis" stackId="a" fill="var(--color-satis)" />
             <Bar dataKey="iade" stackId="a" fill="var(--color-iade)" radius={4} />
@@ -804,6 +805,7 @@ function ChartFamilies() {
           <ComposedChart data={MONTHLY} accessibilityLayer>
             <CartesianGrid vertical={false} />
             <XAxis dataKey="ay" tickLine={false} axisLine={false} tickFormatter={short} />
+            <YAxis tickLine={false} axisLine={false} width={32} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <Bar dataKey="satis" fill="var(--color-satis)" radius={4} />
             <Line dataKey="hedef" stroke="var(--color-hedef)" dot={false} />
@@ -903,7 +905,8 @@ function AnalyticsTools() {
         <ChartContainer config={depthConfig} className="h-56">
           <AreaChart data={DEPTH} accessibilityLayer>
             <CartesianGrid vertical={false} />
-            <XAxis dataKey="fiyat" tickFormatter={(v: string) => v.slice(3)} />
+            <XAxis dataKey="fiyat" tickLine={false} axisLine={false} />
+            <YAxis tickLine={false} axisLine={false} width={40} />
             <ChartTooltip content={<ChartTooltipContent />} />
             <ChartLegend content={<ChartLegendContent />} />
             <Area dataKey="alis" type="step" fill="var(--color-alis)" stroke="var(--color-alis)" />

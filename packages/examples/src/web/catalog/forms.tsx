@@ -35,7 +35,7 @@ import { AlignCenterIcon, AlignLeftIcon, AlignRightIcon, BoldIcon, CopyIcon, Ita
 import * as React from "react";
 import type { DateRange } from "react-day-picker";
 import type { WebCaseSet } from "../../shared/catalog";
-import { CITIES, SELECT_CITIES } from "../../shared/form-demo";
+import { CITIES, SELECT_CITIES, TOPPINGS } from "../../shared/form-demo";
 
 const col = "flex max-w-sm flex-col gap-stack-form";
 const row = "flex items-center gap-2";
@@ -139,12 +139,31 @@ export const checkbox: WebCaseSet<"checkbox"> = {
       <Checkbox id="cb-disabled" disabled />
     </Choice>
   ),
-  Indeterminate: () => (
-    <Choice id="cb-mixed" label="Kısmen">
-      <Checkbox id="cb-mixed" checked="indeterminate" />
-    </Choice>
-  ),
+  Indeterminate: () => <Toppings />,
 };
+
+/** A parent box that is indeterminate while only some of its children are checked. */
+function Toppings() {
+  const [picked, setPicked] = React.useState<string[]>([TOPPINGS[0]!]);
+  const all = picked.length === TOPPINGS.length ? true : picked.length ? "indeterminate" : false;
+  return (
+    <div className="flex flex-col gap-3">
+      <Choice id="cb-all" label="Tüm süslemeler">
+        <Checkbox id="cb-all" checked={all} onCheckedChange={(c) => setPicked(c === true ? TOPPINGS : [])} />
+      </Choice>
+      <div className="flex flex-col gap-3 pl-6">
+        {TOPPINGS.map((t, i) => {
+          const on = picked.includes(t);
+          return (
+            <Choice key={t} id={`cb-top-${i}`} label={t}>
+              <Checkbox id={`cb-top-${i}`} checked={on} onCheckedChange={() => setPicked((p) => (on ? p.filter((x) => x !== t) : [...p, t]))} />
+            </Choice>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 const shipping = (orientation: "vertical" | "horizontal", disabled?: boolean) => () => (
   <RadioGroup defaultValue="standart" orientation={orientation} disabled={disabled} aria-label="Kargo" className={orientation === "horizontal" ? "flex gap-4" : undefined}>

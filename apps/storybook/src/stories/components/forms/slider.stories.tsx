@@ -14,9 +14,14 @@ export const Single = story("slider", "Single", {
     await expect(volume).toHaveAttribute("aria-valuenow", "41");
   },
 });
-export const Disabled = story("slider", "Disabled");
 export const Range = story("slider", "Range", {
   play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getAllByRole("slider")).toHaveLength(2);
+    const [from, to] = within(canvasElement).getAllByRole("slider");
+    await expect(from).toHaveAttribute("aria-valuenow", "250");
+    await expect(to).toHaveAttribute("aria-valuenow", "750");
+    to!.focus();
+    await userEvent.keyboard("{ArrowLeft}");
+    await expect(to).toHaveAttribute("aria-valuenow", "700");
   },
 });
+export const Disabled = story("slider", "Disabled");

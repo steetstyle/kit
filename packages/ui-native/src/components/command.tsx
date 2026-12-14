@@ -4,6 +4,7 @@ import { Pressable, ScrollView, TextInput, View } from "react-native";
 import { cn, focusRing } from "../lib/utils";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "./dialog";
 import { Icon } from "./icon";
+import { useInputTextStyle } from "../lib/input-text";
 import { Text, TextClassContext } from "./text";
 
 interface CommandContextValue {
@@ -79,8 +80,9 @@ export function CommandDialog({
   );
 }
 
-export function CommandInput({ className, ...props }: React.ComponentProps<typeof TextInput>) {
+export function CommandInput({ className, style, ...props }: React.ComponentProps<typeof TextInput>) {
   const { search, setSearch } = useCommand();
+  const textStyle = useInputTextStyle();
   return (
     <View className="h-control-lg flex-row items-center gap-2 border-b border-line px-inset-control">
       <Icon as={SearchIcon} className="text-on-surface-subtlest" />
@@ -88,6 +90,7 @@ export function CommandInput({ className, ...props }: React.ComponentProps<typeo
         value={search}
         onChangeText={setSearch}
         autoCorrect={false}
+        style={[textStyle, style]}
         className={cn("h-full flex-1 text-body-md text-on-surface placeholder:text-on-surface-subtlest web:outline-none", className)}
         {...props}
       />

@@ -335,7 +335,9 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   }
 
   const legendHeight = legend ? 28 : 0;
-  const yAxisW = yAxis && !yAxis.hide ? (yAxis.width ?? 40) : 0;
+  // Horizontal bars put the category names in a column on the left (Recharts' YAxis type="category"),
+  // so they never sit on the bars; without a YAxis the column is still there.
+  const yAxisW = horizontalBars ? (yAxis?.hide ? 0 : (yAxis?.width ?? 64)) : yAxis && !yAxis.hide ? (yAxis.width ?? 40) : 0;
   const right = yAxis?.orientation === "right";
   const left = PAD.left + (right ? 0 : yAxisW);
   const w = size.width;
@@ -354,9 +356,11 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   const lineColor = resolve("line");
   const textColor = resolve("on-surface-subtle");
 
+  // The category axis is X, or Y when the bars lie down.
+  const catAxis = horizontalBars && yAxis?.dataKey ? yAxis : xAxis;
   const labelOf = (d: Datum | undefined, i: number) => {
-    const raw = d && xAxis?.dataKey ? d[xAxis.dataKey] : i + 1;
-    return xAxis?.tickFormatter ? xAxis.tickFormatter(raw, i) : String(raw);
+    const raw = d && catAxis?.dataKey ? d[catAxis.dataKey] : i + 1;
+    return catAxis?.tickFormatter ? catAxis.tickFormatter(raw, i) : String(raw);
   };
   const seriesKeys = [...bars, ...areas, ...lines].map((s) => s.dataKey);
   const colorOfKey = (key: string) => {
@@ -379,6 +383,9 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
   const ticks = tickStep
     ? Array.from({ length: Math.round((hi - lo) / tickStep) + 1 }, (_, k) => lo + k * tickStep)
     : [0, 0.25, 0.5, 0.75, 1].map((t) => lo + (hi - lo) * t);
+  // Like Recharts, skip category labels that would touch: every k-th one, k from the widest label (11px text ≈ 6.5px a character).
+  const widest = horizontalBars ? 0 : Math.max(0, ...data.map((d, i) => labelOf(d, i).length)) * 6.5 + 8;
+  const labelEvery = Math.max(1, Math.ceil(widest / band));
   const yTick = (v: number, i: number) => (yAxis?.tickFormatter ? yAxis.tickFormatter(v, i) : fmt(v));
 
   return (
@@ -482,7 +489,15 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
                 ),
               )
             : null}
-          {xAxis?.hide
+          {horizontalBars
+            ? yAxis?.hide
+              ? null
+              : data.map((d, i) => (
+                  <SvgText key={i} x={left - 6} y={c2p(i) + 4} fontSize={11} fill={textColor} textAnchor="end">
+                    {labelOf(d, i)}
+                  </SvgText>
+                ))
+            : xAxis?.hide
             ? null
             : scatterMode
               ? [0, 0.25, 0.5, 0.75, 1].map((t) => (
@@ -491,15 +506,11 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
                   </SvgText>
                 ))
               : data.map((d, i) =>
-                  horizontalBars ? (
-                    <SvgText key={i} x={left + 4} y={c2p(i) - barW / 2 - 4} fontSize={11} fill={textColor} textAnchor="start">
-                      {labelOf(d, i)}
-                    </SvgText>
-                  ) : (
+                  i % labelEvery === 0 ? (
                     <SvgText key={i} x={c2p(i)} y={h - 8} fontSize={11} fill={textColor} textAnchor="middle">
                       {labelOf(d, i)}
                     </SvgText>
-                  ),
+                  ) : null,
                 )}
         </Svg>
         {/* One press target per category (or point): works with touch, mouse and keyboard, and reads its values aloud. */}
@@ -816,7 +827,10 @@ export function ChartStat({
     <View className={cn("gap-1 rounded-lg border border-line bg-surface-1 p-4", className)}>
       <Text className="text-caption text-on-surface-subtle">{label}</Text>
       <View className="flex-row items-end justify-between gap-3">
-        <Text className="shrink text-heading-lg">{value}</Text>
+        {/* One line, as on web: a narrow card shrinks the number instead of breaking "₺184.320" in two. */}
+        <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} className="shrink text-heading-lg text-on-surface" style={{ fontVariant: ["tabular-nums"] }}>
+          {value}
+        </Text>
         {trend ? <Sparkline data={trend} color={up ? "chart-up" : "chart-down"} area width={64} /> : null}
       </View>
       {delta != null ? (

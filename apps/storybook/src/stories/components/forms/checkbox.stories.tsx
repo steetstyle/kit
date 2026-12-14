@@ -12,13 +12,20 @@ export const States = story("checkbox", "States", {
     await expect(box).toBeChecked();
   },
 });
+export const Indeterminate = story("checkbox", "Indeterminate", {
+  play: async ({ canvasElement }) => {
+    const c = within(canvasElement);
+    const all = c.getByRole("checkbox", { name: "Tüm süslemeler" });
+    await expect(all).toHaveAttribute("aria-checked", "mixed");
+    await userEvent.click(all);
+    await expect(all).toBeChecked();
+    await expect(c.getByRole("checkbox", { name: "Çikolata" })).toBeChecked();
+    await userEvent.click(c.getByRole("checkbox", { name: "Fındık" }));
+    await expect(all).toHaveAttribute("aria-checked", "mixed");
+  },
+});
 export const Disabled = story("checkbox", "Disabled", {
   play: async ({ canvasElement }) => {
     await expect(within(canvasElement).getByRole("checkbox", { name: "Pasif" })).toBeDisabled();
-  },
-});
-export const Indeterminate = story("checkbox", "Indeterminate", {
-  play: async ({ canvasElement }) => {
-    await expect(within(canvasElement).getByRole("checkbox", { name: "Kısmen" })).toHaveAttribute("aria-checked", "mixed");
   },
 });
