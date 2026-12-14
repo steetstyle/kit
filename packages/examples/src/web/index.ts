@@ -9,3 +9,4 @@ export { ScheduledTaskDialog, type ScheduledTaskDialogProps } from "./assistant/
 export { WEB_CASES } from "./catalog";
 export * from "../shared/catalog";
 export * from "../shared/screens";
+export * from "../shared/a2ui-demo";

@@ -1,22 +1,166 @@
 import { BASIC_CATALOG_ID, type RendererMessage } from "@kit/a2ui/core";
 import { A2uiSurface, MessageProcessor } from "@kit/a2ui/web";
+import { a2uiSurfaces, A2UI_CASES, type A2uiCase } from "@kit/examples/web";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
 
-const meta = { title: "Patterns/A2UI" } satisfies Meta;
+const meta = { title: "Patterns/A2UI", parameters: { layout: "padded" } } satisfies Meta;
 export default meta;
 
 const outbox: RendererMessage[] = [];
 
-function Surface({ messages, id }: { messages: unknown[]; id: string }) {
+function Surface({ messages, id, className = "max-w-md" }: { messages: unknown[]; id: string; className?: string }) {
   const processor = React.useMemo(() => {
     const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => outbox.push(m), now: () => new Date("2026-12-10T09:30:00Z") });
     p.process(messages);
     return p;
   }, [messages]);
-  return <A2uiSurface processor={processor} surfaceId={id} className="max-w-md" />;
+  return <A2uiSurface processor={processor} surfaceId={id} className={className} />;
 }
+
+/** A case of the Kit catalog: its surfaces one under another; Accessibility also lists what went back to the agent. */
+function KitCase({ name }: { name: A2uiCase }) {
+  const [errors, setErrors] = React.useState<string[]>([]);
+  const surfaces = React.useMemo(() => {
+    const found: string[] = [];
+    const list = a2uiSurfaces(name).map(([id, messages]) => {
+      const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => ("error" in m ? found.push(m.error.message) : outbox.push(m)) });
+      p.process(messages);
+      return { id, p };
+    });
+    queueMicrotask(() => setErrors(found));
+    return list;
+  }, [name]);
+  return (
+    <div className="flex max-w-2xl flex-col gap-10">
+      {surfaces.map(({ id, p }) => (
+        <section key={id} aria-label={id} className="flex flex-col gap-3">
+          {name === "Patterns" ? <h2 className="text-label text-on-surface-subtle">{id.replace("pattern-", "")}</h2> : null}
+          <A2uiSurface processor={p} surfaceId={id} />
+        </section>
+      ))}
+      {name === "Accessibility" ? (
+        <section aria-label="Ajana dönen hatalar" className="flex flex-col gap-2 rounded-lg border border-line p-4">
+          <h2 className="text-label text-on-surface">Ajana dönen hatalar</h2>
+          <ul className="flex list-disc flex-col gap-1 pl-5 text-body-md text-on-surface">
+            {errors.map((e) => (
+              <li key={e}>{e}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </div>
+  );
+}
+
+export const Overview: StoryObj = {
+  render: () => (
+    <div className="flex flex-col gap-16">
+      {A2UI_CASES.filter((c) => c !== "Accessibility").map((c) => (
+        <KitCase key={c} name={c} />
+      ))}
+    </div>
+  ),
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("heading", { name: "Sipariş özeti" })).toBeVisible();
+    await expect(canvas.getByRole("switch", { name: "Bildirimler" })).toBeChecked();
+    // The chart and the dashboard pattern both draw it: once in Components, once in Patterns.
+    await expect(canvas.getAllByRole("img", { name: "Aylık satış ve iade" })).toHaveLength(2);
+    await expect(canvas.getAllByRole("button", { name: "Kaydet" }).length).toBeGreaterThan(0);
+  },
+};
+
+export const Foundations: StoryObj = {
+  render: () => <KitCase name="Foundations" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    // Heading styles are headings for screen readers; body styles are not.
+    await expect(canvas.getByRole("heading", { name: "Sipariş özeti", level: 3 })).toHaveClass("text-heading-lg");
+    await expect(canvas.queryByRole("heading", { name: /Kargo İzmir/ })).toBeNull();
+    // A tone that is not readable on a fill falls back to the default tone.
+    const box = (fill: string) => canvasElement.querySelector(`.bg-${fill}-subtle`) as HTMLElement;
+    await expect(within(box("brand")).getByText("İade").closest(".text-on-surface-negative")).toBeNull();
+    await expect(within(box("negative")).getByText("İade").closest(".text-on-surface-negative")).not.toBeNull();
+    await expect(canvas.getByRole("group", { name: "Aralık xl" })).toHaveClass("gap-6");
+  },
+};
+
+export const Primitives: StoryObj = {
+  render: () => <KitCase name="Primitives" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("img", { name: "Çağla Öztürk" })).toBeVisible();
+    await expect(canvas.getByRole("button", { name: "Ayarlar" })).toBeVisible();
+    await expect(canvas.getByRole("img", { name: "Favori" })).toBeVisible();
+    await expect(canvas.getByRole("progressbar", { name: "Yükleme" })).toHaveAttribute("aria-valuetext", "%64");
+    await expect(canvas.getByRole("status", { name: "Siparişler yükleniyor" })).toBeInTheDocument();
+    const notify = canvas.getByRole("switch", { name: "Bildirimler" });
+    await expect(notify).toHaveAccessibleDescription("Sipariş durumu değişince haber ver.");
+    await userEvent.click(notify);
+    await expect(notify).not.toBeChecked();
+    await expect(canvas.getByRole("combobox", { name: "Şehir" })).toHaveTextContent("İzmir");
+    outbox.length = 0;
+    await userEvent.click(canvas.getByRole("button", { name: "Ekle" }));
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "bt_add", surfaceId: "primitives" } });
+  },
+};
+
+export const Components: StoryObj = {
+  render: () => <KitCase name="Components" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    await expect(canvas.getByRole("alert")).toHaveTextContent("Adres eksik");
+    const second = canvas.getByRole("button", { name: "Kargo ücreti ne kadar?" });
+    await expect(second).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(second);
+    await expect(canvas.getByText("₺500 üzeri siparişlerde kargo ücretsiz.")).toBeVisible();
+    outbox.length = 0;
+    await userEvent.click(canvas.getByRole("button", { name: /Seramik kupa/ }));
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "open_order", context: { id: "1042" } } });
+    await expect(canvas.getByRole("heading", { name: "Sonuç bulunamadı" })).toBeVisible();
+    await expect(canvas.getByText("Toplam").nextElementSibling).toHaveTextContent("₺1.249,90");
+    // Charts have a name, and their numbers are a table for screen readers.
+    await expect(canvas.getByRole("img", { name: "Kanallara göre satış" })).toBeVisible();
+    const data = canvas.getByRole("table", { name: "Satış eğilimi" });
+    await expect(within(data).getByRole("rowheader", { name: "Aralık" })).toBeInTheDocument();
+    const table = canvas.getAllByRole("table", { name: "Aylık satış ve iade" }).find((t) => !t.classList.contains("sr-only")) as HTMLElement;
+    await expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+  },
+};
+
+export const Patterns: StoryObj = {
+  render: () => <KitCase name="Patterns" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const save = canvas.getByRole("button", { name: "Kaydet" });
+    await expect(save).toBeDisabled();
+    await expect(save).toHaveAccessibleDescription("Önce zorunlu alanları doldurun.");
+    await userEvent.type(canvas.getByRole("textbox", { name: "Ad soyad" }), "Çağla Öztürk");
+    await userEvent.type(canvas.getByRole("textbox", { name: "E-posta" }), "cagla@ornek.com.tr");
+    await expect(save).toBeEnabled();
+    outbox.length = 0;
+    await userEvent.click(save);
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "save_contact", context: { form: { name: "Çağla Öztürk", email: "cagla@ornek.com.tr" } } } });
+    await expect(canvas.getByRole("list", { name: "Bildirimler" })).toBeVisible();
+    await expect(canvas.getByRole("heading", { name: "Yeni: ekip planı" })).toBeVisible();
+  },
+};
+
+export const Accessibility: StoryObj = {
+  render: () => <KitCase name="Accessibility" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const errors = canvas.getByRole("region", { name: "Ajana dönen hatalar" });
+    await waitFor(() => expect(within(errors).getAllByRole("listitem")).toHaveLength(3));
+    await expect(errors).toHaveTextContent('TextField "field" needs "label"');
+    await expect(errors).toHaveTextContent('Button "icon_btn" has no text');
+    await expect(errors).toHaveTextContent('Chart "chart" needs "title"');
+  },
+  // The surface is broken on purpose; the story shows what the agent is told, so axe would only repeat it.
+  parameters: { a11y: { test: "off" } },
+};
 
 const tiny =
   "data:image/svg+xml;utf8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 9'%3E%3Crect width='16' height='9' fill='%23ccc'/%3E%3C/svg%3E"; // kit-allow: inline placeholder image data, not a UI colour
@@ -70,7 +214,6 @@ const gallery = [
 ];
 
 export const BasicCatalog: StoryObj = {
-  name: "Basic catalog",
   render: () => <Surface messages={gallery} id="gallery" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
@@ -101,7 +244,6 @@ export const BasicCatalog: StoryObj = {
 };
 
 export const Streaming: StoryObj = {
-  name: "Streaming and v0.9.1",
   render: () => (
     <Surface
       id="legacy"

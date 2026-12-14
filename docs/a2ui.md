@@ -44,10 +44,39 @@ Functions: `required`, `regex` (the A2UI dialect), `length`, `numeric`, `email`,
 
 A missing component (still streaming) draws a skeleton; an unknown type a short note. Expression errors, unknown surfaces and duplicate ids go back to the agent as `error` messages.
 
+## Kit catalog (`urn:kit:a2ui:catalog:v1`)
+
+The basic catalog draws plain forms. The Kit catalog lets an agent ask for the design system itself: the same token roles, components and patterns a developer uses. It is the basic catalog plus optional Kit properties and new components, accepted by default (`catalogId: "urn:kit:a2ui:catalog:v1"`).
+
+Give the agent the catalog in one of two forms (both from `@kit/a2ui/core`, `/web` and `/native`):
+
+- `describeKitCatalog()`: compact text for a system prompt: tokens, every component with its properties, the accessibility rules and the patterns as JSON to copy.
+- `kitCatalogJson()`: the same as data, for tool schemas.
+
+| Layer | What the agent can use |
+|---|---|
+| Foundations | `gap` (none, xs … 2xl, `form`, `page`), `padding` (… `card`), `surface` (surface-1…3, neutral, brand, positive, warning, negative, info), `radius`, `border` on Row / Column; Text `style` (display … footnote, code), `tone`, `align`, `level` |
+| Primitives | Icon (`size`, `tone`), Image, Badge, Avatar, Spinner, Progress, Skeleton, Button (every Kit variant, `size`, `icon`), TextField, CheckBox, Switch, ChoicePicker, Select, Slider, DateTimeInput |
+| Components | Card (`title`, `description`, `footer`), Tabs, Modal, List, Alert, Accordion, Item, Empty, Table, KeyValue, Stat, Chart (bar, line, area, pie, donut) |
+| Patterns | `form`, `summary`, `dashboard`, `list`, `empty`, `notice` (`KIT_PATTERNS`): complete component lists the agent copies and fills |
+
+Token names map to role classes in `src/react/kit.ts`; nothing an agent sends becomes a raw colour or pixel value. Product apps add the renderer to Tailwind's sources (`@source "…/@kit/a2ui/src/web"` and `…/src/react`; NativeWind `content` for `src/native` and `src/react`).
+
+### Accessibility
+
+The catalog is built so an agent cannot draw something a screen reader or keyboard user cannot use:
+
+- **Checked on arrival.** `checkAccessibility()` runs on every component; a problem goes back to the agent as a `VALIDATION_FAILED` error starting with `Accessibility:` (the component is still drawn, so the agent can send a fix). It reports inputs, Charts, Tables, Progress, Spinners and Modals without a name, icon-only Buttons without `@accessibility.label`, Images without `description` (`""` marks a decorative one), Tabs without titles, and pressable Items that hold another control.
+- **Readable colour.** A Text or Icon `tone` that is not a measured WCAG pair on the fill it sits on (`TONES_ON_SURFACE`, taken from the token file's `pairs`) falls back to the default tone.
+- **Semantics.** Heading styles are headings (level from `level`, else display 1, heading-lg 2, heading-md 3, heading-sm 4); Card titles are headings; Alert warning / negative are alerts; Progress is a progressbar with its value in words; Avatars are named by `name`; KeyValue is a description list (native: one element per pair); Stat says the direction in words.
+- **Charts** are named by `title`. On web their numbers are also a table for screen readers; on native the chart's label reads them out ("Ekim: Satış 237, İade 35; …").
+- **@accessibility** on any component: `label`, `description` (web `aria-describedby`, native hint), `live` (`polite` / `assertive` announces changes).
+- **Forms.** A disabled Button's first failing check is its description, and a TextField checked with `email` gets the e-mail keyboard with no auto-capitalisation.
+
 ## Custom components
 
 Pass `catalog={{ OrderTimeline: (props) => … }}` to `A2uiSurface` to add components or replace basic ones. A component gets `{ node, ctx }`: `ctx.string(node.title)`, `ctx.children(node.children)`, `ctx.run(node.action, node.id)`, `useInputValue(ctx, node.value, ctx.string)` for two-way bound inputs.
 
 ## Tests
 
-`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions). The Storybook stories `Patterns/A2UI` and `Screens/Assistant` and the native end-to-end cases render every catalog component and run an action round trip.
+`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions) and the Kit catalog: every pattern is a complete, accessible surface; every component is drawn on web and native; every text tone is a measured pair. The Storybook story `Patterns/A2UI` (Overview, Foundations, Primitives, Components, Patterns, Accessibility, Basic Catalog, Streaming) runs interactions and axe on each case; the Expo app shows the same cases under Bileşenler → Agent UI (`/a2ui?case=Components`).

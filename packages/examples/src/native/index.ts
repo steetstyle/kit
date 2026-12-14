@@ -8,3 +8,5 @@ export { CatalogIndex, CatalogComponent, type CatalogComponentProps, type Catalo
 export { NATIVE_CASES } from "./catalog";
 export * from "../shared/catalog";
 export * from "../shared/screens";
+export * from "../shared/a2ui-demo";
+export { A2uiGallery, type A2uiGalleryProps } from "./a2ui/gallery";

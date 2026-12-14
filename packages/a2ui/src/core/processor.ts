@@ -1,5 +1,6 @@
 // Keeps A2UI surfaces (components + data model) from agent messages, and builds the messages the renderer sends back.
 import { evaluate, ExpressionError, toBoolean, toText, type EvalContext } from "./functions.ts";
+import { checkAccessibility, KIT_CATALOG_ID } from "./kit-catalog.ts";
 import { getAt, resolvePath, setAt } from "./pointer.ts";
 import {
   BASIC_CATALOG_ID,
@@ -21,7 +22,7 @@ export interface ProcessorOptions {
   onMessage?: (message: RendererMessage) => void;
   /** Opens a URL for the openUrl function (window.open on web, Linking.openURL on native). */
   openUrl?: (url: string) => void;
-  /** Catalog ids this renderer can draw; defaults to the basic catalog (v1.0 and v0.9.1 ids). */
+  /** Catalog ids this renderer can draw; defaults to the basic catalog (v1.0 and v0.9.1 ids) and the Kit catalog. */
   catalogs?: string[];
   /** Clock for action timestamps; tests pass a fixed one. */
   now?: () => Date;
@@ -112,24 +113,24 @@ export class MessageProcessor {
     if (!id) return this.error(version, "VALIDATION_FAILED", "createSurface needs a surfaceId.", undefined, "/createSurface/surfaceId");
     if (this.surfaces.has(id) || this.deleted.has(id)) return this.error(version, "INTEGRITY_ERROR", `Surface "${id}" already exists.`, id);
     const catalogId = String(m.catalogId ?? BASIC_CATALOG_ID);
-    const supported = this.options.catalogs ?? [BASIC_CATALOG_ID, ...LEGACY_BASIC_CATALOG_IDS];
+    const supported = this.options.catalogs ?? [BASIC_CATALOG_ID, ...LEGACY_BASIC_CATALOG_IDS, KIT_CATALOG_ID];
     if (!supported.includes(catalogId)) return this.error(version, "VALIDATION_FAILED", `Catalog "${catalogId}" is not supported by this renderer.`, id, "/createSurface/catalogId");
     const surface: Surface = { id, catalogId, components: new Map(), data: {}, sendDataModel: Boolean(m.sendDataModel), version, revision: 0 };
     this.surfaces.set(id, surface);
     // The data model is applied before the components (spec).
     if (isObj(m.dataModel)) surface.data = m.dataModel as Record<string, unknown>;
-    if (Array.isArray(m.components)) this.putComponents(surface, m.components as Component[], version);
+    if (Array.isArray(m.components)) this.putComponents(surface, m.components as Component[], version, "/createSurface/components");
     this.changed(surface);
   }
 
   private updateComponents(m: Record<string, unknown>, version: string) {
     const surface = this.surfaces.get(String(m.surfaceId));
     if (!surface) return this.error(version, "INTEGRITY_ERROR", `updateComponents for unknown surface "${m.surfaceId}".`, String(m.surfaceId));
-    this.putComponents(surface, (m.components as Component[]) ?? [], version);
+    this.putComponents(surface, (m.components as Component[]) ?? [], version, "/updateComponents/components");
     this.changed(surface);
   }
 
-  private putComponents(surface: Surface, components: Component[], version: string) {
+  private putComponents(surface: Surface, components: Component[], version: string, at: string) {
     for (const c of components) {
       if (!c || typeof c.id !== "string" || typeof c.component !== "string") {
         this.error(version, "VALIDATION_FAILED", "A component needs an id and a component type.", surface.id, "/updateComponents/components");
@@ -141,6 +142,11 @@ export class MessageProcessor {
       }
       surface.components.set(c.id, c);
     }
+    // Accessibility problems are reported, not blocking: the component is drawn and the agent can send a fix.
+    components.forEach((c, i) => {
+      if (!c || typeof c.id !== "string" || typeof c.component !== "string") return;
+      for (const problem of checkAccessibility(c, (id) => surface.components.get(id))) this.error(version, "VALIDATION_FAILED", `Accessibility: ${problem}`, surface.id, `${at}/${i}`);
+    });
   }
 
   private updateDataModel(m: Record<string, unknown>, version: string, removeLegacy: boolean) {

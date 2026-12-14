@@ -2,6 +2,7 @@ import { Button, Icon, Item, ItemActions, ItemContent, ItemDescription, ItemTitl
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { CATALOG, caseLabel, caseNames, componentsIn, GROUPS, type SharedIds } from "../../shared/catalog";
+import { A2UI_CASES, type A2uiCase } from "../../shared/a2ui-demo";
 import { SCREENS, type AssistantCase } from "../../shared/screens";
 import { NATIVE_CASES } from "./index";
 
@@ -9,10 +10,12 @@ export interface CatalogIndexProps {
   onOpen: (id: SharedIds) => void;
   /** Opens the assistant screen, on a case or (none) on its Overview. Without it the Screens section is left out. */
   onOpenScreen?: (caseName?: AssistantCase) => void;
+  /** Opens the A2UI gallery (the Kit catalog for agents), on a case or its Overview. Without it the section is left out. */
+  onOpenA2ui?: (caseName?: A2uiCase) => void;
 }
 
 /** The same groups and components as the Storybook sidebar, then the screens; web-only ones are left out. */
-export function CatalogIndex({ onOpen, onOpenScreen }: CatalogIndexProps) {
+export function CatalogIndex({ onOpen, onOpenScreen, onOpenA2ui }: CatalogIndexProps) {
   return (
     <Page>
       <PageHeader>
@@ -56,6 +59,27 @@ export function CatalogIndex({ onOpen, onOpenScreen }: CatalogIndexProps) {
             {SCREENS.assistant.cases.map((c) => (
               <Button key={c} variant="outline" size="sm" onPress={() => onOpenScreen(c)}>
                 <Text>{caseLabel(c)}</Text>
+              </Button>
+            ))}
+          </View>
+        </PageSection>
+      ) : null}
+      {onOpenA2ui ? (
+        <PageSection>
+          <PageSectionTitle variant="label">Agent UI</PageSectionTitle>
+          <Item variant="outline" onPress={() => onOpenA2ui()} aria-label="A2UI">
+            <ItemContent>
+              <ItemTitle>A2UI</ItemTitle>
+              <ItemDescription>Ajanın kullanabildiği temeller, bileşenler ve kalıplar</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Icon as={ChevronRightIcon} className="text-on-surface-subtle" />
+            </ItemActions>
+          </Item>
+          <View role="group" aria-label="A2UI durumları" className="flex-row flex-wrap gap-2">
+            {A2UI_CASES.map((c) => (
+              <Button key={c} variant="outline" size="sm" onPress={() => onOpenA2ui(c)}>
+                <Text>{c}</Text>
               </Button>
             ))}
           </View>

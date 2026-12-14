@@ -140,5 +140,20 @@ export const ICON_NAMES = {
 /** Media URLs: only http(s), data: and relative paths (spec). */
 export const safeMediaUrl = (url: string) => (/^(https?:|data:)/i.test(url) || (!/^[a-z][a-z0-9+.-]*:/i.test(url) && url !== "") ? url : undefined);
 
+/** Functions a component's @checks call: a TextField checked with `email` gets the e-mail keyboard. */
+export function checkFunctions(node: Component): Set<string> {
+  const found = new Set<string>();
+  const walk = (v: unknown) => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === "object") {
+      const call = (v as { "@call"?: unknown })["@call"];
+      if (typeof call === "string") found.add(call);
+      Object.values(v).forEach(walk);
+    }
+  };
+  walk(node["@checks"]);
+  return found;
+}
+
 /** Slider "steps" is the number of intervals between min and max. */
 export const stepOf = (min: number, max: number, steps?: number) => (steps && steps > 0 ? (max - min) / steps : 1);

@@ -8,6 +8,7 @@ export default function Catalog() {
       <CatalogIndex
         onOpen={(id) => router.push(`/catalog/${id}` as Href)}
         onOpenScreen={(c) => router.push((c ? `/chat?case=${c}&instant=1` : "/chat?instant=1") as Href)}
+        onOpenA2ui={(c) => router.push((c ? `/a2ui?case=${c}` : "/a2ui") as Href)}
       />
     </SafeAreaView>
   );

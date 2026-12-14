@@ -1,4 +1,5 @@
 export * from "./functions.ts";
+export * from "./kit-catalog.ts";
 export * from "./markdown.ts";
 export * from "./pointer.ts";
 export * from "./processor.ts";

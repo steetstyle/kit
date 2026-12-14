@@ -3,6 +3,10 @@ import {
   Button,
   Card,
   CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   Checkbox,
   DatePicker,
   Dialog,
@@ -30,20 +34,19 @@ import { cn } from "@kit/ui-native/lib/utils";
 import * as Lucide from "lucide-react-native";
 import type { LucideIcon } from "lucide-react-native";
 import * as React from "react";
-import { Image, Linking, Pressable, ScrollView, View, type ViewStyle } from "react-native";
+import { Image, Linking, Pressable, ScrollView, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { normalizeHeadings, parseMarkdown, type Inline } from "../core/markdown.ts";
 import type { Action } from "../core/types.ts";
-import { ALIGN, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
+import { BASIC_TEXT_VARIANT, HEADING_LEVEL, type TextStyle } from "../core/kit-catalog.ts";
+import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
+import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
+import { a11yLabel, a11yProps, flexStyle, lucideIcon, nativeKitNodes } from "./kit.tsx";
 
 export { MessageProcessor } from "../core/processor.ts";
+export { describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson } from "../core/kit-catalog.ts";
 export type { Catalog, NodeProps } from "../react/surface.tsx";
 
-const a11yLabel = (ctx: NodeProps["ctx"], node: NodeProps["node"]) => {
-  const a = node["@accessibility"];
-  return a?.label === undefined ? undefined : ctx.string(a.label);
-};
-const flexStyle = (node: NodeProps["node"]): ViewStyle | undefined => (typeof node.weight === "number" ? { flexGrow: node.weight, flexBasis: 0, minWidth: 0 } : undefined);
 
 function InlineNodes({ nodes }: { nodes: Inline[] }) {
   return (
@@ -117,10 +120,27 @@ export function Markdown({ text, className, textClassName, headingLevel = 2 }: {
 }
 
 function TextNode({ node, ctx }: NodeProps) {
-  const caption = node.variant === "caption";
+  const text = ctx.string(node.text);
+  const basic = typeof node.variant === "string" ? BASIC_TEXT_VARIANT[node.variant] : undefined;
+  const style = typeof node.style === "string" && node.style in TEXT_STYLE_CLASS ? (node.style as TextStyle) : (basic?.style ?? "body-md");
+  const heading = node.style === undefined ? (basic?.level ?? HEADING_LEVEL[style]) : HEADING_LEVEL[style];
+  const quiet = style === "caption" || style === "footnote";
+  const tone = useToneClass(node.tone, quiet ? "subtle" : "default");
+  const className = cn(TEXT_STYLE_CLASS[style], node.tone !== undefined || quiet ? tone : undefined, pick(TEXT_ALIGN_CLASS, node.align));
+  const a11y = a11yProps(ctx, node);
+  const blocks = heading ? parseMarkdown(text) : undefined;
+  if (heading && blocks?.length === 1 && blocks[0].type === "paragraph") {
+    return (
+      <View style={flexStyle(node)}>
+        <Text role="heading" className={className} {...a11y}>
+          <InlineNodes nodes={blocks[0].children} />
+        </Text>
+      </View>
+    );
+  }
   return (
-    <View style={flexStyle(node)}>
-      <Markdown text={ctx.string(node.text)} textClassName={caption ? "text-caption text-on-surface-subtle" : undefined} />
+    <View style={flexStyle(node)} {...a11y}>
+      <Markdown text={text} textClassName={className} />
     </View>
   );
 }
@@ -156,9 +176,11 @@ function ImageNode({ node, ctx }: NodeProps) {
 function IconNode({ node, ctx }: NodeProps) {
   const name = node.name;
   const label = a11yLabel(ctx, node);
+  const size = pick(ICON_SIZE_CLASS, node.size, "md");
+  const tone = useToneClass(node.tone);
   if (name && typeof name === "object" && "svgPath" in (name as object)) {
     return (
-      <View aria-label={label} aria-hidden={label ? undefined : true} className="size-icon-md">
+      <View role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true} className={size}>
         <Svg viewBox="0 0 24 24" width="100%" height="100%">
           <Path d={ctx.string((name as { svgPath: unknown }).svgPath)} fill="currentColor" />
         </Svg>
@@ -168,8 +190,8 @@ function IconNode({ node, ctx }: NodeProps) {
   const key = ctx.string(name) as keyof typeof ICON_NAMES;
   const Comp = ((Lucide as unknown as Record<string, LucideIcon>)[ICON_NAMES[key] ?? "CircleHelp"] ?? Lucide.CircleHelp) as LucideIcon;
   return (
-    <View aria-label={label} aria-hidden={label ? undefined : true}>
-      <Icon as={Comp} />
+    <View role={label ? "img" : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      <Icon as={Comp} className={cn(size, tone)} />
     </View>
   );
 }
@@ -197,15 +219,19 @@ function MediaNode({ node, ctx, kind }: NodeProps & { kind: "video" | "audio" })
 }
 
 function Flex({ node, ctx, direction }: NodeProps & { direction: "row" | "column" }) {
+  const surface = useChildSurface(node.surface);
+  const a11y = a11yProps(ctx, node);
   return (
-    <View
-      style={[flexStyle(node), { flexDirection: direction, justifyContent: JUSTIFY[(node.justify as keyof typeof JUSTIFY) ?? "start"], alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"] }]}
-      className={cn("gap-2", direction === "row" && "flex-wrap")}
-      role={node["@accessibility"] ? "group" : undefined}
-      aria-label={a11yLabel(ctx, node)}
-    >
-      {ctx.children(node.children)}
-    </View>
+    <SurfaceContext.Provider value={surface}>
+      <View
+        style={[flexStyle(node), { flexDirection: direction, justifyContent: JUSTIFY[(node.justify as keyof typeof JUSTIFY) ?? "start"], alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"] }]}
+        className={cn(layoutClasses(node), direction === "row" && node.wrap !== false && "flex-wrap")}
+        role={a11y["aria-label"] ? "group" : undefined}
+        {...a11y}
+      >
+        {ctx.children(node.children)}
+      </View>
+    </SurfaceContext.Provider>
   );
 }
 
@@ -218,21 +244,36 @@ function ListNode({ node, ctx }: NodeProps) {
   ));
   const align = { alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"] };
   return horizontal ? (
-    <ScrollView horizontal role="list" aria-label={a11yLabel(ctx, node)} contentContainerStyle={align} contentContainerClassName="gap-2" style={flexStyle(node)}>
+    <ScrollView horizontal role="list" aria-label={a11yLabel(ctx, node)} contentContainerStyle={align} contentContainerClassName={layoutClasses({ gap: node.gap })} style={flexStyle(node)}>
       {items}
     </ScrollView>
   ) : (
-    <View role="list" aria-label={a11yLabel(ctx, node)} style={[flexStyle(node), align]} className="gap-2">
+    <View role="list" aria-label={a11yLabel(ctx, node)} style={[flexStyle(node), align]} className={layoutClasses({ gap: node.gap })}>
       {items}
     </View>
   );
 }
 
 function CardNode({ node, ctx }: NodeProps) {
+  const title = node.title === undefined ? undefined : ctx.string(node.title);
+  const description = node.description === undefined ? undefined : ctx.string(node.description);
   return (
-    <Card style={flexStyle(node)}>
-      <CardContent>{ctx.child(node.child)}</CardContent>
-    </Card>
+    <SurfaceContext.Provider value="surface-1">
+      <Card style={flexStyle(node)} {...a11yProps(ctx, node)}>
+        {title || description ? (
+          <CardHeader>
+            {title ? <CardTitle role="heading">{title}</CardTitle> : null}
+            {description ? <CardDescription>{description}</CardDescription> : null}
+          </CardHeader>
+        ) : null}
+        <CardContent className={node.padding === undefined ? undefined : pick(PADDING_CLASS, node.padding)}>{ctx.child(node.child)}</CardContent>
+        {typeof node.footer === "string" ? (
+          <CardFooter>
+            <View className="min-w-0 flex-1">{ctx.child(node.footer)}</View>
+          </CardFooter>
+        ) : null}
+      </Card>
+    </SurfaceContext.Provider>
   );
 }
 
@@ -267,7 +308,7 @@ function ModalNode({ node, ctx }: NodeProps) {
       </View>
       <DialogContent>
         <DialogTitle className="sr-only">{a11yLabel(ctx, node) ?? "Details"}</DialogTitle>
-        {ctx.child(node.content)}
+        <SurfaceContext.Provider value="popover">{ctx.child(node.content)}</SurfaceContext.Provider>
       </DialogContent>
     </Dialog>
   );
@@ -277,18 +318,36 @@ function DividerNode({ node }: NodeProps) {
   return <Separator orientation={node.axis === "vertical" ? "vertical" : "horizontal"} />;
 }
 
-const BUTTON_VARIANT = { default: "secondary", primary: "primary", borderless: "ghost" } as const;
+const BUTTON_VARIANT = {
+  default: "secondary",
+  primary: "primary",
+  borderless: "ghost",
+  secondary: "secondary",
+  outline: "outline",
+  ghost: "ghost",
+  destructive: "destructive",
+  "destructive-outline": "destructive-outline",
+  link: "link",
+} as const;
 
 function ButtonNode({ node, ctx }: NodeProps) {
   const failed = ctx.failedChecks(node);
+  const Lead = typeof node.icon === "string" ? lucideIcon(ctx.string(node.icon)) : undefined;
+  const child = typeof node.child === "string" ? ctx.processor.getSurface(ctx.surfaceId)?.components.get(node.child) : undefined;
+  const iconOnly = child?.component === "Icon" && !Lead;
+  const size = (node.size === "sm" || node.size === "lg" ? node.size : "md") as "sm" | "md" | "lg";
   return (
     <Button
       style={flexStyle(node)}
-      variant={BUTTON_VARIANT[(node.variant as keyof typeof BUTTON_VARIANT) ?? "default"]}
+      variant={BUTTON_VARIANT[(node.variant as keyof typeof BUTTON_VARIANT) ?? "default"] ?? "secondary"}
+      size={iconOnly ? (size === "md" ? "icon" : (`icon-${size}` as const)) : size}
       disabled={failed.length > 0}
       aria-label={a11yLabel(ctx, node)}
+      // Why the button is disabled, read after its name.
+      accessibilityHint={failed[0]}
       onPress={() => ctx.run(node.action as Action, node.id)}
     >
+      {Lead ? <Icon as={Lead} /> : null}
       {ctx.child(node.child)}
     </Button>
   );
@@ -299,6 +358,7 @@ function TextFieldNode({ node, ctx }: NodeProps) {
   const [touched, setTouched] = React.useState(false);
   const error = touched ? ctx.failedChecks(node)[0] : undefined;
   const variant = node.variant as string | undefined;
+  const email = checkFunctions(node).has("email");
   const common = {
     value,
     onChangeText: setValue,
@@ -306,11 +366,18 @@ function TextFieldNode({ node, ctx }: NodeProps) {
     placeholder: node.placeholder === undefined ? undefined : ctx.string(node.placeholder),
   };
   return (
-    <Field label={ctx.string(node.label)} error={error} style={flexStyle(node)}>
+    <Field label={ctx.string(node.label)} description={node.description === undefined ? undefined : ctx.string(node.description)} error={error} style={flexStyle(node)}>
       {variant === "longText" ? (
         <Textarea {...common} />
       ) : (
-        <Input {...common} secureTextEntry={variant === "obscured"} keyboardType={variant === "number" ? "decimal-pad" : "default"} />
+        <Input
+          {...common}
+          secureTextEntry={variant === "obscured"}
+          keyboardType={variant === "number" ? "decimal-pad" : email ? "email-address" : "default"}
+          autoCapitalize={email || variant === "obscured" ? "none" : undefined}
+          autoCorrect={email ? false : undefined}
+          autoComplete={email ? "email" : undefined}
+        />
       )}
     </Field>
   );
@@ -462,6 +529,7 @@ function DateTimeNode({ node, ctx }: NodeProps) {
 }
 
 export const nativeCatalog: Catalog = {
+  ...nativeKitNodes,
   Text: TextNode,
   Image: ImageNode,
   Icon: IconNode,

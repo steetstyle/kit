@@ -4,3 +4,5 @@
 
 @source "../../../packages/ui/src";
 @source "../../../packages/examples/src/web";
+@source "../../../packages/a2ui/src/web";
+@source "../../../packages/a2ui/src/react";

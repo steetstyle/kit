@@ -5,6 +5,10 @@ import {
   Button,
   Card,
   CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
   Checkbox,
   DatePicker,
   Dialog,
@@ -31,15 +35,14 @@ import * as Lucide from "lucide-react";
 import * as React from "react";
 import type { Action } from "../core/types.ts";
 import { normalizeHeadings, parseMarkdown, type Block, type Inline } from "../core/markdown.ts";
-import { ALIGN, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
+import { BASIC_TEXT_VARIANT, HEADING_LEVEL, type TextStyle } from "../core/kit-catalog.ts";
+import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
+import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
+import { a11yLabel as label, flexStyle, lucideIcon, useA11y, webKitNodes } from "./kit.tsx";
 
 export { MessageProcessor } from "../core/processor.ts";
+export { describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson } from "../core/kit-catalog.ts";
 export type { Catalog, NodeProps } from "../react/surface.tsx";
-
-const label = (ctx: NodeProps["ctx"], node: NodeProps["node"]) => {
-  const a = node["@accessibility"];
-  return a?.label === undefined ? undefined : ctx.string(a.label);
-};
 
 function InlineNodes({ nodes }: { nodes: Inline[] }) {
   return (
@@ -114,14 +117,38 @@ export function Markdown({ text, className, headingLevel = 2 }: { text: string; 
   );
 }
 
-const flexStyle = (node: NodeProps["node"]): React.CSSProperties | undefined => (typeof node.weight === "number" ? { flexGrow: node.weight, flexBasis: 0, minWidth: 0 } : undefined);
+
+/** The Kit style a Text asks for: `style` wins, then the basic `variant`; heading styles carry a level. */
+function textStyleOf(ctx: NodeProps["ctx"], node: NodeProps["node"]): { style: TextStyle; level?: number } {
+  const basic = typeof node.variant === "string" ? BASIC_TEXT_VARIANT[node.variant] : undefined;
+  const style = typeof node.style === "string" && node.style in TEXT_STYLE_CLASS ? (node.style as TextStyle) : (basic?.style ?? "body-md");
+  const asked = node.level === undefined ? undefined : ctx.number(node.level);
+  const level = asked && asked >= 1 && asked <= 6 ? Math.round(asked) : node.style === undefined ? (basic?.level ?? HEADING_LEVEL[style]) : HEADING_LEVEL[style];
+  return { style, level };
+}
 
 function TextNode({ node, ctx }: NodeProps) {
   const text = ctx.string(node.text);
+  const { style, level } = textStyleOf(ctx, node);
+  const tone = useToneClass(node.tone, style === "caption" || style === "footnote" ? "subtle" : "default");
+  const a11y = useA11y(ctx, node);
+  const className = cn(TEXT_STYLE_CLASS[style], node.tone !== undefined || style === "caption" || style === "footnote" ? tone : undefined, pick(TEXT_ALIGN_CLASS, node.align));
+  const blocks = level ? parseMarkdown(text) : undefined;
+  // A heading is one line of inline text: draw it as a real heading element of the right level.
+  if (level && blocks?.length === 1 && blocks[0].type === "paragraph") {
+    const H = `h${level}` as "h2";
+    return (
+      <H style={flexStyle(node)} className={className} {...a11y.props}>
+        <InlineNodes nodes={blocks[0].children} />
+        {a11y.extra}
+      </H>
+    );
+  }
   return (
     // Body text inherits its colour, so a Text inside a Button takes the button's text role.
-    <div style={flexStyle(node)} className={node.variant === "caption" ? "text-caption text-on-surface-subtle" : "text-body-md"}>
+    <div style={flexStyle(node)} className={className} role={level ? "heading" : undefined} aria-level={level} {...a11y.props}>
       <Markdown text={text} />
+      {a11y.extra}
     </div>
   );
 }
@@ -146,17 +173,18 @@ function ImageNode({ node, ctx }: NodeProps) {
 
 function IconNode({ node, ctx }: NodeProps) {
   const name = node.name;
+  const tone = useToneClass(node.tone);
   if (name && typeof name === "object" && "svgPath" in (name as object)) {
     return (
-      <svg viewBox="0 0 24 24" aria-hidden className="size-icon-md fill-current text-on-surface">
+      <svg viewBox="0 0 24 24" aria-hidden className={cn(pick(ICON_SIZE_CLASS, node.size, "md"), "fill-current", tone)}>
         <path d={ctx.string((name as { svgPath: unknown }).svgPath)} />
       </svg>
     );
   }
   const key = ctx.string(name) as keyof typeof ICON_NAMES;
-  const Comp = (Lucide as unknown as Record<string, React.ComponentType<{ className?: string; "aria-label"?: string; "aria-hidden"?: boolean }>>)[ICON_NAMES[key] ?? "CircleHelp"];
+  const Comp = (Lucide as unknown as Record<string, React.ComponentType<{ className?: string; role?: string; "aria-label"?: string; "aria-hidden"?: boolean }>>)[ICON_NAMES[key] ?? "CircleHelp"];
   const a11y = label(ctx, node);
-  return <Comp className="size-icon-md text-on-surface" aria-label={a11y} aria-hidden={a11y ? undefined : true} />;
+  return <Comp className={cn(pick(ICON_SIZE_CLASS, node.size, "md"), tone)} role={a11y ? "img" : undefined} aria-label={a11y} aria-hidden={a11y ? undefined : true} />;
 }
 
 function VideoNode({ node, ctx }: NodeProps) {
@@ -173,21 +201,27 @@ function AudioNode({ node, ctx }: NodeProps) {
 }
 
 function Flex({ node, ctx, direction }: NodeProps & { direction: "row" | "column" }) {
+  const surface = useChildSurface(node.surface);
+  const a11y = useA11y(ctx, node);
+  const named = node["@accessibility"]?.label !== undefined;
   return (
-    <div
-      style={{
-        ...flexStyle(node),
-        display: "flex",
-        flexDirection: direction,
-        justifyContent: JUSTIFY[(node.justify as keyof typeof JUSTIFY) ?? "start"],
-        alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"],
-      }}
-      className={cn("gap-2", direction === "row" && "flex-wrap")}
-      role={node["@accessibility"] ? "group" : undefined}
-      aria-label={label(ctx, node)}
-    >
-      {ctx.children(node.children)}
-    </div>
+    <SurfaceContext.Provider value={surface}>
+      <div
+        style={{
+          ...flexStyle(node),
+          display: "flex",
+          flexDirection: direction,
+          justifyContent: JUSTIFY[(node.justify as keyof typeof JUSTIFY) ?? "start"],
+          alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"],
+        }}
+        className={cn(layoutClasses(node), direction === "row" && node.wrap !== false && "flex-wrap", "min-w-0")}
+        role={named ? "group" : undefined}
+        {...a11y.props}
+      >
+        {ctx.children(node.children)}
+        {a11y.extra}
+      </div>
+    </SurfaceContext.Provider>
   );
 }
 
@@ -197,7 +231,7 @@ function ListNode({ node, ctx }: NodeProps) {
   return (
     <ul
       style={{ ...flexStyle(node), alignItems: ALIGN[(node.align as keyof typeof ALIGN) ?? "stretch"] }}
-      className={cn("flex gap-2", horizontal ? "flex-row overflow-x-auto" : "flex-col")}
+      className={cn("flex", layoutClasses({ gap: node.gap }), horizontal ? "flex-row overflow-x-auto" : "flex-col")}
       aria-label={label(ctx, node)}
     >
       {items.map((item, i) => (
@@ -210,10 +244,29 @@ function ListNode({ node, ctx }: NodeProps) {
 }
 
 function CardNode({ node, ctx }: NodeProps) {
+  const title = node.title === undefined ? undefined : ctx.string(node.title);
+  const description = node.description === undefined ? undefined : ctx.string(node.description);
+  const a11y = useA11y(ctx, node);
   return (
-    <Card style={flexStyle(node)}>
-      <CardContent>{ctx.child(node.child)}</CardContent>
-    </Card>
+    <SurfaceContext.Provider value="surface-1">
+      <Card style={flexStyle(node)} {...a11y.props} role={title ? "region" : undefined} aria-label={a11y.props["aria-label"] ?? title}>
+        {title || description ? (
+          <CardHeader>
+            {title ? (
+              <CardTitle>{title}</CardTitle>
+            ) : null}
+            {description ? <CardDescription>{description}</CardDescription> : null}
+          </CardHeader>
+        ) : null}
+        <CardContent className={node.padding === undefined ? undefined : pick(PADDING_CLASS, node.padding)}>{ctx.child(node.child)}</CardContent>
+        {typeof node.footer === "string" ? (
+          <CardFooter>
+            <div className="min-w-0 flex-1">{ctx.child(node.footer)}</div>
+          </CardFooter>
+        ) : null}
+        {a11y.extra}
+      </Card>
+    </SurfaceContext.Provider>
   );
 }
 
@@ -247,7 +300,7 @@ function ModalNode({ node, ctx }: NodeProps) {
       </div>
       <DialogContent aria-describedby={undefined}>
         <DialogTitle className="sr-only">{label(ctx, node) ?? "Details"}</DialogTitle>
-        {ctx.child(node.content)}
+        <SurfaceContext.Provider value="popover">{ctx.child(node.content)}</SurfaceContext.Provider>
       </DialogContent>
     </Dialog>
   );
@@ -257,21 +310,46 @@ function DividerNode({ node }: NodeProps) {
   return <Separator orientation={node.axis === "vertical" ? "vertical" : "horizontal"} />;
 }
 
-const BUTTON_VARIANT = { default: "secondary", primary: "primary", borderless: "ghost" } as const;
+const BUTTON_VARIANT = {
+  default: "secondary",
+  primary: "primary",
+  borderless: "ghost",
+  secondary: "secondary",
+  outline: "outline",
+  ghost: "ghost",
+  destructive: "destructive",
+  "destructive-outline": "destructive-outline",
+  link: "link",
+} as const;
 
 function ButtonNode({ node, ctx }: NodeProps) {
   const failed = ctx.failedChecks(node);
+  const id = React.useId();
+  const Lead = typeof node.icon === "string" ? lucideIcon(ctx.string(node.icon)) : undefined;
+  const child = typeof node.child === "string" ? ctx.processor.getSurface(ctx.surfaceId)?.components.get(node.child) : undefined;
+  const iconOnly = child?.component === "Icon" && !Lead;
+  const size = (node.size === "sm" || node.size === "lg" ? node.size : "md") as "sm" | "md" | "lg";
   return (
-    <Button
-      style={flexStyle(node)}
-      variant={BUTTON_VARIANT[(node.variant as keyof typeof BUTTON_VARIANT) ?? "default"]}
-      disabled={failed.length > 0}
-      aria-label={label(ctx, node)}
-      title={failed[0]}
-      onClick={() => ctx.run(node.action as Action, node.id)}
-    >
-      {ctx.child(node.child)}
-    </Button>
+    <>
+      <Button
+        style={flexStyle(node)}
+        variant={BUTTON_VARIANT[(node.variant as keyof typeof BUTTON_VARIANT) ?? "default"] ?? "secondary"}
+        size={iconOnly ? (size === "md" ? "icon" : (`icon-${size}` as const)) : size}
+        disabled={failed.length > 0}
+        aria-label={label(ctx, node)}
+        aria-describedby={failed.length > 0 ? id : undefined}
+        onClick={() => ctx.run(node.action as Action, node.id)}
+      >
+        {Lead ? <Lead aria-hidden /> : null}
+        {ctx.child(node.child)}
+      </Button>
+      {/* Why the button is disabled, for screen readers (a title tooltip is not read reliably). */}
+      {failed.length > 0 ? (
+        <span id={id} className="sr-only">
+          {failed[0]}
+        </span>
+      ) : null}
+    </>
   );
 }
 
@@ -286,20 +364,22 @@ function TextFieldNode({ node, ctx }: NodeProps) {
   const [touched, touch] = useTouched();
   const error = touched ? ctx.failedChecks(node)[0] : undefined;
   const variant = node.variant as string | undefined;
+  const email = checkFunctions(node).has("email");
   const common = {
     value,
     placeholder: node.placeholder === undefined ? undefined : ctx.string(node.placeholder),
     onBlur: touch,
   };
   return (
-    <Field label={ctx.string(node.label)} error={error} style={flexStyle(node)}>
+    <Field label={ctx.string(node.label)} description={node.description === undefined ? undefined : ctx.string(node.description)} error={error} style={flexStyle(node)}>
       {variant === "longText" ? (
         <Textarea {...common} onChange={(e) => setValue(e.target.value)} />
       ) : (
         <Input
           {...common}
-          type={variant === "obscured" ? "password" : variant === "number" ? "number" : "text"}
-          inputMode={variant === "number" ? "decimal" : undefined}
+          type={variant === "obscured" ? "password" : variant === "number" ? "number" : email ? "email" : "text"}
+          inputMode={variant === "number" ? "decimal" : email ? "email" : undefined}
+          autoComplete={email ? "email" : undefined}
           onChange={(e) => setValue(e.target.value)}
         />
       )}
@@ -427,6 +507,7 @@ function DateTimeNode({ node, ctx }: NodeProps) {
 }
 
 export const webCatalog: Catalog = {
+  ...webKitNodes,
   Text: TextNode,
   Image: ImageNode,
   Icon: IconNode,
