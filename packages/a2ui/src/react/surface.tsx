@@ -127,7 +127,7 @@ export const ALIGN = { start: "flex-start", center: "center", end: "flex-end", s
 export const ICON_NAMES = {
   accountCircle: "CircleUserRound", add: "Plus", arrowBack: "ArrowLeft", arrowForward: "ArrowRight", attachFile: "Paperclip",
   calendarToday: "CalendarDays", call: "Phone", camera: "Camera", check: "Check", close: "X", delete: "Trash2", download: "Download",
-  edit: "Pencil", event: "CalendarCheck", error: "CircleAlert", fastForward: "FastForward", favorite: "Heart", favoriteOff: "HeartOff",
+  edit: "Pencil", event: "CalendarCheck", error: "CircleAlert", expandLess: "ChevronUp", expandMore: "ChevronDown", fastForward: "FastForward", favorite: "Heart", favoriteOff: "HeartOff",
   folder: "Folder", help: "CircleHelp", home: "House", info: "Info", locationOn: "MapPin", lock: "Lock", lockOpen: "LockOpen",
   mail: "Mail", menu: "Menu", moreVert: "EllipsisVertical", moreHoriz: "Ellipsis", notificationsOff: "BellOff", notifications: "Bell",
   pause: "Pause", payment: "CreditCard", person: "User", phone: "Smartphone", photo: "Image", play: "Play", print: "Printer",

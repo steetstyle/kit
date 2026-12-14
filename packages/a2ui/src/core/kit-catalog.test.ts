@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { checkAccessibility, describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson, readableTone, TONE, TONES_ON_SURFACE } from "./kit-catalog.ts";
+import { readdirSync } from "node:fs";
+import { checkAccessibility, describeKitCatalog, KIT_CATALOG_ID, KIT_CHART_CASES, KIT_COMPONENTS, KIT_EXCLUDED, KIT_PATTERNS, kitCatalogJson, readableTone, TONE, TONES_ON_SURFACE } from "./kit-catalog.ts";
 import { MessageProcessor } from "./processor.ts";
 import type { Component, RendererMessage } from "./types.ts";
 
@@ -77,8 +78,10 @@ test("text tones follow the token file's measured pairs", () => {
 });
 
 test("web and native draw every catalog component", () => {
-  const web = source("../web/index.tsx") + source("../web/kit.tsx");
-  const native = source("../native/index.tsx") + source("../native/kit.tsx");
+  // Nodes in react/shared.tsx are drawn on both platforms through their adapters (web/ui.tsx, native/ui.tsx).
+  const shared = source("../react/shared.tsx");
+  const web = source("../web/index.tsx") + source("../web/kit.tsx") + shared;
+  const native = source("../native/index.tsx") + source("../native/kit.tsx") + shared;
   for (const name of Object.keys(KIT_COMPONENTS)) {
     const entry = new RegExp(`^\\s+${name}: `, "m");
     assert.match(web, entry, `web draws ${name}`);
@@ -94,4 +97,76 @@ test("the agent's description lists every component, token and pattern", () => {
   const json = JSON.parse(JSON.stringify(kitCatalogJson()));
   assert.equal(json.catalogId, KIT_CATALOG_ID);
   assert.ok(json.components.Chart.props.title.required);
+});
+
+/* ── Coverage: the catalog keeps up with Kit by itself ── */
+
+const kitIds = readdirSync(new URL("../../../ui/src/components/", import.meta.url))
+  .filter((f) => f.endsWith(".tsx") && !f.includes(".stories") && !f.includes(".test"))
+  .map((f) => f.replace(/\.tsx$/, ""))
+  .filter((id) => !["theme-provider", "toaster", "icon", "text"].includes(id));
+
+test("every Kit component is in the A2UI catalog or excluded with a reason", () => {
+  const covered = new Set(Object.values(KIT_COMPONENTS).flatMap((c) => c.kit));
+  covered.add("toast"); // the web toaster file; see KIT_EXCLUDED.toast
+  const missing = kitIds.filter((id) => !covered.has(id) && !(id in KIT_EXCLUDED));
+  assert.deepEqual(missing, [], `Add these to a spec's \`kit\` list in kit-components.ts, or to KIT_EXCLUDED with a reason: ${missing.join(", ")}`);
+  for (const id of [...covered, ...Object.keys(KIT_EXCLUDED)]) {
+    if (id === "toast") continue;
+    assert.ok(kitIds.includes(id), `"${id}" is not a Kit component (packages/ui/src/components/${id}.tsx)`);
+  }
+  for (const [id, why] of Object.entries(KIT_EXCLUDED)) assert.ok(why.length > 20, `${id} says why it is excluded`);
+});
+
+test("every chart case in the Kit catalog has an A2UI way to draw it", () => {
+  const catalog = source("../../../examples/src/shared/catalog.ts");
+  const cases = /chart: \{[^}]*?cases: \[([^\]]+)\]/s.exec(catalog)?.[1]?.match(/"(\w+)"/g)?.map((c) => c.slice(1, -1)) ?? [];
+  assert.ok(cases.length >= 14, "read the chart cases");
+  for (const c of cases) assert.ok(c in KIT_CHART_CASES, `chart case ${c}: say in KIT_CHART_CASES how an agent draws it`);
+  const kinds = KIT_COMPONENTS.Chart!.props.kind!.values!;
+  for (const [c, how] of Object.entries(KIT_CHART_CASES)) {
+    const name = how.split(" ")[0]!;
+    assert.ok(name in KIT_COMPONENTS, `${c}: ${name} is a catalog component`);
+    const kind = /kind (\w+)/.exec(how)?.[1];
+    if (kind) assert.ok(kinds.includes(kind), `${c}: Chart kind ${kind} exists`);
+  }
+});
+
+test("every component's example is a complete, accessible surface", () => {
+  for (const [name, spec] of Object.entries(KIT_COMPONENTS)) {
+    const { p, errors } = run(spec.example.components, spec.example.dataModel);
+    assert.deepEqual(errors, [], `${name}: ${errors.join(" / ")}`);
+    const components = [...(p.getSurface("s")?.components.values() ?? [])];
+    assert.ok(components.some((c) => c.id === "root"), `${name}: the example has a root`);
+    assert.ok(components.some((c) => c.component === name), `${name}: the example shows a ${name}`);
+    for (const c of components) {
+      assert.ok(c.component in KIT_COMPONENTS, `${name}: ${c.component} is in the catalog`);
+      for (const [prop, p2] of Object.entries(KIT_COMPONENTS[c.component]!.props)) {
+        if (p2.required && c[prop] === undefined) assert.fail(`${name} example: "${c.id}" lacks required ${prop}`);
+        if (p2.type === "enum" && c[prop] !== undefined) assert.ok(p2.values!.includes(String(c[prop])), `${name} example: ${c.id}.${prop} is one of ${p2.values!.join("|")}`);
+      }
+    }
+  }
+  // Without the names, the same examples are reported.
+  const unnamed = Object.entries(KIT_COMPONENTS).filter(([, s]) => s.named);
+  for (const [name, spec] of unnamed) {
+    const root = { ...spec.example.components.find((c) => c.component === name)!, [spec.named!.prop]: undefined };
+    assert.ok(checkAccessibility(root, () => undefined).length > 0, `${name} without ${spec.named!.prop} is reported`);
+  }
+});
+
+test("both Kit packages export every part the shared nodes use", () => {
+  const parts = [...source("../react/shared.tsx").matchAll(/^  "(\w+)",$/gm)].map((m) => m[1]!);
+  assert.ok(parts.length > 50, "read KIT_UI_PARTS");
+  const exportsOf = (pkg: string) => {
+    const dir = new URL(`../../../${pkg}/src/components/`, import.meta.url);
+    return readdirSync(dir)
+      .filter((f) => f.endsWith(".tsx"))
+      .map((f) => readFileSync(new URL(f, dir), "utf8"))
+      .join("\n");
+  };
+  for (const pkg of ["ui", "ui-native"]) {
+    const src = exportsOf(pkg);
+    for (const part of parts) assert.match(src, new RegExp(`export (function|const) ${part}\\b|export \\{[^}]*\\b${part}\\b`), `${pkg} exports ${part}`);
+  }
 });

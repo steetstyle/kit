@@ -1,3 +1,4 @@
+import { KIT_COMPONENTS } from "@kit/a2ui/core";
 import { A2uiSurface, MessageProcessor } from "@kit/a2ui/native";
 import { Button, Icon, Page, PageHeader, PageSection, PageSectionTitle, PageTitle, Text } from "@kit/ui-native";
 import { ChevronLeftIcon } from "lucide-react-native";
@@ -29,6 +30,14 @@ function KitCase({ name }: { name: A2uiCase }) {
       {surfaces.map(({ id, p }) => (
         <View key={id} className="gap-3">
           {name === "Patterns" ? <Text className="text-label text-on-surface-subtle">{id.replace("pattern-", "")}</Text> : null}
+          {name === "Catalog" ? (
+            <View className="gap-0.5">
+              <Text role="heading" className="text-label text-on-surface">
+                {id.replace("kit-", "")}
+              </Text>
+              <Text className="text-caption text-on-surface-subtle">{KIT_COMPONENTS[id.replace("kit-", "")]?.description}</Text>
+            </View>
+          ) : null}
           <A2uiSurface processor={p} surfaceId={id} />
         </View>
       ))}
@@ -49,7 +58,8 @@ function KitCase({ name }: { name: A2uiCase }) {
 /** The Kit catalog for agents (A2UI), layer by layer, as Storybook's Patterns/A2UI shows it. */
 export function A2uiGallery({ caseName, onCase, onBack }: A2uiGalleryProps) {
   const current = A2UI_CASES.find((c) => c === caseName);
-  const shown = current ? [current] : A2UI_CASES.filter((c) => c !== "Accessibility");
+  // The Overview keeps to the hand-made cases; Catalog and Charts are long, so they open on their own.
+  const shown = current ? [current] : A2UI_CASES.filter((c) => c !== "Accessibility" && c !== "Catalog" && c !== "Charts");
   return (
     <Page>
       <PageHeader>

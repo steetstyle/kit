@@ -1,5 +1,6 @@
 // Synthetic chart data shared by the web and native examples and the stories (Turkish sample content).
-import type { ChartConfig } from "@kit/ui";
+// Shared by web and native, so it imports neither package: this is the shape both charts' `config` accepts.
+type ChartConfig = Record<string, { label?: string; color?: `chart-${string}` }>;
 
 export const MONTHLY = [
   { ay: "Temmuz", satis: 142, iade: 21, hedef: 150, ziyaret: 3120 },

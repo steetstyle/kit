@@ -56,8 +56,9 @@ Give the agent the catalog in one of two forms (both from `@kit/a2ui/core`, `/we
 | Layer | What the agent can use |
 |---|---|
 | Foundations | `gap` (none, xs … 2xl, `form`, `page`), `padding` (… `card`), `surface` (surface-1…3, neutral, brand, positive, warning, negative, info), `radius`, `border` on Row / Column; Text `style` (display … footnote, code), `tone`, `align`, `level` |
-| Primitives | Icon (`size`, `tone`), Image, Badge, Avatar, Spinner, Progress, Skeleton, Button (every Kit variant, `size`, `icon`), TextField, CheckBox, Switch, ChoicePicker, Select, Slider, DateTimeInput |
-| Components | Card (`title`, `description`, `footer`), Tabs, Modal, List, Alert, Accordion, Item, Empty, Table, KeyValue, Stat, Chart (bar, line, area, pie, donut) |
+| Primitives | Icon (`size`, `tone`), Image (`ratio`), Badge, Avatar, Spinner, Progress, Skeleton, Button (every Kit variant, `size`, `icon`), Kbd, Toggle, ButtonGroup, TextField (`prefix`, `suffix`), CheckBox, Switch, ChoicePicker, Select, Combobox, Slider, DateTimeInput, Calendar, CodeInput |
+| Components | Card (`title`, `description`, `footer`), Tabs, Modal, List, Alert, Accordion, Collapsible, Item, Empty, Table, KeyValue, Breadcrumb, Pagination, Carousel, ConfirmDialog, Drawer, Popover, Menu, Tooltip, Stat, Sparkline, Chart, FunnelSteps, Retention |
+| Charts | Chart `kind`: bar, horizontalBar, line, area, composed, pie, donut, radar, scatter, funnel, candles; `series` (per-series `type`, `dashed`), `stacked`, `curve` (smooth, linear, step), `yAxis`, `reference`, `ohlc`, `xLabel` / `yLabel`. With FunnelSteps and Retention this covers all 14 chart cases of the Kit catalog (`KIT_CHART_CASES`) |
 | Patterns | `form`, `summary`, `dashboard`, `list`, `empty`, `notice` (`KIT_PATTERNS`): complete component lists the agent copies and fills |
 
 Token names map to role classes in `src/react/kit.ts`; nothing an agent sends becomes a raw colour or pixel value. Product apps add the renderer to Tailwind's sources (`@source "…/@kit/a2ui/src/web"` and `…/src/react`; NativeWind `content` for `src/native` and `src/react`).
@@ -73,10 +74,32 @@ The catalog is built so an agent cannot draw something a screen reader or keyboa
 - **@accessibility** on any component: `label`, `description` (web `aria-describedby`, native hint), `live` (`polite` / `assertive` announces changes).
 - **Forms.** A disabled Button's first failing check is its description, and a TextField checked with `email` gets the e-mail keyboard with no auto-capitalisation.
 
+### How the catalog is built (and stays complete)
+
+Every Kit component is described once, as data, and everything else is made from that description:
+
+| File | Role |
+|---|---|
+| `src/core/kit-foundations.ts` | Token names an agent may use (gap, padding, surface, radius, text style, tone) |
+| `src/core/kit-components.ts` | `KIT_COMPONENTS`: one spec per A2UI component: which Kit components it covers (`kit`), its props, the accessibility rule, the prop that names it (`named`) and a complete example surface. `KIT_EXCLUDED` lists the Kit components an agent cannot use, each with its reason (page chrome such as Sidebar, or a component the app owns such as Toast). `KIT_CHART_CASES` says how each chart case is drawn |
+| `src/react/shared.tsx` | One renderer for the components that look the same on both platforms. It draws through `KitUi`, a small adapter: the Kit parts and a few platform words (Box, Txt, press, link) |
+| `src/web/ui.tsx`, `src/native/ui.tsx` | The two adapters: parts from `@kit/ui` or `@kit/ui-native` |
+
+From the specs come the prompt (`describeKitCatalog`), the data (`kitCatalogJson`), the accessibility check (the `named` prop and trigger labels), the "Catalog" story and Expo case (one surface per spec) and the tests.
+
+**Adding a Kit component** (after it exists in `packages/ui` and `packages/ui-native`):
+
+1. `pnpm check` fails: the coverage test lists the new file as neither in a spec's `kit` nor in `KIT_EXCLUDED`.
+2. Add it to a spec's `kit` (a variant of an existing A2UI component) or write a new spec with props, `a11y`, `named` and an `example`; or put it in `KIT_EXCLUDED` with the reason.
+3. Draw it: in `shared.tsx` when both platforms draw it the same way (add the parts it needs to `KIT_UI_PARTS`), else in `web/kit.tsx` and `native/kit.tsx`.
+4. The tests check that the example is valid, draws the component, is accessible and is reported when the naming prop is missing. The Catalog story and the Expo case show it without further work.
+
+A new chart case in `packages/examples/src/shared/catalog.ts` likewise fails the test until `KIT_CHART_CASES` says how an agent draws it.
+
 ## Custom components
 
 Pass `catalog={{ OrderTimeline: (props) => … }}` to `A2uiSurface` to add components or replace basic ones. A component gets `{ node, ctx }`: `ctx.string(node.title)`, `ctx.children(node.children)`, `ctx.run(node.action, node.id)`, `useInputValue(ctx, node.value, ctx.string)` for two-way bound inputs.
 
 ## Tests
 
-`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions) and the Kit catalog: every pattern is a complete, accessible surface; every component is drawn on web and native; every text tone is a measured pair. The Storybook story `Patterns/A2UI` (Overview, Foundations, Primitives, Components, Patterns, Accessibility, Basic Catalog, Streaming) runs interactions and axe on each case; the Expo app shows the same cases under Bileşenler → Agent UI (`/a2ui?case=Components`).
+`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions) and the Kit catalog: every pattern is a complete, accessible surface; every component is drawn on web and native; every text tone is a measured pair; every Kit component file is covered or excluded with a reason; every chart case has a way to be drawn; every spec's example is valid and accessible, and reported when its naming prop is removed; both adapters export every part the shared renderer uses. The Storybook story `Patterns/A2UI` (Overview, Foundations, Primitives, Components, Catalog, Charts, Patterns, Accessibility, Basic Catalog, Streaming) runs interactions and axe on each case; the Expo app shows the same cases under Bileşenler → Agent UI (`/a2ui?case=Catalog`).

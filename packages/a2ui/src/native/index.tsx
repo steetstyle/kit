@@ -1,5 +1,6 @@
 // A2UI basic catalog drawn with @kit/ui-native (iOS, Android and react-native-web).
 import {
+  AspectRatio,
   Button,
   Card,
   CardContent,
@@ -15,6 +16,9 @@ import {
   Field,
   Icon,
   Input,
+  InputGroup,
+  InputGroupInput,
+  InputGroupText,
   Label,
   RadioGroup,
   RadioGroupItem,
@@ -42,6 +46,7 @@ import { BASIC_TEXT_VARIANT, HEADING_LEVEL, type TextStyle } from "../core/kit-c
 import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
 import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
 import { a11yLabel, a11yProps, flexStyle, lucideIcon, nativeKitNodes } from "./kit.tsx";
+import { nativeSharedNodes } from "./ui.tsx";
 
 export { MessageProcessor } from "../core/processor.ts";
 export { describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson } from "../core/kit-catalog.ts";
@@ -160,6 +165,21 @@ function ImageNode({ node, ctx }: NodeProps) {
   if (!url) return null;
   const variant = (node.variant as keyof typeof IMAGE_SIZE) ?? "mediumFeature";
   const description = node.description === undefined ? undefined : ctx.string(node.description);
+  const m = typeof node.ratio === "string" ? /^(\d+):(\d+)$/.exec(node.ratio) : null;
+  if (m) {
+    return (
+      <AspectRatio ratio={Number(m[1]) / Number(m[2])} style={flexStyle(node) as object} className="w-full overflow-hidden rounded-md">
+        <Image
+          source={{ uri: url }}
+          resizeMode={FIT[(node.fit as keyof typeof FIT) ?? "cover"] ?? "cover"}
+          accessibilityIgnoresInvertColors
+          alt={description}
+          aria-hidden={description ? undefined : true}
+          className="size-full"
+        />
+      </AspectRatio>
+    );
+  }
   return (
     <Image
       source={{ uri: url }}
@@ -359,6 +379,8 @@ function TextFieldNode({ node, ctx }: NodeProps) {
   const error = touched ? ctx.failedChecks(node)[0] : undefined;
   const variant = node.variant as string | undefined;
   const email = checkFunctions(node).has("email");
+  const prefix = node.prefix === undefined ? undefined : ctx.string(node.prefix);
+  const suffix = node.suffix === undefined ? undefined : ctx.string(node.suffix);
   const common = {
     value,
     onChangeText: setValue,
@@ -369,6 +391,18 @@ function TextFieldNode({ node, ctx }: NodeProps) {
     <Field label={ctx.string(node.label)} description={node.description === undefined ? undefined : ctx.string(node.description)} error={error} style={flexStyle(node)}>
       {variant === "longText" ? (
         <Textarea {...common} />
+      ) : prefix || suffix ? (
+        // Prefix and suffix join the name, so "₺" and "KDV dahil" are read as well as seen.
+        <InputGroup>
+          {prefix ? <InputGroupText>{prefix}</InputGroupText> : null}
+          <InputGroupInput
+            {...common}
+            aria-label={`${ctx.string(node.label)} (${[prefix, suffix].filter(Boolean).join(", ")})`}
+            secureTextEntry={variant === "obscured"}
+            keyboardType={variant === "number" ? "decimal-pad" : "default"}
+          />
+          {suffix ? <InputGroupText>{suffix}</InputGroupText> : null}
+        </InputGroup>
       ) : (
         <Input
           {...common}
@@ -530,6 +564,7 @@ function DateTimeNode({ node, ctx }: NodeProps) {
 
 export const nativeCatalog: Catalog = {
   ...nativeKitNodes,
+  ...nativeSharedNodes,
   Text: TextNode,
   Image: ImageNode,
   Icon: IconNode,

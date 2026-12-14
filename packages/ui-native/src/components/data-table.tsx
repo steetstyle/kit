@@ -3,6 +3,7 @@ import {
   getCoreRowModel,
   getPaginationRowModel,
   getSortedRowModel,
+  type RowData,
   type SortingFn,
   type SortingState,
   useReactTable,
@@ -30,7 +31,7 @@ function sortingFnFor(locale?: string): SortingFn<any> {
 
 declare module "@tanstack/react-table" {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  interface ColumnMeta<TData, TValue> {
+  interface ColumnMeta<TData extends RowData, TValue> {
     /** "end" right-aligns the header and the cells (numbers, amounts). */
     align?: "start" | "end";
   }

@@ -1,5 +1,5 @@
 // A2UI surfaces that show the Kit catalog layer by layer, shared by Storybook (web) and the Expo app (native).
-import { KIT_CATALOG_ID, KIT_PATTERNS, type Component } from "@kit/a2ui/core";
+import { KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, type Component } from "@kit/a2ui/core";
 
 type Messages = Record<string, unknown>[];
 
@@ -166,8 +166,93 @@ export const A2UI_ACCESSIBILITY = surface("a11y", [
   { id: "chart", component: "Chart", kind: "bar", data: [{ ay: "Ekim", satis: 237 }], x: "ay", series: [{ key: "satis", label: "Satış" }] },
 ]);
 
-export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Patterns" | "Accessibility";
-export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Patterns", "Accessibility"];
+/** One surface per catalog component, from its spec's example: adding a spec adds it here. */
+export const A2UI_CATALOG: [string, Messages][] = Object.entries(KIT_COMPONENTS).map(([name, spec]) => [`kit-${name}`, surface(`kit-${name}`, spec.example.components, spec.example.dataModel)]);
+
+const CHART_MONTHS = [
+  { ay: "Tem", satis: 186, iade: 22, hedef: 200 },
+  { ay: "Ağu", satis: 305, iade: 41, hedef: 220 },
+  { ay: "Eyl", satis: 237, iade: 35, hedef: 240 },
+  { ay: "Eki", satis: 273, iade: 28, hedef: 260 },
+  { ay: "Kas", satis: 209, iade: 30, hedef: 280 },
+  { ay: "Ara", satis: 314, iade: 33, hedef: 300 },
+];
+const S = (key: string, label: string, extra: Record<string, unknown> = {}) => ({ key, label, ...extra });
+const chart = (id: string, c: Record<string, unknown>): Component => ({ id, component: "Chart", data: { "@path": "/months" }, x: "ay", ...c });
+
+/** Every chart kind and option the Chart component takes, one per case of the Kit chart catalog. */
+export const A2UI_CHARTS = surface(
+  "charts",
+  [
+    { id: "root", component: "Column", gap: "xl", children: ["bar", "hbar", "line", "area", "composed", "pie", "donut", "radar", "scatter", "funnel", "candles", "depth", "life"] },
+    chart("bar", { kind: "bar", title: "Sütun: satış ve iade", series: [S("satis", "Satış"), S("iade", "İade")], yAxis: true }),
+    chart("hbar", { kind: "horizontalBar", title: "Yatay çubuk: yığılmış", series: [S("satis", "Satış"), S("iade", "İade")], stacked: true }),
+    chart("line", { kind: "line", title: "Çizgi: satış ve hedef", series: [S("satis", "Satış"), S("hedef", "Hedef", { dashed: true })] }),
+    chart("area", { kind: "area", title: "Alan: yığılmış", series: [S("iade", "İade"), S("satis", "Satış")], stacked: true }),
+    chart("composed", { kind: "composed", title: "Karma: sütun, çizgi ve hedef çizgisi", series: [S("satis", "Satış"), S("hedef", "Hedef", { type: "line" })], yAxis: true, reference: { value: 250, label: "Ortalama" } }),
+    { id: "pie", component: "Chart", kind: "pie", title: "Pasta: satış kanalları", data: { "@path": "/channels" }, x: "kanal", series: [S("pay", "Pay")] },
+    { id: "donut", component: "Chart", kind: "donut", title: "Halka: satış kanalları", data: { "@path": "/channels" }, x: "kanal", series: [S("pay", "Pay")] },
+    { id: "radar", component: "Chart", kind: "radar", title: "Radar: destek ekipleri", data: { "@path": "/skills" }, x: "olcu", series: [S("a", "Ekip A"), S("b", "Ekip B")] },
+    { id: "scatter", component: "Chart", kind: "scatter", title: "Saçılım: sepet ve teslim süresi", data: { "@path": "/orders" }, x: "sepet", y: "sure", xLabel: "Sepet (₺)", yLabel: "Teslim (gün)", series: [S("siparis", "Sipariş")] },
+    { id: "funnel", component: "Chart", kind: "funnel", title: "Huni: ziyaretten siparişe", data: { "@path": "/funnel" }, x: "adim", series: [S("kisi", "Kişi")], height: "lg" },
+    { id: "candles", component: "Chart", kind: "candles", title: "Mum: KİTAŞ hisse fiyatı", description: "3 günlük ortalamayla.", data: { "@path": "/prices" }, x: "gun", series: [S("ort", "3 günlük ortalama")], reference: { value: 42.5, label: "Ortalama ₺42,5" }, height: "lg" },
+    { id: "depth", component: "Chart", kind: "area", curve: "step", title: "Derinlik: alış ve satış emirleri", data: { "@path": "/depth" }, x: "fiyat", series: [S("alis", "Alış"), S("satis", "Satış")], yAxis: true },
+    { id: "life", component: "Chart", kind: "bar", stacked: true, title: "Yaşam döngüsü: yeni, geri dönen, kaybedilen", data: { "@path": "/life" }, x: "hafta", series: [S("yeni", "Yeni"), S("geri", "Geri dönen"), S("kayip", "Kaybedilen")], yAxis: true },
+  ],
+  {
+    months: CHART_MONTHS,
+    channels: [
+      { kanal: "Web", pay: 46 },
+      { kanal: "Mobil uygulama", pay: 34 },
+      { kanal: "Mağaza", pay: 20 },
+    ],
+    skills: [
+      { olcu: "Hız", a: 86, b: 64 },
+      { olcu: "Çözüm", a: 72, b: 81 },
+      { olcu: "Nezaket", a: 90, b: 88 },
+      { olcu: "Takip", a: 61, b: 77 },
+      { olcu: "Bilgi", a: 78, b: 70 },
+    ],
+    orders: [
+      { sepet: 180, sure: 1 },
+      { sepet: 420, sure: 2 },
+      { sepet: 760, sure: 2 },
+      { sepet: 1250, sure: 3 },
+      { sepet: 310, sure: 4 },
+      { sepet: 980, sure: 1 },
+    ],
+    funnel: [
+      { adim: "Ziyaret", kisi: 12400 },
+      { adim: "Sepet", kisi: 3100 },
+      { adim: "Ödeme", kisi: 1480 },
+      { adim: "Sipariş", kisi: 1170 },
+    ],
+    prices: [
+      { gun: "Pzt", open: 41.2, high: 42.8, low: 40.9, close: 42.4, ort: null },
+      { gun: "Sal", open: 42.4, high: 43.1, low: 41.7, close: 41.9, ort: null },
+      { gun: "Çar", open: 41.9, high: 42.2, low: 40.6, close: 40.8, ort: 41.7 },
+      { gun: "Per", open: 40.8, high: 42.9, low: 40.7, close: 42.6, ort: 41.8 },
+      { gun: "Cum", open: 42.6, high: 44.0, low: 42.3, close: 43.7, ort: 42.4 },
+    ],
+    depth: [
+      { fiyat: "41,0", alis: 980, satis: 0 },
+      { fiyat: "41,5", alis: 640, satis: 0 },
+      { fiyat: "42,0", alis: 310, satis: 0 },
+      { fiyat: "42,5", alis: 0, satis: 280 },
+      { fiyat: "43,0", alis: 0, satis: 590 },
+      { fiyat: "43,5", alis: 0, satis: 870 },
+    ],
+    life: [
+      { hafta: "H1", yeni: 420, geri: 180, kayip: -150 },
+      { hafta: "H2", yeni: 380, geri: 210, kayip: -170 },
+      { hafta: "H3", yeni: 460, geri: 230, kayip: -140 },
+      { hafta: "H4", yeni: 510, geri: 260, kayip: -190 },
+    ],
+  },
+);
+
+export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Catalog" | "Charts" | "Patterns" | "Accessibility";
+export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Catalog", "Charts", "Patterns", "Accessibility"];
 
 /** Surfaces of a case, in order: [surfaceId, messages]. */
 export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
@@ -178,6 +263,10 @@ export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
       return [["primitives", A2UI_PRIMITIVES]];
     case "Components":
       return [["components", A2UI_COMPONENTS]];
+    case "Catalog":
+      return A2UI_CATALOG;
+    case "Charts":
+      return [["charts", A2UI_CHARTS]];
     case "Patterns":
       return Object.entries(A2UI_PATTERNS).map(([n, m]) => [`pattern-${n}`, m]);
     case "Accessibility":

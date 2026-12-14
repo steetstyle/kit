@@ -474,9 +474,15 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
               <G key={i}>
                 <SvgLine x1={left} x2={left + plotW} y1={v2p(r.y)} y2={v2p(r.y)} stroke={resolve(r.stroke ?? "line-input")} strokeWidth={r.strokeWidth ?? 1} strokeDasharray={r.strokeDasharray ?? "4 4"} />
                 {r.label ? (
-                  <SvgText x={left + plotW - 2} y={v2p(r.y) - 4} fontSize={11} fill={textColor} textAnchor="end">
-                    {r.label}
-                  </SvgText>
+                  <>
+                    {/* A surface-coloured halo keeps the label readable where it crosses a bar or a candle. */}
+                    <SvgText x={left + plotW - 2} y={v2p(r.y) - 4} fontSize={11} fill={resolve("surface-1")} stroke={resolve("surface-1")} strokeWidth={3} strokeLinejoin="round" textAnchor="end">
+                      {r.label}
+                    </SvgText>
+                    <SvgText x={left + plotW - 2} y={v2p(r.y) - 4} fontSize={11} fill={textColor} textAnchor="end">
+                      {r.label}
+                    </SvgText>
+                  </>
                 ) : null}
               </G>
             ) : null,

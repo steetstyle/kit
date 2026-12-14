@@ -1,4 +1,4 @@
-import { BASIC_CATALOG_ID, type RendererMessage } from "@kit/a2ui/core";
+import { BASIC_CATALOG_ID, KIT_COMPONENTS, type RendererMessage } from "@kit/a2ui/core";
 import { A2uiSurface, MessageProcessor } from "@kit/a2ui/web";
 import { a2uiSurfaces, A2UI_CASES, type A2uiCase } from "@kit/examples/web";
 import type { Meta, StoryObj } from "@storybook/react-vite";
@@ -37,6 +37,12 @@ function KitCase({ name }: { name: A2uiCase }) {
       {surfaces.map(({ id, p }) => (
         <section key={id} aria-label={id} className="flex flex-col gap-3">
           {name === "Patterns" ? <h2 className="text-label text-on-surface-subtle">{id.replace("pattern-", "")}</h2> : null}
+          {name === "Catalog" ? (
+            <div className="flex flex-col gap-0.5">
+              <h2 className="text-label text-on-surface">{id.replace("kit-", "")}</h2>
+              <p className="text-caption text-on-surface-subtle">{KIT_COMPONENTS[id.replace("kit-", "")]?.description}</p>
+            </div>
+          ) : null}
           <A2uiSurface processor={p} surfaceId={id} />
         </section>
       ))}
@@ -127,6 +133,94 @@ export const Components: StoryObj = {
     await expect(within(data).getByRole("rowheader", { name: "Aralık" })).toBeInTheDocument();
     const table = canvas.getAllByRole("table", { name: "Aylık satış ve iade" }).find((t) => !t.classList.contains("sr-only")) as HTMLElement;
     await expect(within(table).getAllByRole("row").length).toBeGreaterThan(1);
+  },
+};
+
+/** Every catalog component, from its spec's example (core/kit-components.ts): a new spec shows up here by itself. */
+export const Catalog: StoryObj = {
+  render: () => <KitCase name="Catalog" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const body = within(canvasElement.ownerDocument.body);
+    for (const name of Object.keys(KIT_COMPONENTS)) await expect(canvas.getByRole("heading", { name, level: 2 })).toBeInTheDocument();
+    // Primitives
+    await expect(canvas.getByText("Ctrl")).toBeVisible();
+    const bell = canvas.getByRole("button", { name: "Bildirim al" });
+    await expect(bell).toHaveAttribute("aria-pressed", "true");
+    await userEvent.click(bell);
+    await expect(bell).toHaveAttribute("aria-pressed", "false");
+    await expect(within(canvas.getByRole("group", { name: "Sipariş" })).getAllByRole("button")).toHaveLength(3);
+    await expect(canvas.getByRole("textbox", { name: "Fiyat (₺, KDV dahil)" })).toHaveValue("249,90");
+    await expect(canvas.getByRole("textbox", { name: "Doğrulama kodu" })).toBeInTheDocument();
+    // Days say their full date in the surface's language, and which one is chosen.
+    await expect(canvas.getByRole("button", { name: "18 Aralık 2026 Cuma, seçili" })).toBeVisible();
+    await expect(canvas.getByRole("img", { name: "Mavi zemin üzerinde turuncu bir daire" })).toBeVisible();
+    // Navigation
+    const crumbs = canvas.getByRole("navigation", { name: "Sayfa yolu" });
+    await expect(within(crumbs).getByText("SIP-1042")).toHaveAttribute("aria-current", "page");
+    outbox.length = 0;
+    await userEvent.click(within(crumbs).getByRole("link", { name: "Siparişler" }));
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "go", context: { to: "orders" } } });
+    const pages = canvas.getByRole("navigation", { name: "Sayfalar" });
+    await expect(within(pages).getByRole("link", { name: "Sayfa 2" })).toHaveAttribute("aria-current", "page");
+    await userEvent.click(within(pages).getByRole("link", { name: "Sayfa 3" }));
+    await expect(within(pages).getByRole("link", { name: "Sayfa 3" })).toHaveAttribute("aria-current", "page");
+    // Disclosure
+    const more = canvas.getByRole("button", { name: "3 ürün daha" });
+    await expect(more).toHaveAttribute("aria-expanded", "false");
+    await userEvent.click(more);
+    await expect(canvas.getByText(/Keten örtü, Bambu tabak/)).toBeVisible();
+    // Overlays draw their own trigger, so focus and expanded state are right.
+    await userEvent.click(canvas.getByRole("button", { name: "Sipariş işlemleri" }));
+    outbox.length = 0;
+    await userEvent.click(await body.findByRole("menuitem", { name: "Faturayı indir" }));
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "invoice" } });
+    await userEvent.click(await canvas.findByRole("button", { name: "Siparişi iptal et" }));
+    const confirm = await body.findByRole("alertdialog", { name: "Sipariş iptal edilsin mi?" });
+    await expect(confirm).toHaveAccessibleDescription("Ödemeniz 3 iş günü içinde iade edilir.");
+    outbox.length = 0;
+    await userEvent.click(within(confirm).getByRole("button", { name: "İptal et" }));
+    await expect(outbox.at(-1)).toMatchObject({ action: { name: "cancel_order" } });
+    await waitFor(() => expect(body.queryByRole("alertdialog")).toBeNull());
+    await userEvent.click(await canvas.findByRole("button", { name: "Kargo bilgisi" }));
+    await expect(await body.findByRole("dialog", { name: "Kargo bilgisi" })).toHaveTextContent("aynı gün kargoda");
+    await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(body.queryByRole("dialog")).toBeNull());
+    await expect(await canvas.findByRole("button", { name: "Favorilere ekle" })).toBeVisible();
+    // Data
+    await expect(canvas.getByRole("heading", { name: "Satın alma adımları" })).toBeVisible();
+    await expect(canvas.getByRole("img", { name: "Satış ve hedef" })).toBeVisible();
+    await expect(canvas.getByRole("img", { name: "Haftalık ziyaret artıyor" })).toBeVisible();
+  },
+};
+
+/** Every Chart kind and option; each chart is one named image with its numbers in a hidden table. */
+export const Charts: StoryObj = {
+  render: () => <KitCase name="Charts" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    for (const title of [
+      "Sütun: satış ve iade",
+      "Yatay çubuk: yığılmış",
+      "Çizgi: satış ve hedef",
+      "Alan: yığılmış",
+      "Karma: sütun, çizgi ve hedef çizgisi",
+      "Pasta: satış kanalları",
+      "Halka: satış kanalları",
+      "Radar: destek ekipleri",
+      "Saçılım: sepet ve teslim süresi",
+      "Huni: ziyaretten siparişe",
+      "Mum: KİTAŞ hisse fiyatı",
+      "Derinlik: alış ve satış emirleri",
+      "Yaşam döngüsü: yeni, geri dönen, kaybedilen",
+    ]) {
+      await expect(canvas.getByRole("img", { name: title })).toBeVisible();
+      await expect(canvas.getByRole("table", { name: title })).toBeInTheDocument();
+    }
+    const candles = canvas.getByRole("table", { name: "Mum: KİTAŞ hisse fiyatı" });
+    await expect(within(candles).getByRole("columnheader", { name: "Kapanış" })).toBeInTheDocument();
+    const scatter = canvas.getByRole("table", { name: "Saçılım: sepet ve teslim süresi" });
+    await expect(within(scatter).getByRole("columnheader", { name: "Teslim (gün)" })).toBeInTheDocument();
   },
 };
 

@@ -14,8 +14,12 @@ import {
   Dialog,
   DialogContent,
   DialogTitle,
+  AspectRatio,
   Field,
   Input,
+  InputGroup,
+  InputGroupInput,
+  InputGroupText,
   Label,
   RadioGroup,
   RadioGroupItem,
@@ -39,6 +43,7 @@ import { BASIC_TEXT_VARIANT, HEADING_LEVEL, type TextStyle } from "../core/kit-c
 import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
 import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
 import { a11yLabel as label, flexStyle, lucideIcon, useA11y, webKitNodes } from "./kit.tsx";
+import { webSharedNodes } from "./ui.tsx";
 
 export { MessageProcessor } from "../core/processor.ts";
 export { describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson } from "../core/kit-catalog.ts";
@@ -161,6 +166,11 @@ const IMAGE_SIZE = {
   largeFeature: "w-full rounded-md",
   header: "h-40 w-full",
 } as const;
+/** "16:9" → 16 / 9 for Image ratio. */
+const ratioOf = (v: unknown) => {
+  const m = typeof v === "string" ? /^(\d+):(\d+)$/.exec(v) : null;
+  return m ? Number(m[1]) / Number(m[2]) : undefined;
+};
 const FIT = { contain: "object-contain", cover: "object-cover", fill: "object-fill", none: "object-none", scaleDown: "object-scale-down" } as const;
 
 function ImageNode({ node, ctx }: NodeProps) {
@@ -168,6 +178,14 @@ function ImageNode({ node, ctx }: NodeProps) {
   if (!url) return null;
   const variant = (node.variant as keyof typeof IMAGE_SIZE) ?? "mediumFeature";
   const fit = (node.fit as keyof typeof FIT) ?? "fill";
+  const ratio = ratioOf(node.ratio);
+  if (ratio) {
+    return (
+      <AspectRatio ratio={ratio} style={flexStyle(node)} className="w-full overflow-hidden rounded-md">
+        <img src={url} alt={node.description === undefined ? "" : ctx.string(node.description)} className={cn("size-full", FIT[fit] ?? FIT.cover)} />
+      </AspectRatio>
+    );
+  }
   return <img src={url} alt={node.description === undefined ? "" : ctx.string(node.description)} style={flexStyle(node)} className={cn(IMAGE_SIZE[variant] ?? IMAGE_SIZE.mediumFeature, FIT[fit])} />;
 }
 
@@ -365,6 +383,8 @@ function TextFieldNode({ node, ctx }: NodeProps) {
   const error = touched ? ctx.failedChecks(node)[0] : undefined;
   const variant = node.variant as string | undefined;
   const email = checkFunctions(node).has("email");
+  const prefix = node.prefix === undefined ? undefined : ctx.string(node.prefix);
+  const suffix = node.suffix === undefined ? undefined : ctx.string(node.suffix);
   const common = {
     value,
     placeholder: node.placeholder === undefined ? undefined : ctx.string(node.placeholder),
@@ -374,6 +394,19 @@ function TextFieldNode({ node, ctx }: NodeProps) {
     <Field label={ctx.string(node.label)} description={node.description === undefined ? undefined : ctx.string(node.description)} error={error} style={flexStyle(node)}>
       {variant === "longText" ? (
         <Textarea {...common} onChange={(e) => setValue(e.target.value)} />
+      ) : prefix || suffix ? (
+        // Prefix and suffix join the name, so "₺" and "KDV dahil" are read as well as seen.
+        <InputGroup>
+          {prefix ? <InputGroupText>{prefix}</InputGroupText> : null}
+          <InputGroupInput
+            {...common}
+            aria-label={`${ctx.string(node.label)} (${[prefix, suffix].filter(Boolean).join(", ")})`}
+            type={variant === "obscured" ? "password" : "text"}
+            inputMode={variant === "number" ? "decimal" : undefined}
+            onChange={(e) => setValue(e.target.value)}
+          />
+          {suffix ? <InputGroupText>{suffix}</InputGroupText> : null}
+        </InputGroup>
       ) : (
         <Input
           {...common}
@@ -508,6 +541,7 @@ function DateTimeNode({ node, ctx }: NodeProps) {
 
 export const webCatalog: Catalog = {
   ...webKitNodes,
+  ...webSharedNodes,
   Text: TextNode,
   Image: ImageNode,
   Icon: IconNode,

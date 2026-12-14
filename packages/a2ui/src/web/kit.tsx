@@ -9,22 +9,11 @@ import {
   Alert,
   AlertDescription,
   AlertTitle,
-  Area,
-  AreaChart,
   Avatar,
   AvatarFallback,
   AvatarImage,
   Badge,
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Cell,
-  ChartContainer,
-  ChartLegend,
-  ChartLegendContent,
   ChartStat,
-  ChartTooltip,
-  ChartTooltipContent,
   DataTable,
   Empty,
   EmptyContent,
@@ -40,10 +29,6 @@ import {
   ItemMedia,
   ItemTitle,
   Label,
-  Line,
-  LineChart,
-  Pie,
-  PieChart,
   Progress,
   Select,
   SelectContent,
@@ -53,14 +38,12 @@ import {
   Skeleton,
   Spinner,
   Switch,
-  XAxis,
   cn,
-  type ChartConfig,
 } from "@kit/ui";
 import * as Lucide from "lucide-react";
 import * as React from "react";
 import type { Action } from "../core/types.ts";
-import { CHART_HEIGHT_CLASS, cellText, initials, pick } from "../react/kit.ts";
+import { cellText, initials } from "../react/kit.ts";
 import { ICON_NAMES, safeMediaUrl, useInputValue, type Catalog, type NodeProps } from "../react/surface.tsx";
 
 type Ctx = NodeProps["ctx"];
@@ -349,107 +332,6 @@ function StatNode({ node, ctx }: NodeProps) {
   );
 }
 
-const CHART_COLORS = ["chart-1", "chart-2", "chart-3", "chart-4", "chart-5"] as const;
-
-/** Pie slices get keys c0, c1 … so any category name (Turkish, spaces) works as a colour variable. */
-export function chartModel(ctx: Ctx, node: Node) {
-  const kind = enumOf(["bar", "line", "area", "pie", "donut"], node.kind, "bar");
-  const x = String(node.x ?? "");
-  const rows = rowsOf(ctx, node.data);
-  const series = ((node.series as { key: string; label: unknown }[]) ?? []).map((s) => ({ key: String(s.key), label: ctx.string(s.label) }));
-  const round = kind === "pie" || kind === "donut";
-  const data = round ? rows.map((r, i) => ({ ...r, __slice: `c${i}` })) : rows;
-  const config: ChartConfig = round
-    ? Object.fromEntries(rows.map((r, i) => [`c${i}`, { label: cellText(r[x]), color: CHART_COLORS[i % 5] }]))
-    : Object.fromEntries(series.map((s, i) => [s.key, { label: s.label, color: CHART_COLORS[i % 5] }]));
-  return { kind, x, rows, data, series: round ? series.slice(0, 1) : series, config, round };
-}
-
-function ChartNode({ node, ctx }: NodeProps) {
-  const locale = ctx.processor.options.locale;
-  const { kind, x, rows, data, series, config, round } = chartModel(ctx, node);
-  const title = ctx.string(node.title);
-  const description = node.description === undefined ? undefined : ctx.string(node.description);
-  const xLabel = node.xLabel === undefined ? x : ctx.string(node.xLabel);
-  const stack = node.stacked === true ? "a" : undefined;
-  const legend = round || series.length > 1 ? <ChartLegend content={<ChartLegendContent />} /> : null;
-  // A flat list, not a fragment: the charts look for their axes among their direct children.
-  const axis = [
-    <CartesianGrid key="grid" vertical={false} />,
-    <XAxis key="x" dataKey={x} tickLine={false} axisLine={false} />,
-    <ChartTooltip key="tip" content={<ChartTooltipContent />} />,
-    legend ? React.cloneElement(legend, { key: "legend" }) : null,
-  ];
-  return (
-    <figure style={flexStyle(node)} className="flex min-w-0 flex-col gap-2">
-      <figcaption className="flex flex-col gap-0.5">
-        <span className="text-label font-medium text-on-surface">{title}</span>
-        {description ? <span className="text-caption text-on-surface-subtle">{description}</span> : null}
-      </figcaption>
-      <ChartContainer config={config} role="img" aria-label={title} className={pick(CHART_HEIGHT_CLASS, node.height, "md")}>
-        {kind === "bar" ? (
-          <BarChart data={data} accessibilityLayer>
-            {axis}
-            {series.map((s) => (
-              <Bar key={s.key} dataKey={s.key} fill={`var(--color-${s.key})`} radius={4} stackId={stack} />
-            ))}
-          </BarChart>
-        ) : kind === "line" ? (
-          <LineChart data={data} accessibilityLayer>
-            {axis}
-            {series.map((s) => (
-              <Line key={s.key} dataKey={s.key} type="monotone" stroke={`var(--color-${s.key})`} strokeWidth={2} dot={false} />
-            ))}
-          </LineChart>
-        ) : kind === "area" ? (
-          <AreaChart data={data} accessibilityLayer>
-            {axis}
-            {series.map((s) => (
-              <Area key={s.key} dataKey={s.key} type="monotone" stroke={`var(--color-${s.key})`} fill={`var(--color-${s.key})`} fillOpacity={0.2} stackId={stack} />
-            ))}
-          </AreaChart>
-        ) : (
-          <PieChart accessibilityLayer>
-            <ChartTooltip content={<ChartTooltipContent hideLabel />} />
-            {legend}
-            {series[0] ? (
-              <Pie data={data} dataKey={series[0].key} nameKey="__slice" innerRadius={kind === "donut" ? "55%" : 0} paddingAngle={kind === "donut" ? 2 : 0}>
-                {data.map((_, i) => (
-                  <Cell key={i} fill={`var(--color-c${i})`} />
-                ))}
-              </Pie>
-            ) : null}
-          </PieChart>
-        )}
-      </ChartContainer>
-      {/* The same numbers for screen readers: a chart picture says little on its own. */}
-      <table className="sr-only">
-        <caption>{title}</caption>
-        <thead>
-          <tr>
-            <th scope="col">{xLabel}</th>
-            {series.map((s) => (
-              <th key={s.key} scope="col">
-                {s.label}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, i) => (
-            <tr key={i}>
-              <th scope="row">{cellText(r[x], locale)}</th>
-              {series.map((s) => (
-                <td key={s.key}>{cellText(r[s.key], locale)}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </figure>
-  );
-}
-
 export const webKitNodes: Catalog = {
   Badge: BadgeNode,
   Avatar: AvatarNode,
@@ -465,5 +347,4 @@ export const webKitNodes: Catalog = {
   Table: TableNode,
   KeyValue: KeyValueNode,
   Stat: StatNode,
-  Chart: ChartNode,
 };
