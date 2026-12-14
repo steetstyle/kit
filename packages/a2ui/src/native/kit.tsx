@@ -292,7 +292,8 @@ function TableNode({ node, ctx }: NodeProps) {
       ((node.columns as { key: string; label: unknown; align?: string }[]) ?? []).map((c) => ({
         accessorKey: c.key,
         header: ctx.string(c.label),
-        cell: ({ getValue }: { getValue: () => unknown }) => <Text className={cn(c.align === "end" && "text-right")}>{cellText(getValue(), locale)}</Text>,
+        meta: { align: c.align === "end" ? ("end" as const) : ("start" as const) },
+        cell: ({ getValue }: { getValue: () => unknown }) => cellText(getValue(), locale),
       })),
     [node.columns, ctx, locale],
   );
@@ -335,6 +336,7 @@ function StatNode({ node, ctx }: NodeProps) {
         trend={Array.isArray(trend) ? trend.map(Number).filter((x) => !Number.isNaN(x)) : undefined}
         increaseLabel={w.up}
         decreaseLabel={w.down}
+        locale={ctx.processor.options.locale}
       />
     </View>
   );

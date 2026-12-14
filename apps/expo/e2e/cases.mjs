@@ -267,7 +267,7 @@ export const cases = [
   { id: "chart families: KPI, donut, candles and funnel", covers: ["chart"], run: async ({ page }) => {
     await text(page, "Grafik türleri").scrollIntoViewIfNeeded();
     // KPI direction is spoken, not only coloured.
-    await visible(page.getByLabel(/^Artış 12,4%|^Artış 12.4%/).first());
+    await visible(page.getByLabel(/^Artış %12,4/).first());
     await visible(page.getByLabel(/^Düşüş/).first());
     // Donut: each slice is a button with its name and share; the legend names the channels.
     const slice = page.getByRole("button", { name: "Mağaza: 28" });

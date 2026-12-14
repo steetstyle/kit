@@ -102,6 +102,7 @@ export const chart: WebCaseSet<"chart"> = {
           trend={k.trend}
           increaseLabel="Artış"
           decreaseLabel="Düşüş"
+          locale="tr-TR"
         />
       ))}
       <div className="flex items-center gap-3 sm:col-span-2">

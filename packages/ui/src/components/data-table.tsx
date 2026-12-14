@@ -18,6 +18,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from ".
 
 export type { ColumnDef };
 
+declare module "@tanstack/react-table" {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData, TValue> {
+    /** "end" right-aligns the header and the cells (numbers, amounts). */
+    align?: "start" | "end";
+  }
+}
+
 /** Sort strings by the language's alphabet (so "Çağla" sits with C, not after Z) and numbers by value. */
 function sortingFnFor(locale?: string): SortingFn<any> {
   const collator = new Intl.Collator(locale, { numeric: true, sensitivity: "base" });
@@ -71,10 +79,11 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
               <TableRow key={group.id}>
                 {group.headers.map((header) => {
                   const sorted = header.column.getIsSorted();
+                  const end = header.column.columnDef.meta?.align === "end";
                   return (
-                    <TableHead key={header.id} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}>
+                    <TableHead key={header.id} className={cn(end && "text-right")} aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined}>
                       {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                        <Button variant="ghost" size="sm" className="-ml-3" onClick={header.column.getToggleSortingHandler()}>
+                        <Button variant="ghost" size="sm" className={end ? "-mr-3" : "-ml-3"} onClick={header.column.getToggleSortingHandler()}>
                           {flexRender(header.column.columnDef.header, header.getContext())}
                           {sorted === "asc" ? <ArrowUpIcon /> : sorted === "desc" ? <ArrowDownIcon /> : <ArrowUpDownIcon className="text-on-surface-subtlest" />}
                         </Button>
@@ -92,7 +101,7 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
               table.getRowModel().rows.map((row) => (
                 <TableRow key={row.id} className={cn(onRowClick && "cursor-pointer")} onClick={onRowClick ? () => onRowClick(row.original) : undefined}>
                   {row.getVisibleCells().map((cell) => (
-                    <TableCell key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
+                    <TableCell key={cell.id} className={cn(cell.column.columnDef.meta?.align === "end" && "text-right tabular-nums")}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</TableCell>
                   ))}
                 </TableRow>
               ))

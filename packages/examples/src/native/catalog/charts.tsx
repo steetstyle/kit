@@ -103,6 +103,7 @@ export const chart: NativeCases<"chart"> = {
             trend={k.trend}
             increaseLabel="Artış"
             decreaseLabel="Düşüş"
+            locale="tr-TR"
             className="min-w-40 flex-1"
           />
         ))}

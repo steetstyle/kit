@@ -263,6 +263,9 @@ export function Sparkline({
   );
 }
 
+/** A change in percent, unsigned (the arrow and words carry the direction), in the locale's percent style. */
+const percentChange = (delta: number, locale?: string) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(Math.abs(delta) / 100);
+
 /**
  * A KPI: label, value, change against the previous period and an optional sparkline. The change is told in words and
  * colour together ("▲ 12,4%"), so it never depends on colour alone.
@@ -275,6 +278,7 @@ export function ChartStat({
   trend,
   increaseLabel = "Increase",
   decreaseLabel = "Decrease",
+  locale,
   className,
 }: {
   label: React.ReactNode;
@@ -287,6 +291,8 @@ export function ChartStat({
   /** Screen-reader words for the direction (the arrow is hidden from them). */
   increaseLabel?: string;
   decreaseLabel?: string;
+  /** BCP 47 tag for the change: "tr-TR" writes %13,2, "en-US" 13.2%. */
+  locale?: string;
   className?: string;
 }) {
   const up = (delta ?? 0) >= 0;
@@ -301,7 +307,7 @@ export function ChartStat({
         <span className="flex flex-wrap items-center gap-1 text-caption">
           <span className={cn("tabular-nums", up ? "text-on-surface-positive" : "text-on-surface-negative")}>
             <span aria-hidden>{up ? "▲" : "▼"}</span>
-            <span className="sr-only">{up ? increaseLabel : decreaseLabel}</span> {Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+            <span className="sr-only">{up ? increaseLabel : decreaseLabel}</span> {percentChange(delta, locale)}
           </span>
           {deltaLabel ? <span className="text-on-surface-subtle">{deltaLabel}</span> : null}
         </span>

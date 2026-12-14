@@ -43,7 +43,7 @@ const columns: ColumnDef<Order>[] = [
       </Badge>
     ),
   },
-  { accessorKey: "tutar", header: "Tutar", cell: ({ getValue }) => lira(getValue<number>()) },
+  { accessorKey: "tutar", header: "Tutar", meta: { align: "end" }, cell: ({ getValue }) => lira(getValue<number>()) },
 ];
 
 export const card: NativeCases<"card"> = {

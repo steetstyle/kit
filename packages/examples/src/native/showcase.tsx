@@ -774,7 +774,7 @@ function ChartFamilies() {
       <CardContent className="gap-stack-form">
         <View className="flex-row flex-wrap gap-3">
           {KPIS.map((k) => (
-            <ChartStat key={k.label} label={k.label} value={k.value} delta={k.delta} deltaLabel="geçen aya göre" trend={k.trend} increaseLabel="Artış" decreaseLabel="Düşüş" className="min-w-40 flex-1" />
+            <ChartStat key={k.label} label={k.label} value={k.value} delta={k.delta} deltaLabel="geçen aya göre" trend={k.trend} increaseLabel="Artış" decreaseLabel="Düşüş" locale="tr-TR" className="min-w-40 flex-1" />
           ))}
         </View>
         <View className="flex-row items-center gap-3">

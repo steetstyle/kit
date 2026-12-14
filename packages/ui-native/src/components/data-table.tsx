@@ -28,6 +28,14 @@ function sortingFnFor(locale?: string): SortingFn<any> {
   };
 }
 
+declare module "@tanstack/react-table" {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  interface ColumnMeta<TData, TValue> {
+    /** "end" right-aligns the header and the cells (numbers, amounts). */
+    align?: "start" | "end";
+  }
+}
+
 export interface DataTableProps<TData> {
   /** BCP 47 tag that decides how text sorts, e.g. "tr-TR". */
   locale?: string;
@@ -78,14 +86,15 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
           <View key={group.id} role="row" className="flex-row border-b border-line">
             {group.headers.map((header) => {
               const sorted = header.column.getIsSorted();
+              const end = header.column.columnDef.meta?.align === "end";
               const label = header.isPlaceholder ? null : <Content def={header.column.columnDef.header} ctx={header.getContext()} fallback={() => header.column.id} className="text-label text-on-surface-subtle" />;
               return (
-                <View key={header.id} role="columnheader" aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className="h-table-row min-w-24 flex-1 justify-center px-3">
+                <View key={header.id} role="columnheader" aria-sort={sorted === "asc" ? "ascending" : sorted === "desc" ? "descending" : undefined} className={cn("h-table-row min-w-24 flex-1 justify-center px-3", end && "items-end")}>
                   {header.column.getCanSort() ? (
                     <Pressable
                       role="button"
                       onPress={header.column.getToggleSortingHandler()}
-                      className={cn("flex-row items-center gap-1 self-start rounded-sm", focusRing)}
+                      className={cn("flex-row items-center gap-1 rounded-sm", end ? "self-end" : "self-start", focusRing)}
                     >
                       {label}
                       <Icon as={sorted === "asc" ? ArrowUpIcon : sorted === "desc" ? ArrowDownIcon : ArrowUpDownIcon} className="size-icon-sm text-on-surface-subtlest" />
@@ -108,8 +117,8 @@ export function DataTable<TData>({ columns, data, emptyText = "No results.", loc
               className={cn("flex-row border-b border-line last:border-b-0", onRowClick && "active:bg-overlay-pressed web:hover:bg-overlay-hover")}
             >
               {row.getVisibleCells().map((cell) => (
-                <View key={cell.id} role="cell" className="h-table-row min-w-24 flex-1 justify-center px-3">
-                  <Content def={cell.column.columnDef.cell} ctx={cell.getContext()} fallback={() => String(cell.getValue() ?? "")} />
+                <View key={cell.id} role="cell" className={cn("h-table-row min-w-24 flex-1 justify-center px-3", cell.column.columnDef.meta?.align === "end" && "items-end")}>
+                  <Content def={cell.column.columnDef.cell} ctx={cell.getContext()} fallback={() => String(cell.getValue() ?? "")} className={cell.column.columnDef.meta?.align === "end" ? "text-right" : undefined} />
                 </View>
               ))}
             </Pressable>

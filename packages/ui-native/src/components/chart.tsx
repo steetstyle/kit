@@ -805,6 +805,9 @@ export function Sparkline({
   );
 }
 
+/** A change in percent, unsigned (the arrow and words carry the direction), in the locale's percent style. */
+const percentChange = (delta: number, locale?: string) => new Intl.NumberFormat(locale, { style: "percent", maximumFractionDigits: 1 }).format(Math.abs(delta) / 100);
+
 /** A KPI: label, value, change against the previous period and an optional sparkline (see web). */
 export function ChartStat({
   label,
@@ -814,6 +817,7 @@ export function ChartStat({
   trend,
   increaseLabel = "Increase",
   decreaseLabel = "Decrease",
+  locale,
   className,
 }: {
   label: React.ReactNode;
@@ -823,6 +827,8 @@ export function ChartStat({
   trend?: number[];
   increaseLabel?: string;
   decreaseLabel?: string;
+  /** BCP 47 tag for the change: "tr-TR" writes %13,2, "en-US" 13.2%. */
+  locale?: string;
   className?: string;
 }) {
   const up = (delta ?? 0) >= 0;
@@ -839,10 +845,10 @@ export function ChartStat({
       {delta != null ? (
         <View className="flex-row flex-wrap items-center gap-1">
           <Text
-            aria-label={`${up ? increaseLabel : decreaseLabel} ${Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%`}
+            aria-label={`${up ? increaseLabel : decreaseLabel} ${percentChange(delta, locale)}`}
             className={cn("text-caption", up ? "text-on-surface-positive" : "text-on-surface-negative")}
           >
-            {up ? "▲" : "▼"} {Math.abs(delta).toLocaleString(undefined, { maximumFractionDigits: 1 })}%
+            {up ? "▲" : "▼"} {percentChange(delta, locale)}
           </Text>
           {deltaLabel ? <Text className="text-caption text-on-surface-subtle">{deltaLabel}</Text> : null}
         </View>

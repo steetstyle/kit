@@ -40,7 +40,7 @@ const columns: ColumnDef<Order>[] = [
   { accessorKey: "musteri", header: "Müşteri" },
   { accessorKey: "sehir", header: "Şehir" },
   { accessorKey: "durum", header: "Durum", enableSorting: false, cell: ({ getValue }) => <Badge tone={statusTone(getValue<Order["durum"]>())}>{getValue<string>()}</Badge> },
-  { accessorKey: "tutar", header: "Tutar", cell: ({ getValue }) => lira(getValue<number>()) },
+  { accessorKey: "tutar", header: "Tutar", meta: { align: "end" }, cell: ({ getValue }) => lira(getValue<number>()) },
 ];
 
 export const card: WebCaseSet<"card"> = {
