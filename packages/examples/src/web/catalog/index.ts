@@ -1,4 +1,6 @@
 import type { ComponentId, Render } from "../../shared/catalog";
+import * as charts from "./charts";
+import * as chatCases from "./chat";
 import * as data from "./data";
 import * as feedback from "./feedback";
 import * as forms from "./forms";
@@ -64,4 +66,6 @@ export const WEB_CASES: Record<ComponentId, Record<string, Render>> = {
   table: data.table,
   "data-table": data.dataTable,
   carousel: data.carousel,
+  chart: charts.chart,
+  chat: chatCases.chat,
 };

@@ -179,3 +179,21 @@ export const MODELS = [
   { id: "denge", label: "Denge 5.5", description: "Basit işlerde en verimli" },
   { id: "cevik", label: "Çevik 5.5", description: "Hızlı yanıtlar için en hızlı" },
 ];
+
+/** Text of the chat catalog cases (web and native). */
+export const CHAT_TEXT = {
+  question: "Siparişim nerede?",
+  answer: "Son siparişiniz kargoda; yarın İzmir'e ulaşacak.",
+  typing: "Yanıt yazılıyor",
+  placeholder: "Size nasıl yardımcı olabilirim?",
+  send: "Mesajı gönder",
+  stop: "Durdur",
+  sent: "Gönderildi",
+  disclaimer: "Kit yapay zekâdır ve hata yapabilir.",
+  greeting: "Günaydın, Şule",
+};
+
+export const CHAT_FILES = [
+  { name: "fatura-aralık.pdf", detail: "PDF · 248 KB" },
+  { name: "stok-sayımı-şubat.xlsx", detail: "XLSX · 31 KB" },
+];

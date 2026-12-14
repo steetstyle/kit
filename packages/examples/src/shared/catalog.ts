@@ -81,6 +81,12 @@ export const CATALOG = {
   table: { title: "Table", group: "Data", cases: ["Basic"], webOnly: true },
   "data-table": { title: "Data table", group: "Data", cases: ["Sortable", "Empty"] },
   carousel: { title: "Carousel", group: "Data", cases: ["Basic"] },
+  chart: {
+    title: "Chart",
+    group: "Data",
+    cases: ["BarLine", "KPI", "StackedArea", "HorizontalBar", "Composed", "Pie", "Radar", "Scatter", "Funnel", "Candles", "Depth", "DropOff", "Retention", "Lifecycle"],
+  },
+  chat: { title: "Chat", group: "Data", cases: ["Messages", "Composer", "Attachment", "NewChat"] },
 } as const satisfies Record<string, Entry>;
 
 export type ComponentId = keyof typeof CATALOG;

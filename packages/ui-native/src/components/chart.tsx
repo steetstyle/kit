@@ -61,7 +61,9 @@ export function ChartContainer({ config, className, children, ...props }: React.
     <ChartContext.Provider value={{ config, resolve }}>
       <SizeContext.Provider value={size}>
         <View
-          className={cn("aspect-video w-full", className)}
+          // 16:9 only without a height class: in React Native an aspect ratio beats the stretch, so "h-72" would set the
+          // width to 288 × 16/9 and overflow a phone (CSS lets the height win instead).
+          className={cn(!/(^|\s)h-/.test(className ?? "") && "aspect-video", "w-full", className)}
           onLayout={(e: LayoutChangeEvent) => setSize({ width: e.nativeEvent.layout.width, height: e.nativeEvent.layout.height })}
           {...props}
         >
@@ -501,7 +503,8 @@ function Cartesian({ data = [], children, layout = "horizontal" }: CartesianProp
             ? null
             : scatterMode
               ? [0, 0.25, 0.5, 0.75, 1].map((t) => (
-                  <SvgText key={t} x={sx(xLo + (xHi - xLo) * t)} y={h - 8} fontSize={11} fill={textColor} textAnchor="middle">
+                  // The last tick sits on the plot's right edge: anchor it at its end so it stays inside.
+                  <SvgText key={t} x={sx(xLo + (xHi - xLo) * t)} y={h - 8} fontSize={11} fill={textColor} textAnchor={t === 1 ? "end" : "middle"}>
                     {xAxis?.tickFormatter ? xAxis.tickFormatter(xLo + (xHi - xLo) * t, 0) : fmt(xLo + (xHi - xLo) * t)}
                   </SvgText>
                 ))
@@ -954,7 +957,8 @@ export function RetentionGrid({
       <View role="table" className="gap-0.5">
         <View role="row" className="flex-row gap-0.5">
           <Text role="columnheader" className={cn(cell, "w-20 text-caption text-on-surface-subtle")}>{cohortLabel}</Text>
-          <Text role="columnheader" className={cn(cell, "text-right text-caption text-on-surface-subtle")}>{sizeLabel}</Text>
+          {/* w-16: "Kullanıcı" fits on one line; the grid scrolls sideways when the phone is narrower. */}
+          <Text role="columnheader" numberOfLines={1} className={cn(cell, "w-16 text-right text-caption text-on-surface-subtle")}>{sizeLabel}</Text>
           {periods.map((p) => (
             <Text key={p} role="columnheader" className={cn(cell, "text-center text-caption text-on-surface-subtle")}>{p}</Text>
           ))}
@@ -962,7 +966,7 @@ export function RetentionGrid({
         {cohorts.map((c) => (
           <View key={c.label} role="row" className="flex-row gap-0.5">
             <Text role="rowheader" className={cn(cell, "w-20 text-caption")}>{c.label}</Text>
-            <Text role="cell" className={cn(cell, "text-right text-caption text-on-surface-subtle")}>{c.size.toLocaleString("tr-TR")}</Text>
+            <Text role="cell" className={cn(cell, "w-16 text-right text-caption text-on-surface-subtle")}>{c.size.toLocaleString("tr-TR")}</Text>
             {periods.map((p, i) => {
               const v = c.values[i];
               return (
