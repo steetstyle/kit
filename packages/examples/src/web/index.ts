@@ -8,3 +8,4 @@ export { SearchDialog, type SearchDialogProps } from "./assistant/search-dialog"
 export { ScheduledTaskDialog, type ScheduledTaskDialogProps } from "./assistant/scheduled-task-dialog";
 export { WEB_CASES } from "./catalog";
 export * from "../shared/catalog";
+export * from "../shared/screens";

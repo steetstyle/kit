@@ -40,3 +40,16 @@ test("titles follow the group", () => {
 test("case names are short", () => {
   for (const id of Object.keys(CATALOG)) for (const c of caseNames(id, "web")) assert.ok(c.length <= 16 && !/\s/.test(c), `${id}: "${c}"`);
 });
+
+test("screen story files export Overview, then the screen's cases in order", async () => {
+  const { SCREENS } = await import("../packages/examples/src/shared/screens.ts");
+  for (const [id, { title, cases }] of Object.entries(SCREENS)) {
+    const file = files.find((f) => f === join("screens", `${id}.stories.tsx`));
+    assert.ok(file, `${id}: no screens/${id}.stories.tsx`);
+    const src = readFileSync(join(storiesDir, file), "utf8");
+    assert.ok(src.includes(`title: "Screens/${title}"`), `${file}: title should be "Screens/${title}"`);
+    const exported = [...src.matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
+    assert.deepEqual(exported, ["Overview", ...cases], file);
+    for (const c of cases) assert.ok(c.length <= 16 && !/\s/.test(c), `${id}: "${c}"`);
+  }
+});

@@ -2,10 +2,17 @@ import { Button, Icon, Item, ItemActions, ItemContent, ItemDescription, ItemTitl
 import { ChevronLeftIcon, ChevronRightIcon } from "lucide-react-native";
 import { ScrollView, View } from "react-native";
 import { CATALOG, caseLabel, caseNames, componentsIn, GROUPS, type SharedIds } from "../../shared/catalog";
+import { SCREENS, type AssistantCase } from "../../shared/screens";
 import { NATIVE_CASES } from "./index";
 
-/** The same groups and components as the Storybook sidebar; web-only components are left out. */
-export function CatalogIndex({ onOpen }: { onOpen: (id: SharedIds) => void }) {
+export interface CatalogIndexProps {
+  onOpen: (id: SharedIds) => void;
+  /** Opens the assistant screen, on a case or (none) on its Overview. Without it the Screens section is left out. */
+  onOpenScreen?: (caseName?: AssistantCase) => void;
+}
+
+/** The same groups and components as the Storybook sidebar, then the screens; web-only ones are left out. */
+export function CatalogIndex({ onOpen, onOpenScreen }: CatalogIndexProps) {
   return (
     <Page>
       <PageHeader>
@@ -33,6 +40,27 @@ export function CatalogIndex({ onOpen }: { onOpen: (id: SharedIds) => void }) {
           </PageSection>
         );
       })}
+      {onOpenScreen ? (
+        <PageSection>
+          <PageSectionTitle variant="label">Screens</PageSectionTitle>
+          <Item variant="outline" onPress={() => onOpenScreen()} aria-label={SCREENS.assistant.title}>
+            <ItemContent>
+              <ItemTitle>{SCREENS.assistant.title}</ItemTitle>
+              <ItemDescription>Overview: kenar çubuğundan bütün sayfalar</ItemDescription>
+            </ItemContent>
+            <ItemActions>
+              <Icon as={ChevronRightIcon} className="text-on-surface-subtle" />
+            </ItemActions>
+          </Item>
+          <View role="group" aria-label={`${SCREENS.assistant.title} durumları`} className="flex-row flex-wrap gap-2">
+            {SCREENS.assistant.cases.map((c) => (
+              <Button key={c} variant="outline" size="sm" onPress={() => onOpenScreen(c)}>
+                <Text>{caseLabel(c)}</Text>
+              </Button>
+            ))}
+          </View>
+        </PageSection>
+      ) : null}
     </Page>
   );
 }
