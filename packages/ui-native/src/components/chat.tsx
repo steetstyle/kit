@@ -1,6 +1,6 @@
 import { ArrowUpIcon, SquareIcon, XIcon } from "lucide-react-native";
 import * as React from "react";
-import { Animated, ScrollView, TextInput, View } from "react-native";
+import { Animated, Platform, ScrollView, TextInput, View } from "react-native";
 import { useFontFamily } from "../lib/fonts";
 import { cn } from "../lib/utils";
 import { Button } from "./button";
@@ -150,19 +150,37 @@ export function ChatComposer({
   const canSend = value.trim().length > 0 && !disabled && !running;
   const fontFamily = useFontFamily("sans");
   const inline = layout === "inline";
+  const inputRef = React.useRef<React.ComponentRef<typeof TextInput>>(null);
+  const sentAt = React.useRef(0);
+  const submit = () => {
+    sentAt.current = Date.now();
+    onSubmit(value);
+  };
+  // iOS applies a pending autocorrection the moment send is tapped, after onSubmit and before the app's cleared value
+  // renders, and reports it as a change: the sent text came back. Changes in that moment are dropped, and once the app
+  // has emptied the field the native text is cleared to match.
+  const change = (text: string) => {
+    if (Platform.OS === "ios" && Date.now() - sentAt.current < 400) return;
+    onValueChange(text);
+  };
+  React.useEffect(() => {
+    if (Platform.OS === "ios" && value === "" && Date.now() - sentAt.current < 400) inputRef.current?.clear();
+  }, [value]);
   const input = (
     <TextInput
+      ref={inputRef}
       multiline
       value={value}
       editable={!disabled}
       aria-label={label ?? placeholder}
       placeholder={placeholder}
-      onChangeText={onValueChange}
+      onChangeText={change}
       submitBehavior="newline"
       // One line when empty (react-native-web renders two rows by default); it grows with the text.
       numberOfLines={1}
       // 54px tall when stacked (not on the Tailwind 3 spacing scale; web: min-h-13.5).
-      style={[fontFamily ? { fontFamily } : undefined, inline ? undefined : { minHeight: 54 }]}
+      // iOS gives a multiline field a 5pt top inset; inline it would sit the text below the buttons beside it.
+      style={[fontFamily ? { fontFamily } : undefined, inline ? (Platform.OS === "ios" ? { paddingTop: 0, paddingBottom: 0 } : undefined) : { minHeight: 54 }]}
       className={cn(
         "max-h-72 px-2 text-message text-on-surface placeholder:text-on-surface-subtlest web:outline-none",
         inline ? "min-w-0 flex-1 self-center" : "w-full pt-1",
@@ -174,11 +192,11 @@ export function ChatComposer({
       <Icon as={SquareIcon} className="size-icon-sm fill-current text-on-surface" />
     </Button>
   ) : sendWhenEmpty === "hidden" && !canSend ? null : sendWhenEmpty === "hidden" ? (
-    <Button variant="primary" size="icon-sm" aria-label={sendLabel} onPress={() => onSubmit(value)}>
+    <Button variant="primary" size="icon-sm" aria-label={sendLabel} onPress={submit}>
       <Icon as={ArrowUpIcon} className="size-icon-lg text-on-brand" />
     </Button>
   ) : (
-    <Button variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend} onPress={() => canSend && onSubmit(value)}>
+    <Button variant="ghost" size="icon-sm" aria-label={sendLabel} disabled={!canSend} onPress={() => canSend && submit()}>
       <Icon as={ArrowUpIcon} className={cn("size-icon-lg", canSend ? "text-on-surface" : "text-on-disabled")} />
     </Button>
   );
