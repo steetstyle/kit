@@ -1,7 +1,9 @@
 // Keeps A2UI surfaces (components + data model) from agent messages, and builds the messages the renderer sends back.
 import { evaluate, ExpressionError, isCall, toBoolean, toText, type EvalContext } from "./functions.ts";
 import type { AppFunction } from "./app-functions.ts";
+import { checkAppComponent, type AppComponentSpec } from "./app-components.ts";
 import { checkAccessibility, KIT_CATALOG_ID } from "./kit-catalog.ts";
+import { KIT_COMPONENTS } from "./kit-components.ts";
 import { getAt, resolvePath, setAt } from "./pointer.ts";
 import {
   BASIC_CATALOG_ID,
@@ -14,6 +16,8 @@ import {
 } from "./types.ts";
 
 const VERSIONS = ["1.0", "v0.9", "v0.9.1"];
+/** Basic-catalog components the Kit catalog does not describe (drawn by both renderers). */
+const BASIC_ONLY = new Set(["Video", "AudioPlayer"]);
 const ROOT: Scope = { base: "/" };
 
 export interface ProcessorOptions {
@@ -25,6 +29,8 @@ export interface ProcessorOptions {
   openUrl?: (url: string) => void;
   /** The app's functions (createAppFunctions): what an agent may make the app do with Buttons and AppCall components. */
   appFunctions?: Record<string, AppFunction>;
+  /** The app's own components (A2uiProvider passes the ones registered there): known to the checks and the catalog text. */
+  appComponents?: Record<string, AppComponentSpec>;
   /** Catalog ids this renderer can draw; defaults to the basic catalog (v1.0 and v0.9.1 ids) and the Kit catalog. */
   catalogs?: string[];
   /** Clock for action timestamps; tests pass a fixed one. */
@@ -146,10 +152,18 @@ export class MessageProcessor {
       }
       surface.components.set(c.id, c);
     }
-    // Accessibility problems are reported, not blocking: the component is drawn and the agent can send a fix.
+    // Problems are reported, not blocking: the component is drawn (or a placeholder is) and the agent can send a fix.
+    const own = this.options.appComponents ?? {};
     components.forEach((c, i) => {
       if (!c || typeof c.id !== "string" || typeof c.component !== "string") return;
-      for (const problem of checkAccessibility(c, (id) => surface.components.get(id))) this.error(version, "VALIDATION_FAILED", `Accessibility: ${problem}`, surface.id, `${at}/${i}`);
+      const app = own[c.component];
+      if (!app && !KIT_COMPONENTS[c.component] && !BASIC_ONLY.has(c.component)) {
+        const names = Object.keys(own);
+        this.error(version, "VALIDATION_FAILED", `Unknown component "${c.component}" ("${c.id}"). Use the Kit catalog${names.length ? ` or this app's components: ${names.join(", ")}` : ""}.`, surface.id, `${at}/${i}`);
+        return;
+      }
+      if (app) for (const problem of checkAppComponent(c, app)) this.error(version, "VALIDATION_FAILED", problem, surface.id, `${at}/${i}`);
+      for (const problem of checkAccessibility(c, (id) => surface.components.get(id), own)) this.error(version, "VALIDATION_FAILED", `Accessibility: ${problem}`, surface.id, `${at}/${i}`);
     });
     this.runAppCalls(surface, components, version, at);
   }
@@ -182,6 +196,16 @@ export class MessageProcessor {
   /** The app's functions, for describeKitCatalog({ appFunctions }). */
   getAppFunctions(): Record<string, AppFunction> {
     return this.options.appFunctions ?? {};
+  }
+
+  /** Replaces the app's components (A2uiProvider keeps them current). */
+  setAppComponents(components: Record<string, AppComponentSpec> | undefined) {
+    this.options.appComponents = components;
+  }
+
+  /** The app's components, for describeKitCatalog({ appComponents }). */
+  getAppComponents(): Record<string, AppComponentSpec> {
+    return this.options.appComponents ?? {};
   }
 
   /** Runs each AppCall once per id and content, after the components of a message are in place. */

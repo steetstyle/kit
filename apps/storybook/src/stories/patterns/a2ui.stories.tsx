@@ -1,7 +1,7 @@
 import { BASIC_CATALOG_ID, KIT_COMPONENTS, type RendererMessage } from "@kit/a2ui/core";
-import { A2uiSurface, MessageProcessor } from "@kit/a2ui/web";
+import { A2uiSurface, MessageProcessor, useA2ui } from "@kit/a2ui/web";
 import { toast } from "@kit/ui";
-import { A2uiDemoApp, A2uiDemoAppPanel, a2uiSurfaces, A2UI_CASES, useA2uiDemoAppFunctions, type A2uiCase } from "@kit/examples/web";
+import { A2uiDemoApp, A2uiDemoAppPanel, a2uiSurfaces, A2UI_CASES, type A2uiCase } from "@kit/examples/web";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
@@ -23,29 +23,36 @@ export default meta;
 const outbox: RendererMessage[] = [];
 
 function Surface({ messages, id, className = "max-w-md" }: { messages: unknown[]; id: string; className?: string }) {
-  const appFunctions = useA2uiDemoAppFunctions();
+  const { connect } = useA2ui();
   const processor = React.useMemo(() => {
-    const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => outbox.push(m), now: () => new Date("2026-12-10T09:30:00Z"), appFunctions });
+    const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => outbox.push(m), now: () => new Date("2026-12-10T09:30:00Z") });
+    connect(p);
     p.process(messages);
     return p;
-  }, [messages, appFunctions]);
+  }, [messages, connect]);
+  React.useEffect(() => connect(processor), [processor, connect]);
   return <A2uiSurface processor={processor} surfaceId={id} className={className} />;
 }
 
 /** A case of the Kit catalog: its surfaces one under another; Accessibility also lists what went back to the agent. */
 function KitCase({ name }: { name: A2uiCase }) {
   const [errors, setErrors] = React.useState<string[]>([]);
-  const appFunctions = useA2uiDemoAppFunctions();
+  const { connect } = useA2ui();
   const surfaces = React.useMemo(() => {
     const found: string[] = [];
     const list = a2uiSurfaces(name).map(([id, messages]) => {
-      const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => ("error" in m ? found.push(m.error.message) : outbox.push(m)), appFunctions });
+      const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => ("error" in m ? found.push(m.error.message) : outbox.push(m)) });
+      connect(p);
       p.process(messages);
       return { id, p };
     });
     queueMicrotask(() => setErrors(found));
     return list;
-  }, [name, appFunctions]);
+  }, [name, connect]);
+  React.useEffect(() => {
+    const off = surfaces.map(({ p }) => connect(p));
+    return () => off.forEach((f) => f());
+  }, [surfaces, connect]);
   return (
     <div className="flex max-w-2xl flex-col gap-10">
       {surfaces.map(({ id, p }) => (
@@ -60,7 +67,7 @@ function KitCase({ name }: { name: A2uiCase }) {
           <A2uiSurface processor={p} surfaceId={id} />
         </section>
       ))}
-      {name === "AppFunctions" ? <A2uiDemoAppPanel /> : null}
+      {name === "App" ? <A2uiDemoAppPanel /> : null}
       {name === "Accessibility" ? (
         <section aria-label="Ajana dönen hatalar" className="flex flex-col gap-2 rounded-lg border border-line p-4">
           <h2 className="text-label text-on-surface">Ajana dönen hatalar</h2>
@@ -257,13 +264,12 @@ export const Patterns: StoryObj = {
   },
 };
 
-export const AppFunctions: StoryObj = {
-  name: "App Functions",
+export const App: StoryObj = {
   // Toasts from earlier stories would queue this one's behind them.
   beforeEach: () => {
     toast.dismiss();
   },
-  render: () => <KitCase name="AppFunctions" />,
+  render: () => <KitCase name="App" />,
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(document.body);
@@ -271,6 +277,14 @@ export const AppFunctions: StoryObj = {
     await expect(await page.findByText("Rapor hazır")).toBeInTheDocument(); // in the toast live region, still fading in
     await expect(canvas.getByRole("textbox", { name: "Mesaj" })).toHaveValue("Aralık raporunu ekibe özetle");
     await expect(within(canvas.getByRole("list", { name: "Siparişler" })).getByText("Ajan vurguladı")).toBeVisible();
+    // Kit's built-in announce, with no app code: the provider's live region says it.
+    await waitFor(() => expect(page.getByText("Aralık raporu hazır, 3 sipariş var.")).toBeInTheDocument());
+    // The app's own component, registered once on A2uiProvider: drawn, named for screen readers, and in the agent's catalog.
+    await expect(canvas.getByRole("group", { name: "Sipariş 1042: kargoda, Yarın 14:00'e kadar" })).toBeVisible();
+    await expect(canvas.getByRole("progressbar", { name: "Teslimat" })).toBeVisible();
+    await expect(within(canvas.getByRole("list", { name: "Uygulama bileşenleri" })).getByText("OrderStatus")).toBeVisible();
+    const fns = within(canvas.getByRole("list", { name: "Fonksiyonlar" }));
+    for (const name of ["showToast · hemen", "announce · hemen", "highlightOrder · hemen", "setColorMode", "setDensity", "copyText", "navigate", "addToCart"]) await expect(fns.getByText(name)).toBeVisible();
     // The rest wait for a press.
     await expect(canvas.queryByRole("list", { name: "Gönderilen mesajlar" })).toBeNull();
     await userEvent.click(canvas.getByRole("button", { name: "Taslağı gönder" }));

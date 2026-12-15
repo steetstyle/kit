@@ -92,8 +92,11 @@ export function ThemeProvider({ children, defaultTheme = "electric" as ThemeName
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
-export function useTheme(): ThemeState {
+/** Throws outside the provider; with { optional: true } it returns null there instead (for code that works with or without it). */
+export function useTheme(): ThemeState;
+export function useTheme(options: { optional: true }): ThemeState | null;
+export function useTheme(options?: { optional?: boolean }): ThemeState | null {
   const ctx = React.useContext(ThemeContext);
-  if (!ctx) throw new Error("useTheme must be used inside <ThemeProvider>");
+  if (!ctx && !options?.optional) throw new Error("useTheme must be used inside <ThemeProvider>");
   return ctx;
 }

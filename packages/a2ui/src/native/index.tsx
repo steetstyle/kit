@@ -45,6 +45,7 @@ import { normalizeHeadings, parseMarkdown, type Inline } from "../core/markdown.
 import type { Action } from "../core/types.ts";
 import { BASIC_TEXT_VARIANT, HEADING_LEVEL, kitButton, type TextStyle } from "../core/kit-catalog.ts";
 import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
+import { useA2uiRenderers } from "../react/provider.tsx";
 import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
 import { a11yLabel, a11yProps, flexStyle, lucideIcon, nativeKitNodes } from "./kit.tsx";
 import { nativeSharedNodes } from "./ui.tsx";
@@ -52,6 +53,9 @@ import { nativeSharedNodes } from "./ui.tsx";
 export { MessageProcessor } from "../core/processor.ts";
 export { describeKitCatalog, KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, kitCatalogJson } from "../core/kit-catalog.ts";
 export type { Catalog, NodeProps } from "../react/surface.tsx";
+export { A2uiProvider } from "./provider.tsx";
+export { defineA2uiComponent, useA2ui, useA2uiCatalogJson, useA2uiCatalogText, useA2uiFunctions, useA2uiProcessor, type A2uiComponent, type A2uiConnections, type A2uiProviderProps } from "../react/provider.tsx";
+export { useInputValue, type RenderContext } from "../react/surface.tsx";
 
 
 function InlineNodes({ nodes }: { nodes: Inline[] }) {
@@ -588,7 +592,8 @@ export interface A2uiSurfaceProps extends SurfaceProps {
 
 /** Draws one A2UI surface. Feed agent messages to the processor; actions come out through its onMessage. */
 export function A2uiSurface({ processor, surfaceId, catalog, className }: A2uiSurfaceProps) {
-  const merged = React.useMemo(() => ({ ...nativeCatalog, ...catalog }), [catalog]);
+  const app = useA2uiRenderers();
+  const merged = React.useMemo(() => ({ ...nativeCatalog, ...app, ...catalog }), [app, catalog]);
   const tree = useSurfaceTree({ processor, surfaceId, catalog: merged, Placeholder });
   if (!tree) return null;
   return <View className={cn("gap-2", className)}>{tree}</View>;

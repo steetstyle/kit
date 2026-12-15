@@ -108,9 +108,39 @@ A new chart case in `packages/examples/src/shared/catalog.ts` likewise fails the
 
 A component, a variant group or a pattern needs a person (or an agent) once, because someone must decide what an agent may do with it and how a screen reader hears it; the tests make sure that decision is never skipped.
 
+## Plug an app in: `A2uiProvider`
+
+One wrapper connects an app to A2UI. Inside it, Kit's app functions work with no code, the app adds its own functions and components in one place, and the agent is told about exactly that set.
+
+```tsx
+import { A2uiProvider, A2uiSurface, defineA2uiComponent, useA2uiCatalogText, useA2uiFunctions, useA2uiProcessor } from "@kit/a2ui/web"; // or /native
+
+const OrderStatus = defineA2uiComponent({ ...ORDER_STATUS_SPEC, render: OrderStatusNode }); // see "App components"
+
+<ThemeProvider>
+  <Toaster />                                   {/* web: Kit's toasts go here; native draws its own */}
+  <A2uiProvider
+    components={[OrderStatus]}                  // the app's own components
+    functions={{ highlightOrder, prefillChat }} // the app's own functions, and changes to Kit's
+    navigate={(to) => router.push(to)}          // the router: the one thing Kit cannot know (web falls back to the browser)
+  >
+    <App />
+  </A2uiProvider>
+</ThemeProvider>;
+
+function Chat() {
+  const processor = useA2uiProcessor({ locale: "tr-TR", onMessage: sendToAgent }); // always has this app's functions and components
+  const system = useA2uiCatalogText();                                              // the agent's catalog, this app included
+  useA2uiFunctions({ sendChatMessage: ({ text }) => send(String(text)) });         // while this screen is mounted
+  return <A2uiSurface processor={processor} surfaceId="s" />;                      // draws Kit's and the app's components
+}
+```
+
+A processor you make yourself joins with `const { connect } = useA2ui(); connect(processor)`.
+
 ## App functions
 
-Some parts of Kit are not things an agent draws but things the app does: a toast, the sidebar, the command palette, the chat box, moving to a page. For these an agent sends a **named app function**, never code: `{"@call": "showToast", "args": {"title": "Rapor hazır", "tone": "positive"}}`. The app has registered the name, its arguments are checked against a schema before it runs, and an unknown name or a wrong argument goes back to the agent as an error.
+Some parts of Kit are not things an agent draws but things the app does: a toast, the sidebar, the command palette, the chat box, moving to a page. For these an agent sends a **named app function**, never code: `{"@call": "showToast", "args": {"title": "Rapor hazır", "tone": "positive"}}`. Its arguments are checked against the function's schema before it runs; an unknown name or a wrong argument goes back to the agent as an error.
 
 Two places start one:
 
@@ -121,35 +151,56 @@ Two places start one:
 
 A function in a data binding (a Text that binds to `showToast`) never runs.
 
-Kit's own functions (`KIT_APP_FUNCTIONS`): `showToast`, `openSidebar`, `closeSidebar`, `prefillChat` run immediately; `openCommand`, `sendChatMessage`, `navigate` only from a button, because they move the user or send something in their name. The app writes what each one does, and may add its own or change `when`:
+**Built in.** `A2uiProvider` implements Kit's functions with Kit itself. A function is offered (and listed to the agent) only where it works:
 
-```ts
-import { createAppFunctions, describeKitCatalog, MessageProcessor } from "@kit/a2ui/core";
+| Function | When | Web | Native |
+|---|---|---|---|
+| `showToast` | immediate | Kit's `toast` (needs `<Toaster />`) | A Kit Alert at the bottom, read by the screen reader |
+| `announce` | immediate | A hidden live region | `AccessibilityInfo.announceForAccessibility` |
+| `openSidebar`, `closeSidebar`, `toggleSidebar` | immediate | Kit's `SidebarProvider`, when the app has one | Same |
+| `setColorMode`, `setDensity` | button | Kit's `ThemeProvider` | Same |
+| `copyText` | button | The clipboard | Not built in (needs a native module): add it with `functions` |
+| `share` | button | `navigator.share`, where the browser has it | The system share sheet |
+| `navigate`, `goBack` | button | The `navigate` / `goBack` props, else the browser | The `navigate` / `goBack` props |
+| `openCommand`, `prefillChat` (immediate), `sendChatMessage` | | The app's palette and message box: add them with `functions` or `useA2uiFunctions` | Same |
 
-const appFunctions = createAppFunctions({
-  showToast: ({ title, description, tone }) => toast(title, { description }),   // Kit's spec, the app's code
-  navigate: { when: "immediate", run: ({ to }) => router.push(to) },             // this app lets it run at once
-  highlightOrder: {                                                              // the app's own function
-    description: "Highlights an order in the list.",
-    args: { id: { type: "string", required: true } },
-    when: "immediate",
-    run: ({ id }) => setHighlighted(id),
-  },
-});
-const processor = new MessageProcessor({ appFunctions });
-const prompt = describeKitCatalog({ appFunctions: processor.getAppFunctions() }); // the agent learns what it may call
-```
+`openUrl` (the basic catalog's function) opens links in a new tab or with `Linking`.
 
-A new function needs a `description` (the agent reads it). An app function's `when` is `"userAction"` unless it says otherwise.
+**The app's own.** `functions` and `useA2uiFunctions()` take the same input as `createAppFunctions`. A Kit name with only a function keeps Kit's spec and replaces the implementation (the demo's sidebar is a drawer); any field changes Kit's (`navigate: { when: "immediate", run }` lets it run at once); a new name defines the app's own and needs a `description` (the agent reads it), `args` and `when` (default `"userAction"`). Later registrations win: Kit's built-ins, then `functions`, then `useA2uiFunctions()`.
 
 Kit parts that are reached only through app functions or stay with the app are listed in `KIT_EXCLUDED_WITHOUT_FUNCTIONS`, each with its reason (Resizable, ScrollArea, ContextMenu, HoverCard). The test fails when a Kit component is in `KIT_EXCLUDED` and neither a function nor this list names it.
 
-The "App Functions" story and the Expo case (`/a2ui?case=AppFunctions`) run every Kit function and two of the demo app's own (`highlightOrder` at once, `addToCart` from a button) in a small store app (`A2uiDemoApp`, `useA2uiDemoAppFunctions`, `A2uiDemoAppPanel` in `@kit/examples`).
+## App components
 
-## Custom components
+An app adds its own components the same way Kit's are described: once. The spec is platform-free (share it between web and native); each platform gives `render`.
 
-Pass `catalog={{ OrderTimeline: (props) => … }}` to `A2uiSurface` to add components or replace basic ones. A component gets `{ node, ctx }`: `ctx.string(node.title)`, `ctx.children(node.children)`, `ctx.run(node.action, node.id)`, `useInputValue(ctx, node.value, ctx.string)` for two-way bound inputs.
+```ts
+export const ORDER_STATUS_SPEC: AppComponentSpec = {
+  name: "OrderStatus",
+  description: "One order's delivery: its number, the step it is at and when it arrives.",
+  props: {
+    order: { type: "string", required: true, dynamic: true, description: "Order number." },
+    status: { type: "enum", values: ["hazırlanıyor", "kargoda", "teslim edildi"], required: true, description: "The step." },
+  },
+  a11y: "A group read as one line (\"Sipariş 1042: kargoda\").",
+  named: { prop: "order", why: "(the order number names it)" },
+  example: { components: [{ id: "root", component: "OrderStatus", order: "1042", status: "kargoda" }] },
+};
+
+// web: render gets { node, ctx } like Kit's nodes: ctx.string(node.order), ctx.child(id), ctx.run(action, id), useInputValue(…)
+export const OrderStatus = defineA2uiComponent({ ...ORDER_STATUS_SPEC, render: OrderStatusNode });
+```
+
+Registered on `A2uiProvider`, it is recognised everywhere with nothing else to do:
+
+- **The agent** finds it under "App components" in `useA2uiCatalogText()` (and `appComponents` in `useA2uiCatalogJson()`), with its props and example.
+- **The processor** checks what the agent sends: an unknown component type, a missing required prop, an unknown prop or an enum value outside the list goes back as `VALIDATION_FAILED`; the `named` prop is an accessibility rule like Kit's.
+- **The surfaces** draw it on both platforms. A name already in Kit replaces Kit's component.
+
+`defineA2uiComponent` throws on a broken spec (name not PascalCase, no description or a11y, a `named` prop that is not a prop), so it never reaches an agent. `A2uiSurface`'s `catalog` prop still swaps renderers for one surface, but only components registered on the provider (or passed as `appComponents` to a processor) are known to the agent and the checks.
+
+The "App" story and the Expo case (`/a2ui?case=App`) show it in a small store app (`A2uiDemoApp`, `A2uiDemoAppPanel` in `@kit/examples`): Kit's built-ins, the app's functions (`highlightOrder` at once, `addToCart` registered by the panel), its `OrderStatus` component, and a list of what the agent sees on that platform.
 
 ## Tests
 
-`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions) and the Kit catalog: every pattern is a complete, accessible surface; every component is drawn on web and native; every text tone is a measured pair; every Kit component file is covered or excluded with a reason; every chart case has a way to be drawn; every spec's example is valid and accessible, and reported when its naming prop is removed; both adapters export every part the shared renderer uses. The Storybook story `Patterns/A2UI` (Overview, Foundations, Primitives, Components, Catalog, Charts, Patterns, App Functions, Accessibility, Basic Catalog, Streaming) runs interactions and axe on each case; the Expo app shows the same cases under Bileşenler → Agent UI (`/a2ui?case=Catalog`).
+`pnpm --filter @kit/a2ui test` covers the protocol core (messages, bindings, templates, functions, checks, actions) and the Kit catalog: every pattern is a complete, accessible surface; every component is drawn on web and native; every text tone is a measured pair; every Kit component file is covered or excluded with a reason; every chart case has a way to be drawn; every spec's example is valid and accessible, and reported when its naming prop is removed; both adapters export every part the shared renderer uses. The Storybook story `Patterns/A2UI` (Overview, Foundations, Primitives, Components, Catalog, Charts, Patterns, App, Accessibility, Basic Catalog, Streaming) runs interactions and axe on each case; the Expo app shows the same cases under Bileşenler → Agent UI (`/a2ui?case=Catalog`).

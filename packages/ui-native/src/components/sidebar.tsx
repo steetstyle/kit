@@ -23,9 +23,12 @@ interface SidebarContextValue {
 
 const SidebarContext = React.createContext<SidebarContextValue | null>(null);
 
-export function useSidebar() {
+/** Throws outside the provider; with { optional: true } it returns null there instead (for code that works with or without it). */
+export function useSidebar(): SidebarContextValue;
+export function useSidebar(options: { optional: true }): SidebarContextValue | null;
+export function useSidebar(options?: { optional?: boolean }): SidebarContextValue | null {
   const ctx = React.useContext(SidebarContext);
-  if (!ctx) throw new Error("useSidebar must be used inside <SidebarProvider>.");
+  if (!ctx && !options?.optional) throw new Error("useSidebar must be used inside <SidebarProvider>.");
   return ctx;
 }
 

@@ -259,11 +259,14 @@ const fnButton = (id: string, label: string, icon: string, call: string, args: R
   { id, component: "Button", variant, icon, child: `${id}_t`, action: { functionCall: { "@call": call, args } } },
   { id: `${id}_t`, component: "Text", text: label },
 ];
-export const A2UI_APP_FUNCTIONS: Messages = surface("app-functions", [
+/** The "App" case: Kit's built-in functions, the app's own functions and the app's own component (OrderStatus). */
+export const A2UI_APP: Messages = surface("app", [
   { id: "root", component: "Card", title: "Aralık raporu", description: "Ajan uygulamaya bunları yaptırabilir.", child: "body" },
-  { id: "body", component: "Column", gap: "md", children: ["intro", "toast", "draft", "mark", "actions"] },
-  { id: "intro", component: "Text", tone: "subtle", text: "Bu kart gelir gelmez bir bildirim gösterdi, mesaj kutusuna taslak yazdı ve 1042 numaralı siparişi vurguladı. Aşağıdakiler yalnızca düğmeye basınca çalışır." },
+  { id: "body", component: "Column", gap: "md", children: ["intro", "toast", "say", "draft", "mark", "status", "actions"] },
+  { id: "intro", component: "Text", tone: "subtle", text: "Bu kart gelir gelmez bir bildirim gösterdi, ekran okuyucuya duyurdu, mesaj kutusuna taslak yazdı ve 1042 numaralı siparişi vurguladı. Aşağıdaki sipariş kartı uygulamanın kendi bileşeni. Düğmeler yalnızca basınca çalışır." },
   { id: "toast", component: "AppCall", call: { "@call": "showToast", args: { title: "Rapor hazır", description: "Aralık satışları eklendi.", tone: "positive" } } },
+  { id: "say", component: "AppCall", call: { "@call": "announce", args: { text: "Aralık raporu hazır, 3 sipariş var." } } },
+  { id: "status", component: "OrderStatus", order: "1042", status: "kargoda", eta: "Yarın 14:00'e kadar" },
   { id: "draft", component: "AppCall", call: { "@call": "prefillChat", args: { text: "Aralık raporunu ekibe özetle" } } },
   { id: "mark", component: "AppCall", call: { "@call": "highlightOrder", args: { order: "1042" } } },
   { id: "actions", component: "Row", gap: "sm", wrap: true, children: ["side", "find", "send", "go", "cart"] },
@@ -274,8 +277,8 @@ export const A2UI_APP_FUNCTIONS: Messages = surface("app-functions", [
   ...fnButton("cart", "Kupayı sepete ekle", "shoppingCart", "addToCart", { sku: "KUPA-01", name: "Seramik kupa" }),
 ]);
 
-export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Catalog" | "Charts" | "Patterns" | "AppFunctions" | "Accessibility";
-export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Catalog", "Charts", "Patterns", "AppFunctions", "Accessibility"];
+export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Catalog" | "Charts" | "Patterns" | "App" | "Accessibility";
+export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Catalog", "Charts", "Patterns", "App", "Accessibility"];
 
 /** Surfaces of a case, in order: [surfaceId, messages]. */
 export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
@@ -292,8 +295,8 @@ export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
       return [["charts", A2UI_CHARTS]];
     case "Patterns":
       return Object.entries(A2UI_PATTERNS).map(([n, m]) => [`pattern-${n}`, m]);
-    case "AppFunctions":
-      return [["app-functions", A2UI_APP_FUNCTIONS]];
+    case "App":
+      return [["app", A2UI_APP]];
     case "Accessibility":
       return [["a11y", A2UI_ACCESSIBILITY]];
   }

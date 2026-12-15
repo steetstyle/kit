@@ -30,7 +30,11 @@ export interface AppFunction extends AppFunctionSpec {
 const str = (description: string, required = false): AppArgSpec => ({ type: "string", description, required });
 const oneOf = (values: readonly string[], description: string): AppArgSpec => ({ type: "enum", values, description });
 
-/** The functions every Kit app may offer. An app registers the ones it has (createAppFunctions); others are reported back to the agent. */
+/**
+ * Kit's functions. A2uiProvider (web / native) brings a working implementation for each one Kit can do by itself on
+ * that platform (toasts, announcements, copy, share, colour mode, density, the Kit sidebar, pages). The app adds the
+ * rest (the chat box, its command palette) and its own; the agent is told only about the ones that work.
+ */
 export const KIT_APP_FUNCTIONS: Record<string, AppFunctionSpec> = {
   showToast: {
     description: "Shows a short message at the edge of the screen; it is announced to screen readers and closes by itself.",
@@ -38,8 +42,34 @@ export const KIT_APP_FUNCTIONS: Record<string, AppFunctionSpec> = {
     when: "immediate",
     kit: ["toast"],
   },
+  announce: {
+    description: "Reads a short text to screen-reader users without showing it (a result that appears elsewhere, a finished step).",
+    args: { text: str("What to say.", true) },
+    when: "immediate",
+  },
   openSidebar: { description: "Opens the app's sidebar.", args: {}, when: "immediate", kit: ["sidebar"] },
   closeSidebar: { description: "Closes the app's sidebar.", args: {}, when: "immediate", kit: ["sidebar"] },
+  toggleSidebar: { description: "Opens the app's sidebar when it is closed, closes it when it is open.", args: {}, when: "immediate", kit: ["sidebar"] },
+  copyText: {
+    description: "Copies text to the clipboard, and shows `confirmation` as a toast when given.",
+    args: { text: str("The text to copy.", true), confirmation: str("Toast after copying, such as \"Kopyalandı\".") },
+    when: "userAction",
+  },
+  share: {
+    description: "Opens the system share sheet with a text and / or a link.",
+    args: { title: str("Title of what is shared."), text: str("Text to share."), url: str("An https link to share.") },
+    when: "userAction",
+  },
+  setColorMode: {
+    description: "Switches the app to light or dark mode, or back to the system setting.",
+    args: { mode: { ...oneOf(["light", "dark", "system"], "The mode."), required: true } },
+    when: "userAction",
+  },
+  setDensity: {
+    description: "Changes how dense the app is: compact (more on screen), comfortable, or touch (larger targets).",
+    args: { density: { ...oneOf(["compact", "comfortable", "touch"], "The density."), required: true } },
+    when: "userAction",
+  },
   openCommand: {
     description: "Opens the command palette (⌘K), optionally with a search already typed.",
     args: { query: str("Text to search for.") },
@@ -64,6 +94,7 @@ export const KIT_APP_FUNCTIONS: Record<string, AppFunctionSpec> = {
     when: "userAction",
     kit: ["page", "navigation-menu", "menubar"],
   },
+  goBack: { description: "Goes back to the previous page of the app.", args: {}, when: "userAction", kit: ["page"] },
 };
 
 /** Excluded Kit components that no app function operates, with the reason. */

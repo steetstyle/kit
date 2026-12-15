@@ -4,8 +4,9 @@
 // stories, app gallery and tests (each component's example). See kit-components.ts.
 import type { Component } from "./types.ts";
 import { GAP, ICON_SIZE, PADDING, RADIUS, SURFACE, TEXT_STYLE, TONE, TONES_ON_SURFACE } from "./kit-foundations.ts";
-import { KIT_COMPONENTS, type Layer } from "./kit-components.ts";
+import { KIT_COMPONENTS, type Layer, type PropSpec } from "./kit-components.ts";
 import { describeAppFunctions, KIT_APP_FUNCTIONS, type AppFunctionSpec } from "./app-functions.ts";
+import { describeAppComponents, type AppComponentSpec } from "./app-components.ts";
 
 export * from "./kit-foundations.ts";
 export * from "./kit-components.ts";
@@ -133,10 +134,10 @@ export const KIT_PATTERNS_EXCLUDED: Record<string, string> = {
 const has = (v: unknown) => v !== undefined && v !== null && !(typeof v === "string" && v.trim() === "");
 
 /** Problems that would leave the component unusable with a screen reader or keyboard. `get` looks up other components. */
-export function checkAccessibility(c: Component, get: (id: string) => Component | undefined): string[] {
+export function checkAccessibility(c: Component, get: (id: string) => Component | undefined, appComponents?: Record<string, AppComponentSpec>): string[] {
   const named = has(c["@accessibility"]?.label);
   const out: string[] = [];
-  const spec = KIT_COMPONENTS[c.component];
+  const spec: { named?: AppComponentSpec["named"]; props: Record<string, PropSpec> } | undefined = appComponents?.[c.component] ?? KIT_COMPONENTS[c.component];
   if (spec?.named && !has(c[spec.named.prop]) && !named) out.push(`${c.component} "${c.id}" needs "${spec.named.prop}" ${spec.named.why}.`);
   // Overlays draw their own trigger button, which takes its name from trigger.label.
   for (const [prop, p] of Object.entries(spec?.props ?? {})) {
@@ -190,25 +191,26 @@ function hasText(c: Component, get: (id: string) => Component | undefined, depth
 /* ── What the agent reads ── */
 
 /** The catalog as JSON: hand it to a model as a tool description or schema source. */
-export function kitCatalogJson(options: { appFunctions?: Record<string, AppFunctionSpec> } = {}) {
+export function kitCatalogJson(options: { appFunctions?: Record<string, AppFunctionSpec>; appComponents?: Record<string, AppComponentSpec> } = {}) {
   return {
     catalogId: KIT_CATALOG_ID,
     extends: "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
     foundations: { gap: GAP, padding: PADDING, surface: SURFACE, radius: RADIUS, textStyle: TEXT_STYLE, tone: TONE, iconSize: ICON_SIZE, tonesOnSurface: TONES_ON_SURFACE },
     components: KIT_COMPONENTS,
     patterns: Object.fromEntries(Object.entries(KIT_PATTERNS).map(([k, p]) => [k, p.description])),
+    appComponents: options.appComponents ?? {},
     appFunctions: Object.fromEntries(Object.entries(options.appFunctions ?? KIT_APP_FUNCTIONS).map(([k, f]) => [k, { description: f.description, args: f.args, when: f.when }])),
   };
 }
 
 const LAYER_TITLE: Record<Layer, string> = { foundation: "Foundations", primitive: "Primitives", component: "Components", pattern: "Patterns" };
 
-/** The catalog as compact text for an agent's system prompt. */
 /**
- * The catalog as prompt text. Pass the app's functions (processor.getAppFunctions()) so the agent sees exactly the ones
- * this app offers, its own included; without them it sees the Kit set.
+ * The catalog as prompt text for an agent. Pass what the app registered (useA2uiCatalogText() does it for you, or
+ * processor.getAppFunctions() / getAppComponents()) so the agent sees exactly this app: its own components and the
+ * functions that work here. Without them it sees Kit's component set and Kit's function list.
  */
-export function describeKitCatalog(options: { patterns?: boolean; appFunctions?: Record<string, AppFunctionSpec> } = {}): string {
+export function describeKitCatalog(options: { patterns?: boolean; appFunctions?: Record<string, AppFunctionSpec>; appComponents?: Record<string, AppComponentSpec> } = {}): string {
   const lines = [
     `A2UI catalog ${KIT_CATALOG_ID} (the basic catalog plus Kit). Create surfaces with "catalogId": "${KIT_CATALOG_ID}".`,
     "Use token names, never colours or pixel values. Every component takes `weight` (flex share in a Row) and `@accessibility` {label, description, live}.",
@@ -238,6 +240,11 @@ export function describeKitCatalog(options: { patterns?: boolean; appFunctions?:
   lines.push("- Images have `description`; \"\" marks a decorative one.");
   lines.push("- Meaning is never carried by colour alone: Badge and Stat say it in words.");
   lines.push("- Use heading styles for section titles, in order; use @accessibility.live: \"polite\" on text that changes after an action.");
+  const own = options.appComponents ?? {};
+  if (Object.keys(own).length) {
+    lines.push("", "App components (this app's own; use them like the others, with the same accessibility rules):");
+    lines.push(describeAppComponents(own));
+  }
   const fns = options.appFunctions ?? KIT_APP_FUNCTIONS;
   if (Object.keys(fns).length) {
     lines.push("", "App functions (make the app do what no component draws). Call one from a Button's action, {\"functionCall\": {\"@call\": name, \"args\": {…}}}, or, if it runs when sent, with an AppCall component:");

@@ -1,11 +1,11 @@
 import { KIT_COMPONENTS } from "@kit/a2ui/core";
-import { A2uiSurface, MessageProcessor } from "@kit/a2ui/native";
+import { A2uiSurface, MessageProcessor, useA2ui } from "@kit/a2ui/native";
 import { Button, Icon, Page, PageHeader, PageSection, PageSectionTitle, PageTitle, Text } from "@kit/ui-native";
 import { ChevronLeftIcon } from "lucide-react-native";
 import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { a2uiSurfaces, A2UI_CASES, type A2uiCase } from "../../shared/a2ui-demo";
-import { A2uiDemoApp, A2uiDemoAppPanel, useA2uiDemoAppFunctions } from "./app-host";
+import { A2uiDemoApp, A2uiDemoAppPanel } from "./app-host";
 
 export interface A2uiGalleryProps {
   /** A case; empty shows the Overview (every case but Accessibility). */
@@ -16,17 +16,23 @@ export interface A2uiGalleryProps {
 
 function KitCase({ name }: { name: A2uiCase }) {
   const [errors, setErrors] = React.useState<string[]>([]);
-  const appFunctions = useA2uiDemoAppFunctions();
+  const { connect } = useA2ui();
   const surfaces = React.useMemo(() => {
     const found: string[] = [];
     const list = a2uiSurfaces(name).map(([id, messages]) => {
-      const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => ("error" in m ? found.push(m.error.message) : undefined), appFunctions });
+      const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => ("error" in m ? found.push(m.error.message) : undefined) });
+      connect(p);
       p.process(messages);
       return { id, p };
     });
     queueMicrotask(() => setErrors(found));
     return list;
-  }, [name, appFunctions]);
+  }, [name, connect]);
+  // Kept current with the app's functions and components while shown (connected again after a Strict Mode remount).
+  React.useEffect(() => {
+    const off = surfaces.map(({ p }) => connect(p));
+    return () => off.forEach((f) => f());
+  }, [surfaces, connect]);
   return (
     <View className="gap-8">
       {surfaces.map(({ id, p }) => (
@@ -43,7 +49,7 @@ function KitCase({ name }: { name: A2uiCase }) {
           <A2uiSurface processor={p} surfaceId={id} />
         </View>
       ))}
-      {name === "AppFunctions" ? <A2uiDemoAppPanel /> : null}
+      {name === "App" ? <A2uiDemoAppPanel /> : null}
       {name === "Accessibility" ? (
         <View className="gap-2 rounded-lg border border-line p-4" role="list" aria-label="Ajana dönen hatalar">
           <Text variant="label">Ajana dönen hatalar</Text>

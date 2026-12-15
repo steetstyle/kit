@@ -1,4 +1,4 @@
-import type { AppFunction } from "@kit/a2ui/core";
+import { A2uiProvider, defineA2uiComponent, useA2ui, useA2uiFunctions, type NodeProps } from "@kit/a2ui/web";
 import {
   Badge,
   Button,
@@ -20,32 +20,50 @@ import {
   DrawerTitle,
   Field,
   Input,
-  toast,
+  Progress,
 } from "@kit/ui";
 import { ArrowRightIcon, SendIcon } from "lucide-react";
 import * as React from "react";
-import { DEMO_ORDERS, DEMO_PAGES, demoPageLabel, useDemoApp, type DemoAppState, type DemoToast } from "../shared/a2ui-app-demo";
+import { ADD_TO_CART, DEMO_ORDERS, DEMO_PAGES, demoPageLabel, ORDER_STATUS_SPEC, orderStatusView, useDemoApp, type DemoAppState } from "../shared/a2ui-app-demo";
 
 interface Ctx {
-  functions: Record<string, AppFunction>;
   state: DemoAppState;
   set: (patch: Partial<DemoAppState>) => void;
 }
 const AppContext = React.createContext<Ctx | null>(null);
 
-const TOAST = { neutral: toast, info: toast.info, positive: toast.success, warning: toast.warning, negative: toast.error } as const;
-const showToast = (t: DemoToast) => TOAST[t.tone](t.title, { description: t.description });
+function OrderStatusNode({ node, ctx }: NodeProps) {
+  const order = ctx.string(node.order);
+  const status = ctx.string(node.status);
+  const eta = ctx.string(node.eta);
+  const view = orderStatusView(order, status, eta);
+  return (
+    <div role="group" aria-label={view.label} className="flex flex-col gap-2 rounded-lg border border-line p-4">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-label text-on-surface">Sipariş #{order}</span>
+        <Badge tone={view.tone}>{status}</Badge>
+      </div>
+      <Progress value={view.progress} aria-label="Teslimat" />
+      {eta ? <span className="text-caption text-on-surface-subtle">{eta}</span> : null}
+    </div>
+  );
+}
+
+/** The app's own component: its spec (shared with native) and how the web draws it. */
+export const OrderStatus = defineA2uiComponent({ ...ORDER_STATUS_SPEC, render: OrderStatusNode });
 
 /**
- * The demo app around A2UI surfaces: its sidebar, command palette and toasts are what an agent's app functions open.
- * Processors made inside get the functions from useA2uiDemoAppFunctions(). Toasts go to the app's own Toaster.
+ * The demo app around A2UI surfaces (web). A2uiProvider brings Kit's functions; the app adds its drawer, palette,
+ * message box, order highlight, router and its OrderStatus component. Processors inside connect with useA2ui().
  */
 export function A2uiDemoApp({ children }: { children: React.ReactNode }) {
-  const { state, set, functions } = useDemoApp(showToast);
-  const value = React.useMemo(() => ({ functions, state, set }), [functions, state, set]);
+  const { state, set, functions, navigate } = useDemoApp();
+  const value = React.useMemo(() => ({ state, set }), [state, set]);
   return (
     <AppContext.Provider value={value}>
-      {children}
+      <A2uiProvider components={[OrderStatus]} functions={functions} navigate={navigate}>
+        {children}
+      </A2uiProvider>
       <Drawer open={state.sidebar} onOpenChange={(sidebar) => set({ sidebar })} direction="left">
         <DrawerContent>
           <DrawerHeader>
@@ -85,14 +103,20 @@ export function A2uiDemoApp({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** The functions of the surrounding A2uiDemoApp, or undefined outside one. */
-export function useA2uiDemoAppFunctions(): Record<string, AppFunction> | undefined {
-  return React.useContext(AppContext)?.functions;
-}
-
-/** What the app shows of the agent's calls: page, message box, sent messages, orders, cart. */
+/** What the app shows of the agent's calls (page, orders, message box, cart) and what the agent is told about this app. */
 export function A2uiDemoAppPanel() {
   const ctx = React.useContext(AppContext);
+  const { functions, components } = useA2ui();
+  // Registered while the panel is on screen: the cart lives here.
+  useA2uiFunctions({
+    addToCart: {
+      ...ADD_TO_CART,
+      run: ({ sku, name }) => {
+        ctx?.set({ cart: [...(ctx?.state.cart ?? []), String(sku)] });
+        functions.showToast?.run({ title: `${String(name ?? sku)} sepete eklendi`, tone: "positive" });
+      },
+    },
+  });
   if (!ctx) return null;
   const { state, set } = ctx;
   return (
@@ -138,6 +162,26 @@ export function A2uiDemoAppPanel() {
             ))}
           </ul>
         ) : null}
+        <section aria-labelledby="a2ui-agent-sees" className="flex flex-col gap-2">
+          <h3 id="a2ui-agent-sees" className="text-label text-on-surface">
+            Ajanın gördüğü
+          </h3>
+          <p className="text-caption text-on-surface-subtle">Kendiliğinden: uygulamanın bileşenleri ve burada çalışan fonksiyonlar.</p>
+          <ul aria-label="Uygulama bileşenleri" className="flex flex-wrap gap-1">
+            {Object.keys(components).map((name) => (
+              <li key={name}>
+                <Badge tone="brand">{name}</Badge>
+              </li>
+            ))}
+          </ul>
+          <ul aria-label="Fonksiyonlar" className="flex flex-wrap gap-1">
+            {Object.entries(functions).map(([name, f]) => (
+              <li key={name}>
+                <Badge appearance="outline">{f.when === "immediate" ? `${name} · hemen` : name}</Badge>
+              </li>
+            ))}
+          </ul>
+        </section>
       </CardContent>
     </Card>
   );
