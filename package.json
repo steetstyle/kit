@@ -22,7 +22,7 @@
     "test": "node --test scripts/*.test.mjs && turbo run test",
     "test:stories": "pnpm --filter @kit/storybook test:stories",
     "registry": "node scripts/build-registry.mjs web && node scripts/build-registry.mjs native",
-    "check": "pnpm tokens && pnpm test && pnpm lint:tokens && pnpm typecheck",
+    "check": "pnpm tokens && pnpm --filter @kit/a2ui variants && pnpm test && pnpm lint:tokens && pnpm typecheck",
     "verify": "pnpm check && pnpm registry && pnpm build && pnpm test:stories && pnpm test:matrix && pnpm test:e2e",
     "test:e2e": "pnpm --filter @kit/app-expo test:e2e",
     "test:matrix": "pnpm --filter @kit/storybook test:stories:matrix"

@@ -2,9 +2,12 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { readdirSync } from "node:fs";
-import { checkAccessibility, describeKitCatalog, KIT_CATALOG_ID, KIT_CHART_CASES, KIT_COMPONENTS, KIT_EXCLUDED, KIT_PATTERNS, kitCatalogJson, readableTone, TONE, TONES_ON_SURFACE } from "./kit-catalog.ts";
+import { checkAccessibility, describeKitCatalog, KIT_CATALOG_ID, KIT_CHART_CASES, KIT_COMPONENTS, KIT_EXCLUDED, KIT_PATTERNS, KIT_PATTERNS_EXCLUDED, KIT_VARIANTS_NOT_EXPOSED, kitButton, kitCatalogJson, readableTone, TONE, TONES_ON_SURFACE } from "./kit-catalog.ts";
 import { MessageProcessor } from "./processor.ts";
 import type { Component, RendererMessage } from "./types.ts";
+import { KIT_VARIANTS } from "./kit-variants.ts";
+// @ts-expect-error: a plain .mjs build script, no types
+import { readKitVariants, renderKitVariants } from "../../scripts/kit-variants.mjs";
 
 const tokens = JSON.parse(readFileSync(new URL("../../../tokens/tokens/kit.tokens.json", import.meta.url), "utf8"));
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
@@ -153,6 +156,52 @@ test("every component's example is a complete, accessible surface", () => {
     const root = { ...spec.example.components.find((c) => c.component === name)!, [spec.named!.prop]: undefined };
     assert.ok(checkAccessibility(root, () => undefined).length > 0, `${name} without ${spec.named!.prop} is reported`);
   }
+});
+
+test("kit-variants.ts is the Kit components' current cva variants", () => {
+  assert.equal(source("./kit-variants.ts"), renderKitVariants(), "Run `pnpm --filter @kit/a2ui variants` (pnpm check does it).");
+  assert.ok(Object.keys(readKitVariants()).includes("button"), "read Button's variants");
+});
+
+test("every variant group of a covered Kit component reaches the agent, or says why not", () => {
+  const linked = new Set<string>();
+  for (const spec of Object.values(KIT_COMPONENTS))
+    for (const p of Object.values(spec.props)) {
+      if (!p.kitVariant) continue;
+      const key = `${p.kitVariant.file}.${p.kitVariant.group}`;
+      linked.add(key);
+      const group = (KIT_VARIANTS as Record<string, Record<string, { values: readonly string[] }>>)[p.kitVariant.file]?.[p.kitVariant.group];
+      assert.ok(group, `${key} exists in kit-variants.ts`);
+    }
+  const covered = new Set(Object.values(KIT_COMPONENTS).flatMap((c) => c.kit));
+  const missing: string[] = [];
+  for (const [file, groups] of Object.entries(KIT_VARIANTS)) {
+    if (!covered.has(file)) continue; // excluded components (KIT_EXCLUDED) take their reason from there
+    for (const group of Object.keys(groups)) if (!linked.has(`${file}.${group}`) && !(`${file}.${group}` in KIT_VARIANTS_NOT_EXPOSED)) missing.push(`${file}.${group}`);
+  }
+  assert.deepEqual(missing, [], `Expose these with kv() in a spec, or list them in KIT_VARIANTS_NOT_EXPOSED with a reason: ${missing.join(", ")}`);
+});
+
+test("Button maps basic names, unknown values and icon-only sizes", () => {
+  assert.deepEqual(kitButton(undefined, undefined, false), { variant: "secondary", size: "md" });
+  assert.deepEqual(kitButton("borderless", "lg", false), { variant: "ghost", size: "lg" });
+  assert.deepEqual(kitButton("destructive", "sm", true), { variant: "destructive", size: "icon-sm" });
+  assert.deepEqual(kitButton("nope", "icon-lg", true), { variant: "secondary", size: "icon" });
+  for (const v of KIT_VARIANTS.button.variant.values) assert.equal(kitButton(v, "md", false).variant, v, `${v} passes through`);
+});
+
+test("every Kit pattern and screen is an A2UI pattern or excluded with a reason", () => {
+  const stories = ["patterns", "screens"].flatMap((dir) =>
+    readdirSync(new URL(`../../../../apps/storybook/src/stories/${dir}/`, import.meta.url))
+      .filter((f) => f.endsWith(".stories.tsx"))
+      .map((f) => f.replace(/\.stories\.tsx$/, "")),
+  );
+  assert.ok(stories.length >= 5, "read the pattern and screen stories");
+  const covered = new Set(Object.values(KIT_PATTERNS).flatMap((p) => p.kit ?? []));
+  const missing = stories.filter((id) => !covered.has(id) && !(id in KIT_PATTERNS_EXCLUDED));
+  assert.deepEqual(missing, [], `Add these to a pattern's \`kit\` list in kit-catalog.ts (with a pattern an agent can copy), or to KIT_PATTERNS_EXCLUDED with a reason: ${missing.join(", ")}`);
+  for (const id of [...covered, ...Object.keys(KIT_PATTERNS_EXCLUDED)]) assert.ok(stories.includes(id), `"${id}" is a pattern or screen story`);
+  for (const [id, why] of Object.entries(KIT_PATTERNS_EXCLUDED)) assert.ok(why.length > 20, `${id} says why it is excluded`);
 });
 
 test("both Kit packages export every part the shared nodes use", () => {

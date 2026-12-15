@@ -17,6 +17,8 @@ export interface Pattern {
   description: string;
   components: Component[];
   dataModel?: Record<string, unknown>;
+  /** Kit patterns and screens (Storybook stories/patterns and stories/screens, by file name) this one stands for. */
+  kit?: readonly string[];
 }
 
 export const KIT_PATTERNS: Record<string, Pattern> = {
@@ -96,6 +98,33 @@ export const KIT_PATTERNS: Record<string, Pattern> = {
       { id: "go_t", component: "Text", text: "Planı incele" },
     ],
   },
+  dialogForm: {
+    description: "A button that opens a dialog with a short form (create or edit something); the dialog's submit stays disabled until the checks pass.",
+    kit: ["scheduled-task-dialog"],
+    components: [
+      { id: "root", component: "Modal", "@accessibility": { label: "Yeni görev" }, trigger: "open", content: "form" },
+      { id: "open", component: "Button", variant: "outline", icon: "add", child: "open_t", action: { event: { name: "open_task" } } },
+      { id: "open_t", component: "Text", text: "Yeni görev" },
+      { id: "form", component: "Column", gap: "form", children: ["name", "steps", "when", "time", "actions"] },
+      { id: "name", component: "TextField", label: "Ad", value: { "@path": "/task/name" }, "@checks": [{ condition: { "@call": "required", args: { value: { "@path": "/task/name" } } }, message: "Görevin adını yazın." }] },
+      { id: "steps", component: "TextField", label: "Talimatlar", variant: "longText", value: { "@path": "/task/steps" } },
+      { id: "when", component: "Select", label: "Sıklık", value: { "@path": "/task/when" }, options: [{ label: "Günlük", value: "daily" }, { label: "Hafta içi", value: "weekdays" }, { label: "Haftalık", value: "weekly" }] },
+      { id: "time", component: "DateTimeInput", label: "Saat", enableDate: false, enableTime: true, value: { "@path": "/task/time" } },
+      { id: "actions", component: "Row", justify: "end", children: ["create"] },
+      { id: "create", component: "Button", variant: "primary", child: "create_t", action: { event: { name: "create_task", context: { task: { "@path": "/task" } } } }, "@checks": [{ condition: { "@call": "required", args: { value: { "@path": "/task/name" } } }, message: "Görevin adını yazın." }] },
+      { id: "create_t", component: "Text", text: "Oluştur" },
+    ],
+    dataModel: { task: { name: "Sabah özeti", steps: "Dünkü siparişleri ve iadeleri özetle.", when: "weekdays", time: "09:00" } },
+  },
+};
+
+/** Kit patterns and screens an agent does not draw, with the reason. A new story in stories/patterns or stories/screens fails the coverage test until a pattern names it in `kit` or it is listed here. */
+export const KIT_PATTERNS_EXCLUDED: Record<string, string> = {
+  a2ui: "The A2UI stories themselves.",
+  assistant: "Whole app screens (sidebar, chat, pages). An agent draws inside a conversation; the list, summary and dashboard patterns cover the parts it may draw.",
+  "prompt-box": "The message box belongs to the chat app: an agent answers through it and does not draw it.",
+  "search-dialog": "A command palette is app navigation (⌘K) over the app's own data, like Command, which is excluded too.",
+  "sign-in": "Signing in belongs to the app. An agent must not ask for a password in a surface it draws.",
 };
 
 /* ── Accessibility checks: run on every component an agent sends; failures go back as errors. ── */

@@ -13,6 +13,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.native.json",
+    "variants": "node scripts/kit-variants.mjs",
     "lint:tokens": "kit-check src/react src/web src/native",
     "test": "node --test src/core/*.test.ts"
   },

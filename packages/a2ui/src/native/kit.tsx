@@ -45,6 +45,7 @@ import type { LucideIcon } from "lucide-react-native";
 import * as React from "react";
 import { View, type ViewStyle } from "react-native";
 import type { Action } from "../core/types.ts";
+import { kitVariant } from "../core/kit-components.ts";
 import { cellText, initials } from "../react/kit.ts";
 import { ICON_NAMES, safeMediaUrl, useInputValue, type Catalog, type NodeProps } from "../react/surface.tsx";
 
@@ -82,7 +83,7 @@ const percent = (value: number, locale?: string) => new Intl.NumberFormat(locale
 
 function BadgeNode({ node, ctx }: NodeProps) {
   return (
-    <Badge style={flexStyle(node)} tone={enumOf(["neutral", "brand", "positive", "warning", "negative", "info"], node.tone, "neutral")} appearance={enumOf(["soft", "solid"], node.appearance, "soft")}>
+    <Badge style={flexStyle(node)} tone={kitVariant("badge", "tone", node.tone)} appearance={kitVariant("badge", "appearance", node.appearance)}>
       <Text>{ctx.string(node.text)}</Text>
     </Badge>
   );
@@ -179,7 +180,7 @@ function SelectNode({ node, ctx }: NodeProps) {
 function AlertNode({ node, ctx }: NodeProps) {
   const title = node.title === undefined ? undefined : ctx.string(node.title);
   return (
-    <Alert style={flexStyle(node)} tone={enumOf(["neutral", "info", "positive", "warning", "negative"], node.tone, "neutral")} action={typeof node.action === "string" ? ctx.child(node.action) : undefined}>
+    <Alert style={flexStyle(node)} tone={kitVariant("alert", "tone", node.tone)} action={typeof node.action === "string" ? ctx.child(node.action) : undefined}>
       {title ? <AlertTitle>{title}</AlertTitle> : null}
       <AlertDescription>{ctx.string(node.text)}</AlertDescription>
     </Alert>
@@ -216,7 +217,8 @@ function ItemNode({ node, ctx }: NodeProps) {
   const pressable = !!node.action;
   return (
     <Item
-      variant={enumOf(["default", "outline", "muted"], node.variant, "default")}
+      variant={kitVariant("item", "variant", node.variant)}
+      size={kitVariant("item", "size", node.size)}
       style={flexStyle(node)}
       onPress={pressable ? () => ctx.run(node.action as Action, node.id) : undefined}
       role={pressable ? "button" : undefined}

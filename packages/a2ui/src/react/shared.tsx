@@ -5,6 +5,7 @@
 // core/kit-components.ts.
 import * as React from "react";
 import type { Action, Component } from "../core/types.ts";
+import { kitVariant } from "../core/kit-components.ts";
 import { CHART_HEIGHT_CLASS, cellText, pick, SurfaceContext } from "./kit.ts";
 import { useInputValue, type Catalog, type NodeProps } from "./surface.tsx";
 
@@ -148,7 +149,6 @@ export const uiWords = (ctx: Ctx) =>
 
 const optional = (ctx: Ctx, v: unknown) => (v === undefined || v === null ? undefined : ctx.string(v));
 const enumOf = <const T extends string>(values: readonly T[], v: unknown, fallback: T): T => ((values as readonly unknown[]).includes(v) ? (v as T) : fallback);
-const BUTTON_VARIANTS = ["primary", "secondary", "outline", "ghost", "destructive", "destructive-outline", "link"] as const;
 type Row = Record<string, unknown>;
 const rowsOf = (ctx: Ctx, v: unknown): Row[] => {
   const r = ctx.value(v);
@@ -170,7 +170,7 @@ export function createSharedNodes(ui: KitUi): Catalog {
     const label = ctx.string(t.label);
     const iconOnly = t.iconOnly === true && t.icon !== undefined;
     return (
-      <ui.Button variant={enumOf(BUTTON_VARIANTS, t.variant, "outline")} size={iconOnly ? "icon" : "md"} aria-label={iconOnly ? label : undefined} {...rest}>
+      <ui.Button variant={kitVariant("button", "variant", t.variant, "outline")} size={iconOnly ? "icon" : "md"} aria-label={iconOnly ? label : undefined} {...rest}>
         {t.icon === undefined ? null : ui.icon(ctx.string(t.icon))}
         {iconOnly ? null : <Txt>{label}</Txt>}
       </ui.Button>
@@ -190,7 +190,8 @@ export function createSharedNodes(ui: KitUi): Catalog {
     return (
       <ui.Toggle
         style={ui.flexStyle(node)}
-        variant={enumOf(["default", "outline"], node.variant, "default")}
+        variant={kitVariant("toggle", "variant", node.variant)}
+        size={kitVariant("toggle", "size", node.size)}
         pressed={pressed}
         onPressedChange={(v: boolean) => {
           setPressed(v);
@@ -208,7 +209,7 @@ export function createSharedNodes(ui: KitUi): Catalog {
     const items = (node.items as { label: unknown; icon?: unknown; iconOnly?: unknown; action?: Action }[]) ?? [];
     const variant = enumOf(["outline", "secondary"], node.variant, "outline");
     return (
-      <ui.ButtonGroup aria-label={ctx.string(node.label)} orientation={enumOf(["horizontal", "vertical"], node.orientation, "horizontal")} style={ui.flexStyle(node)}>
+      <ui.ButtonGroup aria-label={ctx.string(node.label)} orientation={kitVariant("button-group", "orientation", node.orientation)} style={ui.flexStyle(node)}>
         {items.map((it, i) => {
           const label = ctx.string(it.label);
           const iconOnly = it.iconOnly === true && it.icon !== undefined;

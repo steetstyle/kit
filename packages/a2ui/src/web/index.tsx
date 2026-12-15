@@ -13,6 +13,7 @@ import {
   DatePicker,
   Dialog,
   DialogContent,
+  DialogHeader,
   DialogTitle,
   AspectRatio,
   Field,
@@ -39,7 +40,7 @@ import * as Lucide from "lucide-react";
 import * as React from "react";
 import type { Action } from "../core/types.ts";
 import { normalizeHeadings, parseMarkdown, type Block, type Inline } from "../core/markdown.ts";
-import { BASIC_TEXT_VARIANT, HEADING_LEVEL, type TextStyle } from "../core/kit-catalog.ts";
+import { BASIC_TEXT_VARIANT, HEADING_LEVEL, kitButton, type TextStyle } from "../core/kit-catalog.ts";
 import { ICON_SIZE_CLASS, layoutClasses, PADDING_CLASS, pick, SurfaceContext, TEXT_ALIGN_CLASS, TEXT_STYLE_CLASS, useChildSurface, useToneClass } from "../react/kit.ts";
 import { ALIGN, checkFunctions, ICON_NAMES, JUSTIFY, safeMediaUrl, stepOf, useInputValue, useSurfaceTree, type Catalog, type NodeProps, type SurfaceProps } from "../react/surface.tsx";
 import { a11yLabel as label, flexStyle, lucideIcon, useA11y, webKitNodes } from "./kit.tsx";
@@ -317,7 +318,9 @@ function ModalNode({ node, ctx }: NodeProps) {
         {ctx.child(node.trigger)}
       </div>
       <DialogContent aria-describedby={undefined}>
-        <DialogTitle className="sr-only">{label(ctx, node) ?? "Details"}</DialogTitle>
+        <DialogHeader>
+          <DialogTitle>{label(ctx, node) ?? "Details"}</DialogTitle>
+        </DialogHeader>
         <SurfaceContext.Provider value="popover">{ctx.child(node.content)}</SurfaceContext.Provider>
       </DialogContent>
     </Dialog>
@@ -328,31 +331,19 @@ function DividerNode({ node }: NodeProps) {
   return <Separator orientation={node.axis === "vertical" ? "vertical" : "horizontal"} />;
 }
 
-const BUTTON_VARIANT = {
-  default: "secondary",
-  primary: "primary",
-  borderless: "ghost",
-  secondary: "secondary",
-  outline: "outline",
-  ghost: "ghost",
-  destructive: "destructive",
-  "destructive-outline": "destructive-outline",
-  link: "link",
-} as const;
-
 function ButtonNode({ node, ctx }: NodeProps) {
   const failed = ctx.failedChecks(node);
   const id = React.useId();
   const Lead = typeof node.icon === "string" ? lucideIcon(ctx.string(node.icon)) : undefined;
   const child = typeof node.child === "string" ? ctx.processor.getSurface(ctx.surfaceId)?.components.get(node.child) : undefined;
   const iconOnly = child?.component === "Icon" && !Lead;
-  const size = (node.size === "sm" || node.size === "lg" ? node.size : "md") as "sm" | "md" | "lg";
+  const look = kitButton(node.variant, node.size, iconOnly);
   return (
     <>
       <Button
         style={flexStyle(node)}
-        variant={BUTTON_VARIANT[(node.variant as keyof typeof BUTTON_VARIANT) ?? "default"] ?? "secondary"}
-        size={iconOnly ? (size === "md" ? "icon" : (`icon-${size}` as const)) : size}
+        variant={look.variant}
+        size={look.size}
         disabled={failed.length > 0}
         aria-label={label(ctx, node)}
         aria-describedby={failed.length > 0 ? id : undefined}

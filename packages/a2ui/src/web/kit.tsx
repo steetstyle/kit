@@ -43,6 +43,7 @@ import {
 import * as Lucide from "lucide-react";
 import * as React from "react";
 import type { Action } from "../core/types.ts";
+import { kitVariant } from "../core/kit-components.ts";
 import { cellText, initials } from "../react/kit.ts";
 import { ICON_NAMES, safeMediaUrl, useInputValue, type Catalog, type NodeProps } from "../react/surface.tsx";
 
@@ -86,7 +87,7 @@ const percent = (value: number, locale?: string) => new Intl.NumberFormat(locale
 
 function BadgeNode({ node, ctx }: NodeProps) {
   return (
-    <Badge style={flexStyle(node)} tone={enumOf(["neutral", "brand", "positive", "warning", "negative", "info"], node.tone, "neutral")} appearance={enumOf(["soft", "solid"], node.appearance, "soft")}>
+    <Badge style={flexStyle(node)} tone={kitVariant("badge", "tone", node.tone)} appearance={kitVariant("badge", "appearance", node.appearance)}>
       {ctx.string(node.text)}
     </Badge>
   );
@@ -189,7 +190,7 @@ function SelectNode({ node, ctx }: NodeProps) {
 function AlertNode({ node, ctx }: NodeProps) {
   const title = node.title === undefined ? undefined : ctx.string(node.title);
   return (
-    <Alert style={flexStyle(node)} tone={enumOf(["neutral", "info", "positive", "warning", "negative"], node.tone, "neutral")} action={typeof node.action === "string" ? ctx.child(node.action) : undefined}>
+    <Alert style={flexStyle(node)} tone={kitVariant("alert", "tone", node.tone)} action={typeof node.action === "string" ? ctx.child(node.action) : undefined}>
       {title ? <AlertTitle>{title}</AlertTitle> : null}
       <AlertDescription>{ctx.string(node.text)}</AlertDescription>
     </Alert>
@@ -220,7 +221,8 @@ function ItemNode({ node, ctx }: NodeProps) {
   const Icon = typeof node.icon === "string" ? lucideIcon(ctx.string(node.icon)) : undefined;
   const avatar = node.avatar === undefined ? undefined : ctx.string(node.avatar);
   const description = node.description === undefined ? undefined : ctx.string(node.description);
-  const variant = enumOf(["default", "outline", "muted"], node.variant, "default");
+  const variant = kitVariant("item", "variant", node.variant);
+  const size = kitVariant("item", "size", node.size);
   const content = (
     <>
       {Icon ? (

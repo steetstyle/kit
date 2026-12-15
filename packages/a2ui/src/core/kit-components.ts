@@ -4,6 +4,7 @@
 // add a Kit component to packages/ui and the coverage test fails until it is here or in KIT_EXCLUDED.
 import type { Component } from "./types.ts";
 import { ALIGN_TEXT, GAP, ICON_SIZE, PADDING, RADIUS, SURFACE, TEXT_STYLE, TONE } from "./kit-foundations.ts";
+import { KIT_VARIANTS, type KitVariantFile } from "./kit-variants.ts";
 
 type PropType = "string" | "number" | "boolean" | "enum" | "child" | "children" | "action" | "array" | "object" | "trigger";
 export interface PropSpec {
@@ -13,6 +14,8 @@ export interface PropSpec {
   /** Accepts a data binding ({"@path"}) or a function call ({"@call"}). */
   dynamic?: boolean;
   description: string;
+  /** The enum is read from this Kit component's cva() variants (kit-variants.ts), so new Kit variants arrive on their own. */
+  kitVariant?: { file: KitVariantFile; group: string };
 }
 export type Layer = "foundation" | "primitive" | "component" | "pattern";
 export interface ComponentExample {
@@ -44,6 +47,43 @@ const n = (description: string, extra: Partial<PropSpec> = {}): PropSpec => ({ t
 const b = (description: string, extra: Partial<PropSpec> = {}): PropSpec => ({ type: "boolean", dynamic: true, description, ...extra });
 const child = (description: string, required = true): PropSpec => ({ type: "child", required, description });
 const action = (description: string, required = true): PropSpec => ({ type: "action", required, description });
+type VariantGroups<F extends KitVariantFile> = (typeof KIT_VARIANTS)[F];
+type VariantValue<F extends KitVariantFile, G extends keyof VariantGroups<F>> = VariantGroups<F>[G] extends { values: readonly (infer V)[] } ? V : never;
+const groupOf = (file: KitVariantFile, group: string) => (KIT_VARIANTS[file] as Record<string, { values: readonly string[]; default?: string }>)[group];
+
+/** A Kit variant group as an enum. `aliases` add basic-catalog names (mapped by the renderer); `omit` drops values the renderer picks itself. */
+const kv = (file: KitVariantFile, group: string, description: string, opt: { aliases?: readonly string[]; omit?: (v: string) => boolean } = {}): PropSpec => {
+  const g = groupOf(file, group);
+  const values = [...(opt.aliases ?? []), ...g.values.filter((v) => !opt.omit?.(v))];
+  return { type: "enum", values, description: g.default ? `${description} Default ${g.default}.`.trim() : description, kitVariant: { file, group } };
+};
+
+/**
+ * The value a renderer passes to the Kit component: `value` when it is one of the group's values, else the group's default.
+ * Typed by the generated file, so the result fits the Kit component's prop.
+ */
+export function kitVariant<F extends KitVariantFile, G extends keyof VariantGroups<F> & string>(file: F, group: G, value: unknown, fallback?: VariantValue<F, G>): VariantValue<F, G> {
+  const g = groupOf(file, group);
+  return ((g.values as readonly unknown[]).includes(value) ? value : (fallback ?? g.default ?? g.values[0])) as VariantValue<F, G>;
+}
+
+const BASIC_BUTTON: Record<string, string> = { default: "secondary", borderless: "ghost" };
+
+/** Button variant and size for a node: basic names mapped, unknown values to the defaults, icon-only to the square size. */
+export function kitButton(variant: unknown, size: unknown, iconOnly: boolean): { variant: VariantValue<"button", "variant">; size: VariantValue<"button", "size"> } {
+  const name = typeof variant === "string" ? variant : "default";
+  const v = kitVariant("button", "variant", BASIC_BUTTON[name] ?? name, "secondary");
+  const text = kitVariant("button", "size", size, "md");
+  const plain = text.startsWith("icon") ? "md" : text;
+  const square = plain === "md" ? "icon" : `icon-${plain}`;
+  return { variant: v, size: iconOnly ? kitVariant("button", "size", square, "icon") : (plain as VariantValue<"button", "size">) };
+}
+
+/** Variant groups of covered Kit components that A2UI does not expose, with the reason. The coverage test reads it. */
+export const KIT_VARIANTS_NOT_EXPOSED: Record<string, string> = {
+  "sheet.side": "Drawer takes `side` bottom or end: end follows the reading direction, so an agent never picks left or right.",
+};
+
 const trigger: PropSpec = { type: "trigger", required: true, description: "The button that opens it: {label, icon?, iconOnly?, variant?}. With iconOnly, label stays its accessible name." };
 
 const LAYOUT_PROPS = {
@@ -151,7 +191,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     layer: "primitive",
     kit: ["badge"],
     description: "Short status label.",
-    props: { text: s("Label.", { required: true }), tone: e(["neutral", "brand", "positive", "warning", "negative", "info"], "Default neutral."), appearance: e(["soft", "solid"], "Default soft.") },
+    props: { text: s("Label.", { required: true }), tone: kv("badge", "tone", "Meaning."), appearance: kv("badge", "appearance", "Look.") },
     a11y: "Read as text; do not use colour alone to carry meaning, the text must say it.",
     example: many([{ id: "root", component: "Row", gap: "sm", children: ["a", "b"] }, { id: "a", component: "Badge", text: "Ödendi", tone: "positive" }, { id: "b", component: "Badge", text: "İptal", tone: "negative", appearance: "solid" }]),
   },
@@ -183,8 +223,8 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     props: {
       child: child("Content id."),
       action: action("{event:{name, context}} or {functionCall}."),
-      variant: e(["default", "primary", "borderless", "secondary", "outline", "ghost", "destructive", "destructive-outline", "link"], "Basic names map to secondary, primary and ghost."),
-      size: e(["sm", "md", "lg"], "Default md."),
+      variant: kv("button", "variant", "Kit variant; the basic names default and borderless map to secondary and ghost.", { aliases: ["default", "borderless"] }),
+      size: kv("button", "size", "Height. An icon-only button takes the matching square size.", { omit: (v) => v.startsWith("icon") }),
       icon: s("Leading icon name."),
     },
     a11y: "An icon-only button needs @accessibility.label. @checks disable the button and their first message becomes its description.",
@@ -202,7 +242,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     layer: "primitive",
     kit: ["toggle"],
     description: "Button that stays pressed (Kalın, Favori). Bind `value` to keep the state.",
-    props: { label: s("Text, or the accessible name when iconOnly.", { required: true }), value: b("Pressed; bind with {\"@path\"}."), icon: s("Icon name."), iconOnly: { type: "boolean", description: "Shows only the icon." }, variant: e(["default", "outline"], "Look."), action: action("Run after each change.", false) },
+    props: { label: s("Text, or the accessible name when iconOnly.", { required: true }), value: b("Pressed; bind with {\"@path\"}."), icon: s("Icon name."), iconOnly: { type: "boolean", description: "Shows only the icon." }, variant: kv("toggle", "variant", "Look."), size: kv("toggle", "size", "Height."), action: action("Run after each change.", false) },
     a11y: "A toggle button with pressed state, named by `label`.",
     named: NAME(),
     example: many(
@@ -218,7 +258,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     layer: "primitive",
     kit: ["button-group"],
     description: "Related actions joined into one control.",
-    props: { label: s("What the buttons do together.", { required: true }), items: { type: "array", required: true, description: "[{label, action, icon?, iconOnly?}]; an iconOnly item uses label as its name." }, variant: e(["outline", "secondary"], "Default outline."), orientation: e(["horizontal", "vertical"], "Default horizontal.") },
+    props: { label: s("What the buttons do together.", { required: true }), items: { type: "array", required: true, description: "[{label, action, icon?, iconOnly?}]; an iconOnly item uses label as its name." }, variant: e(["outline", "secondary"], "Default outline."), orientation: kv("button-group", "orientation", "Direction.") },
     a11y: "A group named by `label`; every button has a name.",
     named: NAME(),
     example: one({
@@ -386,7 +426,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     kit: ["dialog"],
     description: "Dialog opened by its trigger.",
     props: { trigger: child("Trigger id (a Button)."), content: child("Content id.") },
-    a11y: "@accessibility.label is the dialog title (required). Focus moves in and returns to the trigger.",
+    a11y: "@accessibility.label is the dialog's title, shown at the top and read as its name (required). Focus moves in and returns to the trigger.",
     example: many([{ id: "root", component: "Modal", "@accessibility": { label: "İade koşulları" }, trigger: "open", content: "body" }, ...btn("open", "İade koşulları", { variant: "outline" }), t("body", "Ürünü 14 gün içinde, faturasıyla birlikte iade edebilirsiniz.")]),
   },
   List: {
@@ -405,7 +445,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     layer: "component",
     kit: ["alert"],
     description: "Message box with a tone icon.",
-    props: { tone: e(["neutral", "info", "positive", "warning", "negative"], "Default neutral."), title: s("Bold first line."), text: s("Body text.", { required: true }), action: child("Button id on the right.", false) },
+    props: { tone: kv("alert", "tone", "Meaning and icon."), title: s("Bold first line."), text: s("Body text.", { required: true }), action: child("Button id on the right.", false) },
     a11y: "warning and negative are alerts (announced at once); the others are status messages.",
     example: one({ component: "Alert", tone: "warning", title: "Adres eksik", text: "Kargo için kapı numarasını ekleyin." }),
   },
@@ -434,7 +474,7 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
     layer: "component",
     kit: ["item"],
     description: "List row: icon or avatar, title, description, trailing content. With an action it is pressable.",
-    props: { title: s("Title.", { required: true }), description: s("Second line."), icon: s("Leading icon name."), avatar: s("Leading avatar name (initials)."), trailing: child("Id on the right (Badge, Text, Button).", false), action: action("Makes the row a button.", false), variant: e(["default", "outline", "muted"], "Look.") },
+    props: { title: s("Title.", { required: true }), description: s("Second line."), icon: s("Leading icon name."), avatar: s("Leading avatar name (initials)."), trailing: child("Id on the right (Badge, Text, Button).", false), action: action("Makes the row a button.", false), variant: kv("item", "variant", "Look."), size: kv("item", "size", "Row height.") },
     a11y: "A pressable row is one button named by its title and description.",
     named: { prop: "title", why: "for its name" },
     example: many([{ id: "root", component: "Item", icon: "locationOn", title: "Ev adresi", description: "Karşıyaka / İzmir", trailing: "b", variant: "outline", action: { event: { name: "edit_address" } } }, { id: "b", component: "Badge", text: "Varsayılan" }]),
