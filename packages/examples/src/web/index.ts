@@ -10,3 +10,4 @@ export { WEB_CASES } from "./catalog";
 export * from "../shared/catalog";
 export * from "../shared/screens";
 export * from "../shared/a2ui-demo";
+export * from "./a2ui-app-host";

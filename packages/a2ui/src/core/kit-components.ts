@@ -595,6 +595,18 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
   },
 
   /* ── Data display. ── */
+  AppCall: {
+    layer: "component",
+    kit: [],
+    description: "Makes the app do something as soon as it arrives (once per id): runs one of the app's functions that may run when sent (see App functions), such as showToast. Draws nothing. Functions that change something go in a Button's action instead.",
+    props: { call: { type: "object", required: true, description: "{\"@call\": function name, \"args\": {…}}; args may bind data with {\"@path\"}." } },
+    a11y: "Draws nothing; what the function shows announces itself (a toast is a live region).",
+    example: many([
+      { id: "root", component: "Column", gap: "sm", children: ["done", "tell"] },
+      t("done", "Aralık raporu hazırlandı."),
+      { id: "tell", component: "AppCall", call: { "@call": "showToast", args: { title: "Rapor hazır", description: "Aralık satışları eklendi.", tone: "positive" } } },
+    ]),
+  },
   Stat: {
     layer: "component",
     kit: ["chart"],

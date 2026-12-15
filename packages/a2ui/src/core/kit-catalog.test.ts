@@ -6,17 +6,26 @@ import { checkAccessibility, describeKitCatalog, KIT_CATALOG_ID, KIT_CHART_CASES
 import { MessageProcessor } from "./processor.ts";
 import type { Component, RendererMessage } from "./types.ts";
 import { KIT_VARIANTS } from "./kit-variants.ts";
+import { createAppFunctions, KIT_APP_FUNCTIONS, KIT_EXCLUDED_WITHOUT_FUNCTIONS } from "./app-functions.ts";
 // @ts-expect-error: a plain .mjs build script, no types
 import { readKitVariants, renderKitVariants } from "../../scripts/kit-variants.mjs";
 
 const tokens = JSON.parse(readFileSync(new URL("../../../tokens/tokens/kit.tokens.json", import.meta.url), "utf8"));
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-function run(components: Component[], dataModel?: Record<string, unknown>) {
+/** Every Kit app function, recording its calls. */
+const calls: [string, Record<string, unknown>][] = [];
+const stubFunctions = () => createAppFunctions(Object.fromEntries(Object.keys(KIT_APP_FUNCTIONS).map((name) => [name, (args: Record<string, unknown>) => calls.push([name, args])])));
+
+/** Lets AppCalls (run right after a message) finish. */
+const tick = () => new Promise<void>((r) => setTimeout(r, 0));
+
+function run(components: Component[], dataModel?: Record<string, unknown>, appFunctions = stubFunctions()) {
   const sent: RendererMessage[] = [];
-  const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => sent.push(m) });
+  const p = new MessageProcessor({ locale: "tr-TR", onMessage: (m) => sent.push(m), appFunctions });
   p.process({ version: "1.0", createSurface: { surfaceId: "s", catalogId: KIT_CATALOG_ID, components, dataModel } });
-  return { p, errors: sent.filter((m) => "error" in m).map((m) => ("error" in m ? m.error.message : "")) };
+  const errorsNow = () => sent.filter((m) => "error" in m).map((m) => ("error" in m ? m.error.message : ""));
+  return { p, errors: errorsNow(), errorsNow };
 }
 
 test("the Kit catalog id is accepted by default", () => {
@@ -202,6 +211,95 @@ test("every Kit pattern and screen is an A2UI pattern or excluded with a reason"
   assert.deepEqual(missing, [], `Add these to a pattern's \`kit\` list in kit-catalog.ts (with a pattern an agent can copy), or to KIT_PATTERNS_EXCLUDED with a reason: ${missing.join(", ")}`);
   for (const id of [...covered, ...Object.keys(KIT_PATTERNS_EXCLUDED)]) assert.ok(stories.includes(id), `"${id}" is a pattern or screen story`);
   for (const [id, why] of Object.entries(KIT_PATTERNS_EXCLUDED)) assert.ok(why.length > 20, `${id} says why it is excluded`);
+});
+
+/* ── App functions ── */
+
+const call = (name: string, args: Record<string, unknown> = {}) => ({ "@call": name, args });
+const button = (id: string, functionCall: unknown): Component[] => [
+  { id, component: "Button", child: `${id}_t`, action: { functionCall } },
+  { id: `${id}_t`, component: "Text", text: id },
+];
+
+test("an AppCall runs an immediate function once, with checked arguments", async () => {
+  calls.length = 0;
+  const { p, errors } = run([{ id: "root", component: "AppCall", call: call("showToast", { title: { "@path": "/msg" }, tone: "positive" }) }], { msg: "Rapor hazır" });
+  assert.equal(calls.length, 0, "not while the message is processed");
+  await tick();
+  assert.deepEqual(errors, []);
+  assert.deepEqual(calls, [["showToast", { title: "Rapor hazır", tone: "positive" }]]);
+  // The same component again does not run twice; changed arguments do.
+  p.process({ version: "1.0", updateComponents: { surfaceId: "s", components: [{ id: "root", component: "AppCall", call: call("showToast", { title: { "@path": "/msg" }, tone: "positive" }) }] } });
+  await tick();
+  assert.equal(calls.length, 1);
+  p.process({ version: "1.0", updateComponents: { surfaceId: "s", components: [{ id: "root", component: "AppCall", call: call("showToast", { title: "İkinci" }) }] } });
+  await tick();
+  assert.equal(calls.length, 2);
+});
+
+test("an AppCall cannot start a function that waits for the user", async () => {
+  calls.length = 0;
+  const { errorsNow } = run([{ id: "root", component: "AppCall", call: call("sendChatMessage", { text: "Merhaba" }) }]);
+  await tick();
+  assert.match(errorsNow().join(), /sendChatMessage runs only when the user presses/);
+  assert.equal(calls.length, 0);
+});
+
+test("a Button runs any app function when pressed; bad arguments go back to the agent", () => {
+  calls.length = 0;
+  const { p, errors } = run([{ id: "root", component: "Row", children: ["send", "bad"] }, ...button("send", call("sendChatMessage", { text: "Kargom nerede?" })), ...button("bad", call("navigate", { to: 5, extra: 1 }))]);
+  assert.deepEqual(errors, []);
+  assert.equal(calls.length, 0, "nothing runs before a press");
+  p.dispatch("s", "send", { functionCall: call("sendChatMessage", { text: "Kargom nerede?" }) });
+  assert.deepEqual(calls, [["sendChatMessage", { text: "Kargom nerede?" }]]);
+  const sent: string[] = [];
+  const q = new MessageProcessor({ appFunctions: stubFunctions(), onMessage: (m) => ("error" in m ? sent.push(m.error.message) : undefined) });
+  q.process({ version: "1.0", createSurface: { surfaceId: "s", catalogId: KIT_CATALOG_ID, components: button("root", call("navigate", { to: 5, extra: 1 })) } });
+  q.dispatch("s", "root", { functionCall: call("navigate", { to: 5, extra: 1 }) });
+  assert.match(sent.join(), /navigate has no argument "extra"/);
+  assert.match(sent.join(), /"to" must be a string/);
+});
+
+test("a binding never fires an app function while drawing", () => {
+  calls.length = 0;
+  const { errors } = run([{ id: "root", component: "Text", text: call("showToast", { title: "x" }) }]);
+  assert.equal(calls.length, 0);
+  assert.ok(errors.length === 0 || /runs from a Button/.test(errors.join()));
+});
+
+test("an app defines its own functions and decides which run when sent", async () => {
+  calls.length = 0;
+  const fns = createAppFunctions({
+    sendChatMessage: { when: "immediate", run: (a) => calls.push(["sendChatMessage", a]) },
+    addToCart: { description: "Adds a product to the cart.", args: { sku: { type: "string", required: true, description: "Product code." } }, when: "immediate", run: (a) => calls.push(["addToCart", a]) },
+    refund: { description: "Refunds an order.", args: { order: { type: "string", required: true, description: "Order number." } }, run: (a) => calls.push(["refund", a]) },
+  });
+  assert.equal(fns.refund!.when, "userAction", "an app's own function waits for the user unless it says otherwise");
+  const { errorsNow } = run(
+    [
+      { id: "root", component: "Column", children: ["a", "b", "c"] },
+      { id: "a", component: "AppCall", call: call("sendChatMessage", { text: "Merhaba" }) },
+      { id: "b", component: "AppCall", call: call("addToCart", { sku: "KUPA-01" }) },
+      { id: "c", component: "AppCall", call: call("refund", { order: "1042" }) },
+    ],
+    undefined,
+    fns,
+  );
+  await tick();
+  assert.deepEqual(calls, [["sendChatMessage", { text: "Merhaba" }], ["addToCart", { sku: "KUPA-01" }]]);
+  assert.match(errorsNow().join(), /refund runs only when the user presses/);
+  const text = describeKitCatalog({ appFunctions: fns, patterns: false });
+  assert.match(text, /- addToCart\(\{sku: string\}\): Adds a product to the cart\. \[runs when sent/);
+  assert.match(text, /- refund\(\{order: string\}\): .*\[runs only from a Button/);
+  assert.doesNotMatch(text, /- showToast/, "the agent sees only what this app offers");
+  assert.throws(() => createAppFunctions({ mystery: () => {} }), /give it a description/);
+});
+
+test("every excluded Kit component is operated by an app function or says why not", () => {
+  const operated = new Set(Object.values(KIT_APP_FUNCTIONS).flatMap((f) => f.kit ?? []));
+  const missing = Object.keys(KIT_EXCLUDED).filter((id) => !operated.has(id) && !(id in KIT_EXCLUDED_WITHOUT_FUNCTIONS));
+  assert.deepEqual(missing, [], `Give these an app function in KIT_APP_FUNCTIONS (kit: [...]) or a reason in KIT_EXCLUDED_WITHOUT_FUNCTIONS: ${missing.join(", ")}`);
+  for (const id of [...operated, ...Object.keys(KIT_EXCLUDED_WITHOUT_FUNCTIONS)]) assert.ok(id in KIT_EXCLUDED, `${id} is an excluded Kit component`);
 });
 
 test("both Kit packages export every part the shared nodes use", () => {

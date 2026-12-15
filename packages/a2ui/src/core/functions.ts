@@ -1,6 +1,7 @@
 // The basic catalog's functions and the evaluation of dynamic values (literals, @path bindings, @call function calls).
 import { getAt, resolvePath } from "./pointer.ts";
 import type { Scope, ValidationResult } from "./types.ts";
+import { checkAppArgs, type AppFunction } from "./app-functions.ts";
 
 export class ExpressionError extends Error {
   code: string;
@@ -17,6 +18,10 @@ export interface EvalContext {
   /** Set while an action runs: only then may functions with side effects (openUrl) run. */
   userActivation?: boolean;
   openUrl?: (url: string) => void;
+  /** The app's functions (app-functions.ts). */
+  appFunctions?: Record<string, AppFunction>;
+  /** Set while an AppCall component runs: only "immediate" app functions may run then. */
+  appCall?: boolean;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -115,10 +120,22 @@ export function call(name: string, rawArgs: Record<string, unknown>, ctx: EvalCo
     if (ctx.scope.index === undefined) throw new ExpressionError("@index is only valid inside a template");
     return ctx.scope.index + Number((rawArgs as { offset?: number }).offset ?? 0);
   }
-  const fn = FUNCTIONS[name];
-  if (!fn) throw new ExpressionError(`unknown function "${name}"`, "INVALID_FUNCTION_CALL");
+  const fn = FUNCTIONS[name] as Fn | undefined;
+  const app = fn ? undefined : ctx.appFunctions?.[name];
+  if (!fn && !app) throw new ExpressionError(`unknown function "${name}"`, "INVALID_FUNCTION_CALL");
   const args = Object.fromEntries(Object.entries(rawArgs).map(([k, v]) => [k, evaluate(v, ctx)]));
-  return fn(args, ctx);
+  if (fn) return fn(args, ctx);
+  // App functions run only from a Button's action (the user pressed) or, if "immediate", from an AppCall component;
+  // never while a value is drawn, so a binding cannot fire them on every render.
+  if (!ctx.userActivation && !(ctx.appCall && app!.when === "immediate"))
+    throw new ExpressionError(
+      app!.when === "userAction" ? `${name} runs only when the user presses: put it in a Button's action.` : `${name} runs from a Button's action or an AppCall component.`,
+      "INVALID_FUNCTION_CALL",
+    );
+  const problems = checkAppArgs(name, app!, args);
+  if (problems.length) throw new ExpressionError(problems.join(" "), "INVALID_FUNCTION_CALL");
+  app!.run(args);
+  return undefined;
 }
 
 // ---- formatString ---------------------------------------------------------------

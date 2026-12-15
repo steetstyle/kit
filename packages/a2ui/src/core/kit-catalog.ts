@@ -5,6 +5,7 @@
 import type { Component } from "./types.ts";
 import { GAP, ICON_SIZE, PADDING, RADIUS, SURFACE, TEXT_STYLE, TONE, TONES_ON_SURFACE } from "./kit-foundations.ts";
 import { KIT_COMPONENTS, type Layer } from "./kit-components.ts";
+import { describeAppFunctions, KIT_APP_FUNCTIONS, type AppFunctionSpec } from "./app-functions.ts";
 
 export * from "./kit-foundations.ts";
 export * from "./kit-components.ts";
@@ -189,20 +190,25 @@ function hasText(c: Component, get: (id: string) => Component | undefined, depth
 /* ── What the agent reads ── */
 
 /** The catalog as JSON: hand it to a model as a tool description or schema source. */
-export function kitCatalogJson() {
+export function kitCatalogJson(options: { appFunctions?: Record<string, AppFunctionSpec> } = {}) {
   return {
     catalogId: KIT_CATALOG_ID,
     extends: "https://a2ui.org/specification/v1_0/catalogs/basic/catalog.json",
     foundations: { gap: GAP, padding: PADDING, surface: SURFACE, radius: RADIUS, textStyle: TEXT_STYLE, tone: TONE, iconSize: ICON_SIZE, tonesOnSurface: TONES_ON_SURFACE },
     components: KIT_COMPONENTS,
     patterns: Object.fromEntries(Object.entries(KIT_PATTERNS).map(([k, p]) => [k, p.description])),
+    appFunctions: Object.fromEntries(Object.entries(options.appFunctions ?? KIT_APP_FUNCTIONS).map(([k, f]) => [k, { description: f.description, args: f.args, when: f.when }])),
   };
 }
 
 const LAYER_TITLE: Record<Layer, string> = { foundation: "Foundations", primitive: "Primitives", component: "Components", pattern: "Patterns" };
 
 /** The catalog as compact text for an agent's system prompt. */
-export function describeKitCatalog(options: { patterns?: boolean } = {}): string {
+/**
+ * The catalog as prompt text. Pass the app's functions (processor.getAppFunctions()) so the agent sees exactly the ones
+ * this app offers, its own included; without them it sees the Kit set.
+ */
+export function describeKitCatalog(options: { patterns?: boolean; appFunctions?: Record<string, AppFunctionSpec> } = {}): string {
   const lines = [
     `A2UI catalog ${KIT_CATALOG_ID} (the basic catalog plus Kit). Create surfaces with "catalogId": "${KIT_CATALOG_ID}".`,
     "Use token names, never colours or pixel values. Every component takes `weight` (flex share in a Row) and `@accessibility` {label, description, live}.",
@@ -232,6 +238,11 @@ export function describeKitCatalog(options: { patterns?: boolean } = {}): string
   lines.push("- Images have `description`; \"\" marks a decorative one.");
   lines.push("- Meaning is never carried by colour alone: Badge and Stat say it in words.");
   lines.push("- Use heading styles for section titles, in order; use @accessibility.live: \"polite\" on text that changes after an action.");
+  const fns = options.appFunctions ?? KIT_APP_FUNCTIONS;
+  if (Object.keys(fns).length) {
+    lines.push("", "App functions (make the app do what no component draws). Call one from a Button's action, {\"functionCall\": {\"@call\": name, \"args\": {…}}}, or, if it runs when sent, with an AppCall component:");
+    lines.push(describeAppFunctions(fns));
+  }
   if (options.patterns !== false) {
     lines.push("", `${LAYER_TITLE.pattern} (copy and fill):`);
     for (const [name, p] of Object.entries(KIT_PATTERNS)) lines.push(`- ${name}: ${p.description}\n  ${JSON.stringify(p.components)}`);

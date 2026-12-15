@@ -1,5 +1,6 @@
 // Keeps A2UI surfaces (components + data model) from agent messages, and builds the messages the renderer sends back.
-import { evaluate, ExpressionError, toBoolean, toText, type EvalContext } from "./functions.ts";
+import { evaluate, ExpressionError, isCall, toBoolean, toText, type EvalContext } from "./functions.ts";
+import type { AppFunction } from "./app-functions.ts";
 import { checkAccessibility, KIT_CATALOG_ID } from "./kit-catalog.ts";
 import { getAt, resolvePath, setAt } from "./pointer.ts";
 import {
@@ -22,6 +23,8 @@ export interface ProcessorOptions {
   onMessage?: (message: RendererMessage) => void;
   /** Opens a URL for the openUrl function (window.open on web, Linking.openURL on native). */
   openUrl?: (url: string) => void;
+  /** The app's functions (createAppFunctions): what an agent may make the app do with Buttons and AppCall components. */
+  appFunctions?: Record<string, AppFunction>;
   /** Catalog ids this renderer can draw; defaults to the basic catalog (v1.0 and v0.9.1 ids) and the Kit catalog. */
   catalogs?: string[];
   /** Clock for action timestamps; tests pass a fixed one. */
@@ -50,6 +53,7 @@ export class MessageProcessor {
   options: ProcessorOptions;
   private listeners = new Set<() => void>();
   private deleted = new Set<string>();
+  private ranCalls = new Set<string>();
   private revision = 0;
 
   constructor(options: ProcessorOptions = {}) {
@@ -147,6 +151,7 @@ export class MessageProcessor {
       if (!c || typeof c.id !== "string" || typeof c.component !== "string") return;
       for (const problem of checkAccessibility(c, (id) => surface.components.get(id))) this.error(version, "VALIDATION_FAILED", `Accessibility: ${problem}`, surface.id, `${at}/${i}`);
     });
+    this.runAppCalls(surface, components, version, at);
   }
 
   private updateDataModel(m: Record<string, unknown>, version: string, removeLegacy: boolean) {
@@ -165,8 +170,39 @@ export class MessageProcessor {
     this.changed();
   }
 
-  context(surface: Surface, scope: Scope = ROOT, userActivation = false): EvalContext {
-    return { data: surface.data, scope, locale: this.options.locale, userActivation, openUrl: this.options.openUrl };
+  context(surface: Surface, scope: Scope = ROOT, userActivation = false, appCall = false): EvalContext {
+    return { data: surface.data, scope, locale: this.options.locale, userActivation, appCall, openUrl: this.options.openUrl, appFunctions: this.options.appFunctions };
+  }
+
+  /** Replaces the app's functions (a host whose implementations change after the processor was made). */
+  setAppFunctions(functions: Record<string, AppFunction> | undefined) {
+    this.options.appFunctions = functions;
+  }
+
+  /** The app's functions, for describeKitCatalog({ appFunctions }). */
+  getAppFunctions(): Record<string, AppFunction> {
+    return this.options.appFunctions ?? {};
+  }
+
+  /** Runs each AppCall once per id and content, after the components of a message are in place. */
+  private runAppCalls(surface: Surface, components: Component[], version: string, at: string) {
+    components.forEach((c, i) => {
+      if (!c || c.component !== "AppCall") return;
+      const key = `${surface.id}/${c.id}/${JSON.stringify(c.call)}`;
+      if (this.ranCalls.has(key)) return;
+      this.ranCalls.add(key);
+      if (!isCall(c.call)) return this.error(version, "VALIDATION_FAILED", `AppCall "${c.id}" needs "call": {"@call": name, "args": {…}}.`, surface.id, `${at}/${i}`);
+      // Right after this message, not during it: hosts often process messages while React renders, and an app
+      // function that sets state must not run inside a render.
+      void Promise.resolve().then(() => {
+        if (this.surfaces.get(surface.id) !== surface) return; // deleted meanwhile
+        try {
+          evaluate(c.call, this.context(surface, ROOT, false, true));
+        } catch (e) {
+          this.error(version, e instanceof ExpressionError ? e.code : "EXECUTION_ERROR", `AppCall "${c.id}": ${(e as Error).message}`, surface.id, `${at}/${i}`);
+        }
+      });
+    });
   }
 
   /** Resolves a dynamic property; expression errors are reported to the agent and resolve to undefined. */

@@ -1,3 +1,4 @@
+export * from "./app-functions.ts";
 export * from "./functions.ts";
 export * from "./kit-catalog.ts";
 export * from "./markdown.ts";

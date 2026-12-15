@@ -80,15 +80,23 @@ export function CommandDialog({
   );
 }
 
-export function CommandInput({ className, style, ...props }: React.ComponentProps<typeof TextInput>) {
+export function CommandInput({ className, style, value, onChangeText, ...props }: React.ComponentProps<typeof TextInput>) {
   const { search, setSearch } = useCommand();
   const textStyle = useInputTextStyle();
+  // Controlled (value + onChangeText), like the web CommandInput's value + onValueChange: the list follows the value,
+  // also when the app sets it (a palette opened with a search already typed).
+  React.useEffect(() => {
+    if (value !== undefined) setSearch(value);
+  }, [value, setSearch]);
   return (
     <View className="h-control-lg flex-row items-center gap-2 border-b border-line px-inset-control">
       <Icon as={SearchIcon} className="text-on-surface-subtlest" />
       <TextInput
-        value={search}
-        onChangeText={setSearch}
+        value={value ?? search}
+        onChangeText={(text) => {
+          setSearch(text);
+          onChangeText?.(text);
+        }}
         autoCorrect={false}
         style={[textStyle, style]}
         className={cn("h-full flex-1 text-body-md text-on-surface placeholder:text-on-surface-subtlest web:outline-none", className)}

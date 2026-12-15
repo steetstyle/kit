@@ -686,6 +686,8 @@ export function createSharedNodes(ui: KitUi): Catalog {
 
   return {
     Kbd: KbdNode,
+    // Runs in the processor (runAppCalls); nothing to draw.
+    AppCall: () => null,
     Toggle: ToggleNode,
     ButtonGroup: ButtonGroupNode,
     Combobox: ComboboxNode,
