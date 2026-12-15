@@ -22,9 +22,9 @@ export interface AppFunctionSpec {
   /** Kit components (packages/ui/src/components/<id>.tsx) this function operates; the coverage test reads it. */
   kit?: readonly string[];
 }
-/** A spec plus the app's implementation. `run` gets checked arguments only. */
+/** A spec plus the app's implementation. `run` gets checked arguments only; a decision graph's call receives what it returns (a value or a promise). */
 export interface AppFunction extends AppFunctionSpec {
-  run: (args: Record<string, unknown>) => void;
+  run: (args: Record<string, unknown>) => unknown;
 }
 
 const str = (description: string, required = false): AppArgSpec => ({ type: "string", description, required });

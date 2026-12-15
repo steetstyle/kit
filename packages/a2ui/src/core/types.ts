@@ -58,7 +58,8 @@ export type AgentMessage =
   | { version: string; createSurface: { surfaceId: string; catalogId?: string; sendDataModel?: boolean; components?: Component[]; dataModel?: Record<string, unknown>; theme?: unknown } }
   | { version: string; updateComponents: { surfaceId: string; components: Component[] } }
   | { version: string; updateDataModel: { surfaceId: string; path?: string; value?: unknown } }
-  | { version: string; deleteSurface: { surfaceId: string } };
+  | { version: string; deleteSurface: { surfaceId: string } }
+  | { version: string; callRendererFunction: { surfaceId?: string; functionCallId: string; callFunction: { "@call": string; catalogId: string; args?: Record<string, unknown> } } };
 
 export interface ActionMessage {
   version: string;
@@ -70,7 +71,13 @@ export interface ErrorMessage {
   error: { code: string; message: string; surfaceId?: string; path?: string };
 }
 
-export type RendererMessage = ActionMessage | ErrorMessage;
+/** The answer to the agent's callRendererFunction: always sent, with a value or an error. */
+export interface RendererFunctionResponseMessage {
+  version: string;
+  rendererFunctionResponse: { functionCallId: string; value?: unknown; error?: { code: string; message: string } };
+}
+
+export type RendererMessage = ActionMessage | ErrorMessage | RendererFunctionResponseMessage;
 
 export interface ValidationResult {
   valid: boolean;

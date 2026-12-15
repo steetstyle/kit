@@ -1,5 +1,7 @@
 export * from "./app-components.ts";
 export * from "./app-functions.ts";
+export * from "./decisions.ts";
+export * from "./decision-links.ts";
 export * from "./functions.ts";
 export * from "./kit-catalog.ts";
 export * from "./markdown.ts";

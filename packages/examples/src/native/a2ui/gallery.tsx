@@ -6,6 +6,7 @@ import * as React from "react";
 import { ScrollView, View } from "react-native";
 import { a2uiSurfaces, A2UI_CASES, type A2uiCase } from "../../shared/a2ui-demo";
 import { A2uiDemoApp, A2uiDemoAppPanel } from "./app-host";
+import { A2uiDecisionsDemo } from "./decisions-host";
 
 export interface A2uiGalleryProps {
   /** A case; empty shows the Overview (every case but Accessibility). */
@@ -15,6 +16,10 @@ export interface A2uiGalleryProps {
 }
 
 function KitCase({ name }: { name: A2uiCase }) {
+  return name === "Decisions" ? <A2uiDecisionsDemo /> : <SurfaceCase name={name} />;
+}
+
+function SurfaceCase({ name }: { name: A2uiCase }) {
   const [errors, setErrors] = React.useState<string[]>([]);
   const { connect } = useA2ui();
   const surfaces = React.useMemo(() => {

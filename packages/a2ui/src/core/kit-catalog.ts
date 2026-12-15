@@ -6,6 +6,8 @@ import type { Component } from "./types.ts";
 import { GAP, ICON_SIZE, PADDING, RADIUS, SURFACE, TEXT_STYLE, TONE, TONES_ON_SURFACE } from "./kit-foundations.ts";
 import { KIT_COMPONENTS, type Layer, type PropSpec } from "./kit-components.ts";
 import { describeAppFunctions, KIT_APP_FUNCTIONS, type AppFunctionSpec } from "./app-functions.ts";
+import { decisionGraphSchema } from "@kit/decisions";
+import { DECISION_AGENT_FUNCTIONS, describeDecisions } from "./decisions.ts";
 import { describeAppComponents, type AppComponentSpec } from "./app-components.ts";
 
 export * from "./kit-foundations.ts";
@@ -200,6 +202,12 @@ export function kitCatalogJson(options: { appFunctions?: Record<string, AppFunct
     patterns: Object.fromEntries(Object.entries(KIT_PATTERNS).map(([k, p]) => [k, p.description])),
     appComponents: options.appComponents ?? {},
     appFunctions: Object.fromEntries(Object.entries(options.appFunctions ?? KIT_APP_FUNCTIONS).map(([k, f]) => [k, { description: f.description, args: f.args, when: f.when }])),
+    functions: {
+      decide: { description: "Value of an input or decision of the surface's decision graph.", args: { name: "string", inputs: "object, optional" }, allowedCallers: "rendererOnly" },
+      emit: { description: "Sends an event to the decision graph (from a Button's action or an AppCall).", args: { event: "string", data: "any, optional" }, allowedCallers: "rendererOnly" },
+      ...Object.fromEntries(Object.entries(DECISION_AGENT_FUNCTIONS).map(([k, f]) => [k, { description: f.description, args: f.args, allowedCallers: "agentOnly" }])),
+    },
+    decisionGraph: decisionGraphSchema,
   };
 }
 
@@ -250,6 +258,7 @@ export function describeKitCatalog(options: { patterns?: boolean; appFunctions?:
     lines.push("", "App functions (make the app do what no component draws). Call one from a Button's action, {\"functionCall\": {\"@call\": name, \"args\": {…}}}, or, if it runs when sent, with an AppCall component:");
     lines.push(describeAppFunctions(fns));
   }
+  lines.push("", describeDecisions());
   if (options.patterns !== false) {
     lines.push("", `${LAYER_TITLE.pattern} (copy and fill):`);
     for (const [name, p] of Object.entries(KIT_PATTERNS)) lines.push(`- ${name}: ${p.description}\n  ${JSON.stringify(p.components)}`);

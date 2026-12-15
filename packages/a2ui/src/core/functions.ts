@@ -2,6 +2,7 @@
 import { getAt, resolvePath } from "./pointer.ts";
 import type { Scope, ValidationResult } from "./types.ts";
 import { checkAppArgs, type AppFunction } from "./app-functions.ts";
+import type { DecisionsLink } from "./decisions.ts";
 
 export class ExpressionError extends Error {
   code: string;
@@ -22,6 +23,8 @@ export interface EvalContext {
   appFunctions?: Record<string, AppFunction>;
   /** Set while an AppCall component runs: only "immediate" app functions may run then. */
   appCall?: boolean;
+  /** The surface's decision engine (a Decisions component or the agent's decisionsPatch made one). */
+  decisions?: DecisionsLink;
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => !!v && typeof v === "object" && !Array.isArray(v);
@@ -111,6 +114,20 @@ const FUNCTIONS: Record<string, Fn> = {
   and: ({ values }) => Array.isArray(values) && values.every(toBoolean),
   or: ({ values }) => Array.isArray(values) && values.some(toBoolean),
   not: ({ value }) => !toBoolean(value),
+  // Decision engine (@kit/decisions): read a value; send an event from a Button or an AppCall.
+  decide: ({ name, inputs }, ctx) => {
+    if (!ctx.decisions) throw new ExpressionError("decide needs a decision graph on this surface: add a Decisions component.");
+    if (typeof name !== "string") throw new ExpressionError("decide needs a name.", "INVALID_FUNCTION_CALL");
+    if (inputs !== undefined && (!inputs || typeof inputs !== "object" || Array.isArray(inputs))) throw new ExpressionError("decide: inputs is an object.", "INVALID_FUNCTION_CALL");
+    return ctx.decisions.get(name, inputs as Record<string, unknown> | undefined);
+  },
+  emit: ({ event, data }, ctx) => {
+    if (!ctx.userActivation && !ctx.appCall) throw new ExpressionError("emit runs from a Button's action or an AppCall component.", "INVALID_FUNCTION_CALL");
+    if (!ctx.decisions) throw new ExpressionError("emit needs a decision graph on this surface: add a Decisions component.");
+    if (typeof event !== "string" || !event) throw new ExpressionError("emit needs an event name.", "INVALID_FUNCTION_CALL");
+    ctx.decisions.send(event, data ?? null, { actor: ctx.userActivation ? "user" : "agent", userActivation: !!ctx.userActivation });
+    return undefined;
+  },
 };
 
 export const FUNCTION_NAMES = Object.keys(FUNCTIONS);

@@ -17,6 +17,9 @@
     "lint:tokens": "kit-check src/react src/web src/native",
     "test": "node --test src/core/*.test.ts"
   },
+  "dependencies": {
+    "@kit/decisions": "workspace:*"
+  },
   "peerDependencies": {
     "@kit/ui": "workspace:*",
     "@kit/ui-native": "workspace:*",

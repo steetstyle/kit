@@ -1,0 +1,560 @@
+// The decision flow: one picture of how a surface decides, shared by web and native. Rows run top to bottom in the
+// order things happen: what the user touches, the rules events start, the inputs, the decisions (one row per
+// dependency layer), what changes on screen, and the app functions the rules call. The journal is grouped into
+// steps, one per thing someone did (the user moved a slider, the agent patched the graph), each with the path it
+// took through the rows, so a step can be followed by looking.
+//
+// Design sources: overview first, then filter and details on demand (Shneiderman, 1996); execution highlighting of
+// the path a run took (LabVIEW, n8n); "who sent what to whom" sequences (Stately inspector); a graph linked to a
+// timeline of spans (Langfuse trace view); a state diff per action (Redux DevTools); DMN decision requirements
+// diagrams, where information requirements point to the decision that uses them.
+import { matchesEvent, type Actor, type DecisionEngine, type DecisionGraph, type Effect, type ExplainedTable, type JournalEntry, type LiveView } from "@kit/decisions";
+import * as React from "react";
+import { componentState, surfaceLinks, type ComponentLink, type ComponentState } from "../core/decision-links.ts";
+import type { MessageProcessor } from "../core/processor.ts";
+
+export type FlowRowKind = "touch" | "rules" | "inputs" | "decisions" | "screen" | "app";
+export type FlowNodeKind = "component" | "input" | "decision" | "rule" | "machine" | "function";
+
+export interface FlowNode {
+  id: string;
+  kind: FlowNodeKind;
+  row: FlowRowKind;
+  label: string;
+  description?: string;
+  /** Where it sits across its row, 0 (left) to 1 (right): under the nodes it comes from. */
+  x?: number;
+  value?: unknown;
+  /** Input: the data path it reads. */
+  source?: string;
+  /** Decision: its FEEL expression, or a table with the rows that match now. */
+  expression?: string;
+  table?: ExplainedTable;
+  /** Rule: what starts it and what it does, as short lines. */
+  on?: string[];
+  does?: string[];
+  /** Component: its type, how it looks now and what it reads and writes. */
+  component?: { type: string; state: ComponentState; link: ComponentLink };
+}
+
+export type FlowEdgeKind = "writes" | "feeds" | "emits" | "requires" | "reads" | "sets" | "triggers" | "calls" | "shows";
+export interface FlowEdge {
+  id: string;
+  from: string;
+  to: string;
+  kind: FlowEdgeKind;
+  label?: string;
+}
+
+export interface FlowRow {
+  id: string;
+  kind: FlowRowKind;
+  title: string;
+  nodes: FlowNode[];
+}
+
+export interface FlowChange {
+  name: string;
+  from: unknown;
+  to: unknown;
+}
+
+/** One link of a step's chain: a node and what happened to it. */
+export interface FlowLink {
+  node: string;
+  note?: string;
+  tone?: "negative" | "positive" | "warning";
+}
+
+export interface FlowStep {
+  /** seq of the journal entry that started it. */
+  id: number;
+  actor: Actor;
+  at: number;
+  title: string;
+  tone?: "negative" | "positive" | "warning";
+  /** In the order it happened: trigger, rules, inputs, decisions, screen, functions. */
+  chain: FlowLink[];
+  changes: FlowChange[];
+  problems: string[];
+  /** Node and edge ids to highlight. */
+  nodes: string[];
+  edges: string[];
+  entries: JournalEntry[];
+}
+
+export interface FlowModel {
+  revision: number;
+  rows: FlowRow[];
+  nodes: Map<string, FlowNode>;
+  edges: FlowEdge[];
+  /** Oldest first. */
+  steps: FlowStep[];
+}
+
+/* ── Words ── */
+
+export interface FlowWords {
+  title: string;
+  rows: Record<FlowRowKind, string>;
+  kind: Record<FlowNodeKind, string>;
+  decisionRow: (n: number) => string;
+  actor: Record<Actor, string>;
+  steps: string;
+  stepsLabel: string;
+  noSteps: string;
+  latest: string;
+  previous: string;
+  next: string;
+  canvas: string;
+  details: string;
+  close: string;
+  now: string;
+  visible: string;
+  hidden: string;
+  yes: string;
+  no: string;
+  empty: string;
+  chosen: string;
+  noMatch: string;
+  usedDefault: string;
+  path: string;
+  onEvent: string;
+  edge: Record<FlowEdgeKind, string>;
+  built: (n: number) => string;
+  patched: (rev: number, parts: string) => string;
+  rejected: string;
+  edited: (label: string) => string;
+  editedInput: (name: string) => string;
+  pressed: (label: string, event: string) => string;
+  sent: (event: string) => string;
+  asked: (name: string) => string;
+  inspected: string;
+  evaluated: (name: string) => string;
+  timer: (event: string) => string;
+  callStatus: Record<string, string>;
+  shown: string;
+  hiddenNow: string;
+  ranRule: string;
+  emptyGraph: string;
+}
+
+const TR: FlowWords = {
+  title: "Karar akışı",
+  rows: { touch: "Ekranda dokunulan", rules: "Olay → kural", inputs: "Girdiler", decisions: "Kararlar", screen: "Ekranda sonuç", app: "Uygulamaya yaptırılan" },
+  kind: { component: "Bileşen", input: "Girdi", decision: "Karar", rule: "Kural", machine: "Durum makinesi", function: "Uygulama fonksiyonu" },
+  decisionRow: (n) => `Kararlar · ${n}. katman`,
+  actor: { agent: "Ajan", user: "Kullanıcı", app: "Uygulama", engine: "Motor" },
+  steps: "Adımlar",
+  stepsLabel: "Karar motorunda olan adımlar",
+  noSteps: "Henüz bir şey olmadı.",
+  latest: "Son adım",
+  previous: "Önceki adım",
+  next: "Sonraki adım",
+  canvas: "Karar ağacı",
+  details: "Ayrıntı",
+  close: "Kapat",
+  now: "şimdi",
+  visible: "görünüyor",
+  hidden: "gizli",
+  yes: "evet",
+  no: "hayır",
+  empty: "boş",
+  chosen: "seçildi",
+  noMatch: "eşleşen satır yok",
+  usedDefault: "varsayılan kullanıldı",
+  path: "Yol",
+  onEvent: "olay",
+  edge: { writes: "yazar", feeds: "verir", emits: "olay gönderir", requires: "kullanır", reads: "okur", sets: "değiştirir", triggers: "değişince başlatır", calls: "çağırır", shows: "gösterir" },
+  built: (n) => `karar grafını kurdu (${n} parça)`,
+  patched: (rev, parts) => `grafı değiştirdi → revizyon ${rev}${parts ? `: ${parts}` : ""}`,
+  rejected: "grafı değiştirmek istedi, reddedildi",
+  edited: (label) => `“${label}” değerini değiştirdi`,
+  editedInput: (name) => `${name} değerini değiştirdi`,
+  pressed: (label, event) => `“${label}” düğmesine bastı → ${event}`,
+  sent: (event) => `${event} olayını gönderdi`,
+  asked: (name) => `sordu: ${name} neden bu değerde?`,
+  inspected: "grafı okudu",
+  evaluated: (name) => `denedi: ${name}`,
+  timer: (event) => `zamanlanmış olay: ${event}`,
+  callStatus: { started: "başladı", queued: "sırada", dropped: "atlandı", done: "bitti", error: "hata", timeout: "zaman aşımı", cancelled: "iptal", stale: "geç geldi" },
+  shown: "göründü",
+  hiddenNow: "gizlendi",
+  ranRule: "çalıştı",
+  emptyGraph: "Bu yüzeyde karar grafı yok.",
+};
+
+const EN: FlowWords = {
+  title: "Decision flow",
+  rows: { touch: "Touched on screen", rules: "Event → rule", inputs: "Inputs", decisions: "Decisions", screen: "On screen", app: "Asked of the app" },
+  kind: { component: "Component", input: "Input", decision: "Decision", rule: "Rule", machine: "State machine", function: "App function" },
+  decisionRow: (n) => `Decisions · layer ${n}`,
+  actor: { agent: "Agent", user: "User", app: "App", engine: "Engine" },
+  steps: "Steps",
+  stepsLabel: "Steps in the decision engine",
+  noSteps: "Nothing has happened yet.",
+  latest: "Latest step",
+  previous: "Previous step",
+  next: "Next step",
+  canvas: "Decision tree",
+  details: "Details",
+  close: "Close",
+  now: "now",
+  visible: "visible",
+  hidden: "hidden",
+  yes: "yes",
+  no: "no",
+  empty: "empty",
+  chosen: "chosen",
+  noMatch: "no row matched",
+  usedDefault: "default used",
+  path: "Path",
+  onEvent: "event",
+  edge: { writes: "writes", feeds: "feeds", emits: "sends", requires: "uses", reads: "reads", sets: "changes", triggers: "starts on change", calls: "calls", shows: "shows" },
+  built: (n) => `built the decision graph (${n} parts)`,
+  patched: (rev, parts) => `changed the graph → revision ${rev}${parts ? `: ${parts}` : ""}`,
+  rejected: "tried to change the graph; rejected",
+  edited: (label) => `changed “${label}”`,
+  editedInput: (name) => `changed ${name}`,
+  pressed: (label, event) => `pressed “${label}” → ${event}`,
+  sent: (event) => `sent the event ${event}`,
+  asked: (name) => `asked why ${name} has its value`,
+  inspected: "read the graph",
+  evaluated: (name) => `tried ${name}`,
+  timer: (event) => `scheduled event: ${event}`,
+  callStatus: { started: "started", queued: "queued", dropped: "dropped", done: "done", error: "error", timeout: "timed out", cancelled: "cancelled", stale: "late" },
+  shown: "shown",
+  hiddenNow: "hidden",
+  ranRule: "ran",
+  emptyGraph: "This surface has no decision graph.",
+};
+
+export const flowWords = (locale?: string): FlowWords => (locale?.toLowerCase().startsWith("tr") ? TR : EN);
+
+/** A value for people: numbers in the locale, yes/no, quoted text; long values cut. */
+export function showValue(v: unknown, locale?: string, max = 40): string {
+  const w = flowWords(locale);
+  if (v === undefined) return "—";
+  if (v === null) return w.empty;
+  if (typeof v === "number") return v.toLocaleString(locale, { maximumFractionDigits: 2 });
+  if (typeof v === "boolean") return v ? w.yes : w.no;
+  const s = typeof v === "string" ? `“${v}”` : JSON.stringify(v);
+  return s.length > max ? `${s.slice(0, max - 1)}…` : s;
+}
+
+const change = (from: unknown, to: unknown, locale?: string) => (from === undefined ? showValue(to, locale) : `${showValue(from, locale)} → ${showValue(to, locale)}`);
+
+/* ── Building ── */
+
+const sourceMatches = (path: string, source: string) => path === source || source.startsWith(`${path}/`) || path.startsWith(`${source}/`);
+const arr = <T,>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
+const cid = (id: string) => `c:${id}`;
+const fid = (name: string) => `fn:${name}`;
+
+function effectLine(e: Effect): string {
+  if ("set" in e) return `${e.set} ← ${e.to}`;
+  if ("call" in e) return `${e.call}()`;
+  if ("raise" in e) return `↑ ${e.raise}`;
+  if ("send" in e) return `→ ${e.send}${e.delayMs ? ` (${e.delayMs} ms)` : ""}`;
+  if ("cancel" in e) return `✕ ${e.cancel}`;
+  if ("if" in e) return `if ${e.if}`;
+  if ("log" in e) return `log`;
+  return "";
+}
+
+export interface FlowSource {
+  view: LiveView;
+  journal: JournalEntry[];
+  modules: Record<string, DecisionGraph>;
+  links: ComponentLink[];
+  states: Map<string, ComponentState>;
+  explain: (name: string) => ExplainedTable | undefined;
+  locale?: string;
+}
+
+export function buildFlow({ view, journal, modules, links, states, explain, locale }: FlowSource): FlowModel {
+  const w = flowWords(locale);
+  const inputs: Record<string, { source?: string; description?: string }> = {};
+  const decisions: Record<string, { description?: string; expression?: string }> = {};
+  const rules: Record<string, { on: string[]; does: string[]; description?: string }> = {};
+  for (const g of Object.values(modules)) {
+    for (const [k, d] of Object.entries(g.inputs ?? {})) inputs[k] = { source: d.source, description: d.description };
+    for (const [k, d] of Object.entries(g.decisions ?? {})) decisions[k] = { description: d.description, expression: d.expression ?? (d.context ? d.result : undefined) };
+    for (const [k, r] of Object.entries(g.rules ?? {})) rules[k] = { on: arr(r.on), does: r.do.map(effectLine).filter(Boolean), description: r.description };
+  }
+  const engineNames = new Set(view.nodes.map((n) => n.id));
+  const isReaction = (on: string[]) => on.length > 0 && on.every((o) => /^(changed|done|error)\./.test(o));
+
+  // Components: the ones the user acts through on top, the ones that show results near the bottom.
+  const writesInput = (l: ComponentLink) => l.writes.some((p) => Object.values(inputs).some((i) => i.source && sourceMatches(p, i.source)));
+  const emitReads = new Set(links.flatMap((l) => l.emits.flatMap((e) => e.reads)));
+  const touch = links.filter((l) => l.emits.length || writesInput(l) || l.writes.some((p) => emitReads.has(p)));
+  const screen = links.filter((l) => !touch.includes(l) && l.decides.some((n) => engineNames.has(n)));
+
+  const nodes = new Map<string, FlowNode>();
+  const add = (n: FlowNode) => nodes.set(n.id, n);
+  for (const l of [...touch, ...screen])
+    add({ id: cid(l.id), kind: "component", row: touch.includes(l) ? "touch" : "screen", label: l.label, component: { type: l.component, state: states.get(l.id) ?? { kind: "text", text: "" }, link: l } });
+  const layer = new Map(view.nodes.map((n) => [n.id, n.layer]));
+  for (const n of view.nodes) {
+    const value = view.values[n.id];
+    if (n.kind === "input") add({ id: n.id, kind: "input", row: "inputs", label: n.label, value, source: inputs[n.id]?.source, description: inputs[n.id]?.description ?? n.description });
+    else if (n.kind === "decision") {
+      const table = explain(n.id);
+      add({ id: n.id, kind: "decision", row: "decisions", label: n.label, value, description: decisions[n.id]?.description ?? n.description, ...(table ? { table } : { expression: decisions[n.id]?.expression ?? n.detail }) });
+    } else if (n.kind === "rule") add({ id: n.id, kind: "rule", row: isReaction(rules[n.id]?.on ?? []) ? "app" : "rules", label: n.label, description: rules[n.id]?.description ?? n.description, on: rules[n.id]?.on, does: rules[n.id]?.does });
+    else if (n.kind === "machine") add({ id: n.id, kind: "machine", row: "rules", label: n.label, value, description: n.description, expression: n.detail });
+    else if (n.kind === "function") add({ id: n.id, kind: "function", row: "app", label: `${n.label.replace(/^fn:/, "").replace(/\(\)$/, "")}()` });
+  }
+
+  const edges: FlowEdge[] = [];
+  const edge = (from: string, to: string, kind: FlowEdgeKind, label?: string) => {
+    if (!nodes.has(from) || !nodes.has(to) || from === to) return;
+    const id = `${from}>${to}>${kind}`;
+    if (!edges.some((e) => e.id === id)) edges.push({ id, from, to, kind, ...(label ? { label } : {}) });
+  };
+  for (const l of touch) {
+    for (const p of l.writes) {
+      for (const [name, i] of Object.entries(inputs)) if (i.source && sourceMatches(p, i.source)) edge(cid(l.id), name, "writes", p);
+      for (const other of touch) if (other !== l && other.emits.some((e) => e.reads.includes(p))) edge(cid(l.id), cid(other.id), "feeds", p);
+    }
+    for (const e of l.emits) for (const [name, r] of Object.entries(rules)) if (r.on.some((o) => matchesEvent(o, e.event))) edge(cid(l.id), name, "emits", e.event);
+  }
+  for (const e of view.edges) edge(e.from, e.to, e.kind);
+  for (const l of screen) for (const n of l.decides) edge(n, cid(l.id), l.component === "Show" ? "shows" : "reads");
+
+  // Rows: decisions get one row per dependency layer, so every arrow between decisions points down.
+  const rows: FlowRow[] = [];
+  const row = (kind: FlowRowKind, title: string, list: FlowNode[], id: string = kind) => list.length && rows.push({ id, kind, title, nodes: list });
+  const byRow = (k: FlowRowKind) => [...nodes.values()].filter((n) => n.row === k);
+  row("touch", w.rows.touch, byRow("touch"));
+  row("rules", w.rows.rules, byRow("rules"));
+  row("inputs", w.rows.inputs, byRow("inputs"));
+  const ds = byRow("decisions");
+  const layers = [...new Set(ds.map((n) => layer.get(n.id) ?? 1))].sort((a, b) => a - b);
+  layers.forEach((L, i) =>
+    row(
+      "decisions",
+      layers.length > 1 ? w.decisionRow(i + 1) : w.rows.decisions,
+      ds.filter((n) => (layer.get(n.id) ?? 1) === L).sort((a, b) => a.label.localeCompare(b.label)),
+      `decisions-${i + 1}`,
+    ),
+  );
+  row("screen", w.rows.screen, byRow("screen"));
+  // Reactions first, then the functions they call.
+  row("app", w.rows.app, byRow("app").sort((a, b) => Number(a.kind === "function") - Number(b.kind === "function") || a.label.localeCompare(b.label)));
+
+  orderRows(rows, edges);
+  return { revision: view.revision, rows, nodes, edges, steps: buildSteps(journal, nodes, edges, touch, screen, w, locale) };
+}
+
+/**
+ * Where each node sits across its row (`x`, 0 to 1), so arrows run as straight down as they can: each row after the
+ * first is ordered and placed by where its nodes' sources sit in the rows above (the barycenter step of layered
+ * graph drawing), then spread so no two share a slot. The top row keeps the screen's order.
+ */
+function orderRows(rows: FlowRow[], edges: FlowEdge[]) {
+  const widest = Math.max(1, ...rows.map((r) => r.nodes.length));
+  const slot = 1 / widest;
+  const x = new Map<string, number>();
+  rows[0]?.nodes.forEach((n, i, all) => x.set(n.id, (i + 0.5) / all.length));
+  for (const r of rows.slice(1)) {
+    const want = new Map<string, number>();
+    const mean = (id: string) => {
+      const from = edges.filter((e) => e.to === id && (x.has(e.from) || want.has(e.from))).map((e) => x.get(e.from) ?? want.get(e.from)!);
+      return from.length ? from.reduce((a, b) => a + b, 0) / from.length : undefined;
+    };
+    // Sources above first, then sources in the same row (a function under the rule that calls it).
+    for (let pass = 0; pass < 2; pass++) for (const n of r.nodes) if (!want.has(n.id)) { const m = mean(n.id); if (m !== undefined) want.set(n.id, m); }
+    r.nodes.forEach((n, i) => want.has(n.id) || want.set(n.id, 1 + i));
+    r.nodes.sort((a, b) => want.get(a.id)! - want.get(b.id)!);
+    const placed = r.nodes.map((n) => Math.min(1, want.get(n.id)!));
+    for (let i = 0; i < placed.length; i++) placed[i] = Math.max(placed[i], (i + 0.5) * slot, i ? placed[i - 1] + slot : 0);
+    for (let i = placed.length - 1; i >= 0; i--) placed[i] = Math.min(placed[i], 1 - (placed.length - i - 0.5) * slot, i < placed.length - 1 ? placed[i + 1] - slot : 1);
+    r.nodes.forEach((n, i) => x.set(n.id, placed[i]));
+  }
+  for (const r of rows) for (const n of r.nodes) n.x = x.get(n.id);
+}
+
+/** Columns for a row of `count` nodes in a grid of `columns`: each node near its `x`, none sharing one. */
+export function rowColumns(xs: number[], columns: number): number[] | undefined {
+  if (xs.length > columns) return undefined;
+  const out = xs.map((x) => Math.min(columns - 1, Math.max(0, Math.floor(x * columns))));
+  for (let i = 1; i < out.length; i++) out[i] = Math.max(out[i], out[i - 1] + 1);
+  for (let i = out.length - 1; i >= 0; i--) out[i] = Math.min(out[i], columns - (out.length - i), i < out.length - 1 ? out[i + 1] - 1 : columns - 1);
+  return out;
+}
+
+function buildSteps(journal: JournalEntry[], nodes: Map<string, FlowNode>, edges: FlowEdge[], touch: ComponentLink[], screen: ComponentLink[], w: FlowWords, locale?: string): FlowStep[] {
+  const bySeq = new Map(journal.map((j) => [j.seq, j]));
+  const rootCache = new Map<number, number>();
+  const rootOf = (j: JournalEntry): number => {
+    const known = rootCache.get(j.seq);
+    if (known !== undefined) return known;
+    const parent = j.cause === undefined ? undefined : bySeq.get(j.cause);
+    const r = parent ? rootOf(parent) : j.seq;
+    rootCache.set(j.seq, r);
+    return r;
+  };
+  const groups = new Map<number, JournalEntry[]>();
+  for (const j of journal) {
+    const r = rootOf(j);
+    if (!groups.has(r)) groups.set(r, []);
+    groups.get(r)!.push(j);
+  }
+  const writers = (input: string) => {
+    const src = nodes.get(input)?.source;
+    return src ? touch.filter((l) => l.writes.some((p) => sourceMatches(p, src))) : [];
+  };
+
+  const steps: FlowStep[] = [];
+  for (const [rootSeq, entries] of groups) {
+    const root = bySeq.get(rootSeq)!;
+    const chain: FlowLink[] = [];
+    const lit = new Set<string>();
+    const problems: string[] = [];
+    const push = (node: string, note?: string, tone?: FlowLink["tone"]) => {
+      if (!nodes.has(node)) return;
+      lit.add(node);
+      const at = chain.findIndex((c) => c.node === node);
+      if (at >= 0) chain[at] = { node, note: note ?? chain[at].note, tone: tone ?? chain[at].tone };
+      else chain.push({ node, ...(note ? { note } : {}), ...(tone ? { tone } : {}) });
+    };
+    let title = "";
+    let tone: FlowStep["tone"];
+    const data = (root.data ?? {}) as Record<string, unknown>;
+    const list = (v: unknown) => (Array.isArray(v) ? (v as string[]) : []);
+
+    switch (root.kind) {
+      case "patch": {
+        const added = list(data.added);
+        const changed = list(data.changed);
+        const removed = list(data.removed);
+        const rev = Number(data.revision);
+        title = rev === 1 && !changed.length && !removed.length ? w.built(added.length) : w.patched(rev, [added.length && `+ ${added.join(", ")}`, changed.length && `~ ${changed.join(", ")}`, removed.length && `− ${removed.join(", ")}`].filter(Boolean).join(" · "));
+        tone = "positive";
+        for (const n of [...added, ...changed]) if (rev > 1) push(n, added.includes(n) ? "+" : "~", "positive");
+        break;
+      }
+      case "rejected":
+        title = w.rejected;
+        tone = "negative";
+        // The engine words problems for the agent ("2 problem(s): …"); the list itself is what a person needs.
+        if (root.message) problems.push(...root.message.replace(/^\d+ problem\(s\): /, "").split(/; (?=[\w.]+: )/));
+        break;
+      case "set": {
+        const by = writers(root.name);
+        title = by.length ? w.edited(by[0].label) : w.editedInput(root.name);
+        for (const l of by) push(cid(l.id), showValue(root.to, locale));
+        break;
+      }
+      case "event": {
+        const by = touch.filter((l) => l.emits.some((e) => e.event === root.name));
+        if (root.actor === "user" && by.length) {
+          title = w.pressed(by[0].label, root.name);
+          for (const l of by) {
+            for (const p of l.emits.flatMap((e) => e.reads)) for (const f of touch) if (f.writes.includes(p)) push(cid(f.id));
+            push(cid(l.id), root.name);
+          }
+        } else title = root.actor === "engine" ? w.timer(root.name) : w.sent(root.name);
+        break;
+      }
+      case "read":
+        title = root.status === "explain" ? w.asked(root.name) : root.status === "inspect" ? w.inspected : w.evaluated(root.name);
+        for (const n of root.name.split(", ")) push(n);
+        break;
+      default:
+        title = root.name;
+    }
+
+    const changes = new Map<string, FlowChange>();
+    for (const j of entries) {
+      if (j.kind === "rule") push(j.name, w.ranRule);
+      else if (j.kind === "set" || j.kind === "decision" || j.kind === "transition") {
+        const prev = changes.get(j.name);
+        changes.set(j.name, { name: j.name, from: prev ? prev.from : j.from, to: j.to });
+        if (j.kind === "set" && j !== root) for (const l of writers(j.name)) if (root.kind === "set") push(cid(l.id), showValue(j.to, locale));
+        push(j.name, change(prev ? prev.from : j.from, j.to, locale), j.message ? "warning" : undefined);
+        if (j.message) problems.push(`${j.name}: ${j.message}`);
+      } else if (j.kind === "call") {
+        const bad = j.status === "error" || j.status === "timeout";
+        push(fid(j.name), w.callStatus[j.status ?? ""] ?? j.status, bad ? "negative" : j.status === "stale" || j.status === "cancelled" || j.status === "dropped" ? "warning" : undefined);
+        if (bad && j.message) problems.push(`${j.name}(): ${j.message}`);
+      } else if (j.kind === "error") problems.push(j.message ?? j.name);
+    }
+    // What the person sees change: components that read a changed name.
+    for (const l of screen) {
+      const hit = l.decides.filter((n) => changes.has(n));
+      if (!hit.length) continue;
+      const c = changes.get(hit[0])!;
+      if (l.component === "Show" && typeof c.to === "boolean") push(cid(l.id), c.from === undefined ? (c.to ? w.visible : w.hidden) : c.to ? w.shown : w.hiddenNow);
+      else if (l.rows) {
+        const rowsHit = l.rows.filter((r) => r.decides.some((n) => changes.has(n)));
+        push(cid(l.id), rowsHit.map((r) => `${r.label}: ${change(changes.get(r.decides.find((n) => changes.has(n))!)!.from, changes.get(r.decides.find((n) => changes.has(n))!)!.to, locale)}`).join(" · "));
+      } else push(cid(l.id), change(c.from, c.to, locale));
+    }
+    if (problems.length) tone = tone ?? "negative";
+
+    // Chain order: what started it, then the rows from top to bottom.
+    const order: FlowRowKind[] = ["touch", "rules", "inputs", "decisions", "screen", "app"];
+    const first = chain[0]?.node;
+    chain.sort((a, b) => (a.node === first ? -1 : b.node === first ? 1 : 0) || order.indexOf(nodes.get(a.node)!.row) - order.indexOf(nodes.get(b.node)!.row));
+    steps.push({
+      id: rootSeq,
+      actor: root.actor,
+      at: root.at,
+      title,
+      ...(tone ? { tone } : {}),
+      chain,
+      changes: [...changes.values()],
+      problems,
+      nodes: [...lit],
+      edges: edges.filter((e) => lit.has(e.from) && lit.has(e.to)).map((e) => e.id),
+      entries,
+    });
+  }
+  return steps.sort((a, b) => a.id - b.id);
+}
+
+/* ── Hook ── */
+
+/** The flow of a surface, rebuilt when its data or its engine changes. */
+export function useDecisionFlow(processor: MessageProcessor, surfaceId: string, locale?: string): { flow: FlowModel | undefined; engine: DecisionEngine | undefined } {
+  const subscribe = React.useCallback((fn: () => void) => processor.subscribe(fn), [processor]);
+  const engine = React.useSyncExternalStore(subscribe, () => processor.decisions(surfaceId), () => processor.decisions(surfaceId));
+  const surfaceRev = React.useSyncExternalStore(subscribe, () => processor.getSurface(surfaceId)?.revision ?? -1, () => processor.getSurface(surfaceId)?.revision ?? -1);
+  const engineSub = React.useCallback((fn: () => void) => engine?.subscribe(fn) ?? (() => {}), [engine]);
+  const version = React.useSyncExternalStore(engineSub, () => engine?.version ?? -1, () => engine?.version ?? -1);
+  const flow = React.useMemo(() => {
+    const surface = processor.getSurface(surfaceId);
+    const eng = engine;
+    if (!eng || !surface) return undefined;
+    const links = surfaceLinks(surface);
+    const ctx = processor.context(surface);
+    const states = new Map<string, ComponentState>();
+    for (const l of links) {
+      try {
+        states.set(l.id, componentState(l, surface, ctx));
+      } catch {
+        // A value the renderer cannot compute right now (a typo in decide) is drawn as empty; the surface shows the error.
+      }
+    }
+    return buildFlow({
+      view: eng.view(),
+      journal: eng.journal(),
+      modules: eng.graph(),
+      links,
+      states,
+      explain: (name) => {
+        try {
+          return eng.explain(name)?.table;
+        } catch {
+          return undefined;
+        }
+      },
+      locale: locale ?? processor.options.locale,
+    });
+    // surfaceRev and version are the change signals: the processor and engine objects stay the same.
+  }, [processor, surfaceId, engine, surfaceRev, version, locale]);
+  return { flow, engine };
+}

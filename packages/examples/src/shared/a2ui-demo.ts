@@ -1,5 +1,6 @@
 // A2UI surfaces that show the Kit catalog layer by layer, shared by Storybook (web) and the Expo app (native).
 import { KIT_CATALOG_ID, KIT_COMPONENTS, KIT_PATTERNS, type Component } from "@kit/a2ui/core";
+import { A2UI_DECISIONS, DECISIONS_SURFACE } from "./a2ui-decisions-demo";
 
 type Messages = Record<string, unknown>[];
 
@@ -277,8 +278,8 @@ export const A2UI_APP: Messages = surface("app", [
   ...fnButton("cart", "Kupayı sepete ekle", "shoppingCart", "addToCart", { sku: "KUPA-01", name: "Seramik kupa" }),
 ]);
 
-export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Catalog" | "Charts" | "Patterns" | "App" | "Accessibility";
-export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Catalog", "Charts", "Patterns", "App", "Accessibility"];
+export type A2uiCase = "Foundations" | "Primitives" | "Components" | "Catalog" | "Charts" | "Patterns" | "App" | "Decisions" | "Accessibility";
+export const A2UI_CASES: A2uiCase[] = ["Foundations", "Primitives", "Components", "Catalog", "Charts", "Patterns", "App", "Decisions", "Accessibility"];
 
 /** Surfaces of a case, in order: [surfaceId, messages]. */
 export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
@@ -297,6 +298,8 @@ export function a2uiSurfaces(name: A2uiCase): [string, Messages][] {
       return Object.entries(A2UI_PATTERNS).map(([n, m]) => [`pattern-${n}`, m]);
     case "App":
       return [["app", A2UI_APP]];
+    case "Decisions":
+      return [[DECISIONS_SURFACE, A2UI_DECISIONS]];
     case "Accessibility":
       return [["a11y", A2UI_ACCESSIBILITY]];
   }

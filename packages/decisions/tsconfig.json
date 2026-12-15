@@ -1,0 +1,6 @@
+{
+  "extends": "@kit/tsconfig/base.json",
+  "compilerOptions": { "erasableSyntaxOnly": true },
+  "include": ["src"],
+  "exclude": ["**/*.test.ts"]
+}

@@ -1,4 +1,6 @@
 // Keeps A2UI surfaces (components + data model) from agent messages, and builds the messages the renderer sends back.
+import type { DecisionEngine } from "@kit/decisions";
+import { createSurfaceEngine, decisionsLink, DECISION_AGENT_FUNCTIONS } from "./decisions.ts";
 import { evaluate, ExpressionError, isCall, toBoolean, toText, type EvalContext } from "./functions.ts";
 import type { AppFunction } from "./app-functions.ts";
 import { checkAppComponent, type AppComponentSpec } from "./app-components.ts";
@@ -61,6 +63,9 @@ export class MessageProcessor {
   private deleted = new Set<string>();
   private ranCalls = new Set<string>();
   private revision = 0;
+  private engines = new Map<string, DecisionEngine>();
+  /** Decisions component graphs already applied ("surface/id" → JSON), so a resent identical graph is not reapplied. */
+  private graphs = new Map<string, string>();
 
   constructor(options: ProcessorOptions = {}) {
     this.options = options;
@@ -116,6 +121,7 @@ export class MessageProcessor {
     else if (msg.updateComponents) this.updateComponents(msg.updateComponents, version);
     else if (msg.updateDataModel) this.updateDataModel(msg.updateDataModel, version, version !== "1.0" && !("value" in (input.updateDataModel as object)));
     else if (msg.deleteSurface) this.deleteSurface(String(msg.deleteSurface.surfaceId));
+    else if (msg.callRendererFunction) this.callRendererFunction(msg.callRendererFunction, version);
   }
 
   private createSurface(m: Record<string, unknown>, version: string) {
@@ -164,6 +170,7 @@ export class MessageProcessor {
       }
       if (app) for (const problem of checkAppComponent(c, app)) this.error(version, "VALIDATION_FAILED", problem, surface.id, `${at}/${i}`);
       for (const problem of checkAccessibility(c, (id) => surface.components.get(id), own)) this.error(version, "VALIDATION_FAILED", `Accessibility: ${problem}`, surface.id, `${at}/${i}`);
+      if (c.component === "Decisions") this.applyGraph(surface, c, version, `${at}/${i}`);
     });
     this.runAppCalls(surface, components, version, at);
   }
@@ -175,17 +182,88 @@ export class MessageProcessor {
     // v1.0: value null removes the key; v0.9.1: an omitted value does.
     const value = m.value === null || removeLegacy ? undefined : m.value;
     surface.data = path === "/" || path === "" ? ((value ?? {}) as Record<string, unknown>) : setAt(surface.data, path, value);
+    this.engines.get(surface.id)?.dataChanged([path === "" ? "/" : path], { actor: "agent" });
     this.changed(surface);
   }
 
   private deleteSurface(id: string) {
     if (!this.surfaces.delete(id)) return;
     this.deleted.add(id);
+    this.engines.get(id)?.dispose();
+    this.engines.delete(id);
     this.changed();
   }
 
   context(surface: Surface, scope: Scope = ROOT, userActivation = false, appCall = false): EvalContext {
-    return { data: surface.data, scope, locale: this.options.locale, userActivation, appCall, openUrl: this.options.openUrl, appFunctions: this.options.appFunctions };
+    const engine = this.engines.get(surface.id);
+    return { data: surface.data, scope, locale: this.options.locale, userActivation, appCall, openUrl: this.options.openUrl, appFunctions: this.options.appFunctions, decisions: engine && decisionsLink(engine) };
+  }
+
+  /** The surface's decision engine, when it has one (a Decisions component, or the agent's decisionsPatch). */
+  decisions(surfaceId: string): DecisionEngine | undefined {
+    return this.engines.get(surfaceId);
+  }
+
+  private engineFor(surface: Surface): DecisionEngine {
+    let engine = this.engines.get(surface.id);
+    if (!engine) {
+      engine = createSurfaceEngine({
+        surface: () => this.surfaces.get(surface.id),
+        locale: this.options.locale,
+        now: () => (this.options.now ?? (() => new Date()))().getTime(),
+        appFunction: (name) => this.options.appFunctions?.[name],
+        toAgent: (name, context) =>
+          this.send({
+            version: surface.version === "1.0" ? "1.0" : "v0.9.1",
+            action: { name, surfaceId: surface.id, sourceComponentId: "decisions", timestamp: (this.options.now ?? (() => new Date()))().toISOString(), context },
+          }),
+        changed: () => {
+          const live = this.surfaces.get(surface.id);
+          if (live) this.changed(live);
+        },
+      });
+      this.engines.set(surface.id, engine);
+    }
+    return engine;
+  }
+
+  /** A Decisions component: its graph becomes the module named after its id. Problems go back to the agent. */
+  private applyGraph(surface: Surface, c: Component, version: string, at: string) {
+    const graph = c.graph;
+    if (!graph || typeof graph !== "object" || Array.isArray(graph)) return this.error(version, "VALIDATION_FAILED", `Decisions "${c.id}" needs a "graph" object.`, surface.id, `${at}/graph`);
+    const key = `${surface.id}/${c.id}`;
+    const json = JSON.stringify(graph);
+    if (this.graphs.get(key) === json) return;
+    const result = this.engineFor(surface).apply([{ op: "define", module: c.id, graph }], { actor: "agent" });
+    if (result.ok) {
+      this.graphs.set(key, json);
+      return;
+    }
+    const lines = [...(result.problems ?? []).map((p) => `${p.path}: ${p.message}`), ...(result.failures ?? []).map((f) => `test ${f.test}: ${f.name} should be ${JSON.stringify(f.expected)}, is ${JSON.stringify(f.actual)}`)];
+    this.error(version, "VALIDATION_FAILED", `Decisions "${c.id}" was not applied (the previous graph stays): ${lines.join("; ")}`, surface.id, `${at}/graph`);
+  }
+
+  /** The agent calls a renderer function (A2UI v1.0); the answer is always sent, with a value or an error. */
+  private callRendererFunction(m: Record<string, unknown>, version: string) {
+    const id = typeof m.functionCallId === "string" ? m.functionCallId : "";
+    if (!id) return this.error(version, "VALIDATION_FAILED", "callRendererFunction needs a functionCallId.", undefined, "/callRendererFunction/functionCallId");
+    const reply = (body: { value: unknown } | { error: { code: string; message: string } }) =>
+      this.send({ version: version === "1.0" ? "1.0" : "v0.9.1", rendererFunctionResponse: { functionCallId: id, ...body } });
+    const fail = (code: string, message: string) => reply({ error: { code, message } });
+    const call = m.callFunction as Record<string, unknown> | undefined;
+    if (!isCall(call)) return fail("INVALID_FUNCTION_CALL", 'callFunction is {"@call": name, "catalogId": …, "args": {…}}.');
+    if ((call as Record<string, unknown>).catalogId !== KIT_CATALOG_ID) return fail("INVALID_FUNCTION_CALL", `catalogId must be "${KIT_CATALOG_ID}" for this renderer's functions.`);
+    const name = call["@call"];
+    const fn = DECISION_AGENT_FUNCTIONS[name];
+    if (!fn) return fail("UNKNOWN_FUNCTION", `"${name}" is not a function the agent may call here. Agent functions: ${Object.keys(DECISION_AGENT_FUNCTIONS).join(", ")}.`);
+    const surface = this.surfaces.get(String(m.surfaceId ?? ""));
+    if (!surface) return fail("INVALID_FUNCTION_CALL", `${name} needs the surfaceId of an existing surface.`);
+    try {
+      const value = fn.run(this.engineFor(surface), (call.args ?? {}) as Record<string, unknown>);
+      reply({ value: JSON.parse(JSON.stringify(value ?? null)) });
+    } catch (e) {
+      fail(e instanceof ExpressionError ? e.code : "EXECUTION_ERROR", (e as Error).message);
+    }
   }
 
   /** Replaces the app's functions (a host whose implementations change after the processor was made). */
@@ -245,7 +323,9 @@ export class MessageProcessor {
   write(surfaceId: string, binding: unknown, value: unknown, scope: Scope = ROOT): void {
     const surface = this.surfaces.get(surfaceId);
     if (!surface || !isObj(binding) || typeof binding["@path"] !== "string") return;
-    surface.data = setAt(surface.data, resolvePath(binding["@path"], scope.base), value);
+    const path = resolvePath(binding["@path"], scope.base);
+    surface.data = setAt(surface.data, path, value);
+    this.engines.get(surface.id)?.dataChanged([path], { actor: "user" });
     this.changed(surface);
   }
 

@@ -607,6 +607,60 @@ export const KIT_COMPONENTS: Record<string, ComponentSpec> = {
       { id: "tell", component: "AppCall", call: { "@call": "showToast", args: { title: "Rapor hazır", description: "Aralık satışları eklendi.", tone: "positive" } } },
     ]),
   },
+  Decisions: {
+    layer: "component",
+    kit: [],
+    description:
+      "Holds a decision graph for this surface (@kit/decisions): inputs, decisions (FEEL expressions and DMN decision tables), rules and state machines. Other components read its values with the decide function and send it events with emit. Draws nothing. Format under Decisions below.",
+    props: { graph: { type: "object", required: true, description: "{inputs, decisions, rules, machines, tests}. The component id names the module; names are unique across the surface." } },
+    a11y: "Draws nothing; what it decides is shown by other components (give changing text @accessibility.live \"polite\").",
+    example: many(
+      [
+        { id: "root", component: "Column", gap: "md", children: ["rules", "qty", "ship"] },
+        {
+          id: "rules",
+          component: "Decisions",
+          graph: {
+            inputs: { adet: { type: "number", source: "/adet" } },
+            decisions: {
+              kargo: {
+                table: {
+                  hitPolicy: "FIRST",
+                  inputs: [{ expression: "adet" }],
+                  outputs: [{ name: "kargo" }],
+                  rules: [
+                    { when: [">= 3"], then: ['"Kargo bedava"'], annotation: "3 ve üstü" },
+                    { when: ["-"], then: ['"Kargo bedava için " + string(3 - adet) + " ürün daha ekleyin"'] },
+                  ],
+                },
+              },
+            },
+          },
+        },
+        { id: "qty", component: "Slider", label: "Adet", min: 1, max: 5, steps: 4, value: { "@path": "/adet" } },
+        { id: "ship", component: "Text", text: { "@call": "decide", args: { name: "kargo" } }, "@accessibility": { live: "polite" } },
+      ],
+      { adet: 1 },
+    ),
+  },
+  Show: {
+    layer: "component",
+    kit: [],
+    description: "Draws `child` while `when` is true, otherwise `else` (or nothing). Usually `when` asks the decision graph: {\"@call\": \"decide\", \"args\": {\"name\": …}}.",
+    props: { when: b("Condition.", { required: true }), child: child("Id drawn while true."), else: child("Id drawn while false.", false) },
+    a11y: "Hidden content is not drawn at all, so assistive technology skips it too; text that appears after the user's input should be live (polite).",
+    example: many(
+      [
+        { id: "root", component: "Column", gap: "md", children: ["rules", "corp", "which"] },
+        { id: "rules", component: "Decisions", graph: { inputs: { kurumsal: { type: "boolean", source: "/kurumsal" } }, decisions: { vergiGerekli: { expression: "kurumsal = true" } } } },
+        { id: "corp", component: "Switch", label: "Kurumsal fatura", value: { "@path": "/kurumsal" } },
+        { id: "which", component: "Show", when: { "@call": "decide", args: { name: "vergiGerekli" } }, child: "tax", else: "personal" },
+        { id: "tax", component: "TextField", label: "Vergi numarası", value: { "@path": "/vergiNo" } },
+        t("personal", "Fatura adınıza kesilecek.", { "@accessibility": { live: "polite" } }),
+      ],
+      { kurumsal: false, vergiNo: "" },
+    ),
+  },
   Stat: {
     layer: "component",
     kit: ["chart"],

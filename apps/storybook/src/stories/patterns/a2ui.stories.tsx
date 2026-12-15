@@ -1,7 +1,7 @@
 import { BASIC_CATALOG_ID, KIT_COMPONENTS, type RendererMessage } from "@kit/a2ui/core";
 import { A2uiSurface, MessageProcessor, useA2ui } from "@kit/a2ui/web";
 import { toast } from "@kit/ui";
-import { A2uiDemoApp, A2uiDemoAppPanel, a2uiSurfaces, A2UI_CASES, type A2uiCase } from "@kit/examples/web";
+import { A2uiDecisionsDemo, A2uiDemoApp, A2uiDemoAppPanel, a2uiSurfaces, A2UI_CASES, type A2uiCase } from "@kit/examples/web";
 import type { Meta, StoryObj } from "@storybook/react-vite";
 import * as React from "react";
 import { expect, screen, userEvent, waitFor, within } from "storybook/test";
@@ -36,6 +36,10 @@ function Surface({ messages, id, className = "max-w-md" }: { messages: unknown[]
 
 /** A case of the Kit catalog: its surfaces one under another; Accessibility also lists what went back to the agent. */
 function KitCase({ name }: { name: A2uiCase }) {
+  return name === "Decisions" ? <A2uiDecisionsDemo /> : <SurfaceCase name={name} />;
+}
+
+function SurfaceCase({ name }: { name: A2uiCase }) {
   const [errors, setErrors] = React.useState<string[]>([]);
   const { connect } = useA2ui();
   const surfaces = React.useMemo(() => {
@@ -303,6 +307,66 @@ export const App: StoryObj = {
     const palette = await page.findByRole("dialog", { name: "Komut paleti" });
     await expect(within(palette).getByRole("combobox")).toHaveValue("sipariş");
     await userEvent.keyboard("{Escape}");
+  },
+};
+
+/**
+ * A decision engine drives the surface (@kit/decisions): values come from decide, the tax field from Show, the coupon
+ * button sends an event with emit. The agent's steps change the graph over callRendererFunction; the inspector shows
+ * the graph, the journal of who did what, and why a value is what it is.
+ */
+export const Decisions: StoryObj = {
+  beforeEach: () => {
+    toast.dismiss();
+  },
+  render: () => <KitCase name="Decisions" />,
+  play: async ({ canvasElement }) => {
+    const canvas = within(canvasElement);
+    const page = within(document.body);
+    const total = () => canvas.getByText("Ödenecek").nextElementSibling;
+    // 420 ₺, Ankara, no coupon: 420 + 59,90 shipping.
+    await expect(total()).toHaveTextContent("₺479,90");
+    await expect(canvas.getByText("Kargo bedava için 330 ₺ daha ekleyin.")).toBeVisible();
+    // Show follows the decision: the tax field appears only for a company invoice.
+    await expect(canvas.queryByRole("textbox", { name: "Vergi numarası" })).toBeNull();
+    await userEvent.click(canvas.getByRole("switch", { name: "Kurumsal fatura" }));
+    await expect(await canvas.findByRole("textbox", { name: "Vergi numarası" })).toBeVisible();
+    // emit from a Button: the rule sets the coupon, the table picks 10 %, the app's toast runs.
+    await userEvent.type(canvas.getByRole("textbox", { name: "Kupon kodu" }), "yuzde10");
+    await userEvent.click(canvas.getByRole("button", { name: "Uygula" }));
+    await expect(total()).toHaveTextContent("₺437,90");
+    await expect(await page.findByText("Kupon uygulandı")).toBeInTheDocument();
+    // The journal says who did what.
+    await userEvent.click(canvas.getByRole("tab", { name: "Günlük" }));
+    const log = canvas.getByRole("log", { name: "Karar motoru günlüğü" });
+    await expect(within(log).getByText("Kural çalıştı: kuponUygula")).toBeVisible();
+    await expect(within(log).getByText('kupon: "" → "YUZDE10"')).toBeVisible();
+    // The agent changes the graph: accepted, rejected (typo, failing test) and a stale revision.
+    await userEvent.click(canvas.getByRole("button", { name: "Kış kampanyası ekle" }));
+    await expect(canvas.getByText("Kabul edildi → revizyon 2")).toBeVisible();
+    await expect(within(log).getByText(/Grafı değiştirdi \(revizyon 2\): ~ indirim/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Hatalı ifade gönder" }));
+    await expect(canvas.getByText(/Reddedildi: .*Unknown name "kargoo"/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Testi bozan değişiklik" }));
+    await expect(canvas.getByText(/test "hoş geldin kuponu": odenecek 309.9 olmalı, 319.9 çıktı/)).toBeVisible();
+    await userEvent.click(canvas.getByRole("button", { name: "Eski revizyonla yaz" }));
+    await expect(canvas.getByText(/Çakışma: graf şu an revizyon 2/)).toBeVisible();
+    await expect(total()).toHaveTextContent("₺437,90");
+    // Only the agent's lines.
+    await userEvent.click(within(canvas.getByRole("tabpanel")).getByRole("button", { name: "Ajan" }));
+    await expect(within(log).queryByText("Kural çalıştı: kuponUygula")).toBeNull();
+    await expect(within(log).getAllByText(/Değişiklik reddedildi/)).toHaveLength(3);
+    // The graph: every part, with what took part in the last run marked in words.
+    await userEvent.click(canvas.getByRole("tab", { name: "Graf" }));
+    const graph = canvas.getByRole("group", { name: "Karar grafı" });
+    for (const name of ["tutar", "indirim", "odenecek", "kuponUygula", "showToast()"]) await expect(within(graph).getAllByText(name)[0]).toBeVisible();
+    // Why: the decision tree down to the inputs, with the chosen table row.
+    await userEvent.click(within(graph).getByRole("button", { name: "Neden: odenecek" }));
+    await expect(canvas.getByRole("tab", { name: "Neden?" })).toHaveAttribute("aria-selected", "true");
+    const why = within(canvas.getByRole("tabpanel"));
+    await expect(why.getByText("araToplam + kargo")).toBeVisible();
+    await expect(why.getByText("100 ₺ üstüne %10", { exact: false })).toBeVisible();
+    await expect(why.getAllByText(/✓ seçildi/).length).toBeGreaterThan(0);
   },
 };
 
