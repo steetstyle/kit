@@ -12,8 +12,8 @@ export const CHECKOUT_GRAPH = {
   inputs: {
     tutar: { type: "number", source: "/sepet/tutar", description: "Sepet tutarı (₺)" },
     kupon: { type: "string", source: "/kupon", default: "", description: "Uygulanan kupon" },
-    sehir: { type: "string", source: "/sehir", default: "ist" },
-    kurumsal: { type: "boolean", source: "/kurumsal", default: false },
+    sehir: { type: "string", source: "/sehir", default: "ist", description: "Teslimat şehri" },
+    kurumsal: { type: "boolean", source: "/kurumsal", default: false, description: "Kurumsal fatura" },
   },
   decisions: {
     indirim: {
@@ -32,7 +32,7 @@ export const CHECKOUT_GRAPH = {
         ],
       },
     },
-    araToplam: { expression: "tutar - indirim" },
+    araToplam: { description: "Ara toplam (₺)", expression: "tutar - indirim" },
     kargo: {
       description: "Kargo ücreti (₺)",
       table: {
@@ -49,9 +49,9 @@ export const CHECKOUT_GRAPH = {
         ],
       },
     },
-    odenecek: { expression: "araToplam + kargo" },
-    kargoMesaji: { expression: 'if kargo = 0 then "Kargo bedava." else "Kargo bedava için " + string(decimal(750 - araToplam, 2)) + " ₺ daha ekleyin."' },
-    vergiGerekli: { expression: "kurumsal = true" },
+    odenecek: { description: "Ödenecek (₺)", expression: "araToplam + kargo" },
+    kargoMesaji: { description: "Kargo mesajı", expression: 'if kargo = 0 then "Kargo bedava." else "Kargo bedava için " + string(decimal(750 - araToplam, 2)) + " ₺ daha ekleyin."' },
+    vergiGerekli: { description: "Vergi numarası gerekli", expression: "kurumsal = true" },
   },
   rules: {
     kuponUygula: {
@@ -202,7 +202,7 @@ export function summarizeAgentAnswer(answer: { value?: unknown; error?: { code: 
     const failures = (v.failures as { test: string; name: string; expected: unknown; actual: unknown }[] | undefined) ?? [];
     return `Reddedildi: ${[...problems.map((p) => `${p.path}: ${p.message}`), ...failures.map((f) => `test "${f.test}": ${f.name} ${JSON.stringify(f.expected)} olmalı, ${JSON.stringify(f.actual)} çıktı`)].join("; ")}`;
   }
-  if (v && typeof v === "object" && "requires" in v) return `${String(v.name)} = ${JSON.stringify(v.value)} (ayrıntı "Neden?" sekmesinde)`;
-  if (v && typeof v === "object" && "journal" in v) return `Çalıştı: ${(v.journal as unknown[]).length} adım (Günlük sekmesinde)`;
+  if (v && typeof v === "object" && "requires" in v) return `${String(v.name)} = ${JSON.stringify(v.value)} (nedeni: karar akışında bu karara dokunun)`;
+  if (v && typeof v === "object" && "journal" in v) return `Çalıştı: ${(v.journal as unknown[]).length} adım (karar akışında “Adım adım”)`;
   return JSON.stringify(v);
 }

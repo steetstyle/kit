@@ -1,8 +1,9 @@
 "use client";
 
-// The decision flow on web: the decision tree from what the user touches down to what changes on screen, the steps
-// beside it, and the path of the chosen step lit up. Pick a step to see its path; pick a node for its details.
-import { Badge, Button, cn, Text } from "@kit/ui";
+// The decision flow on web: the decision tree from what the user touches down to what changes on screen, beside it
+// either the decision right now (every value with its reason) or the steps people and the agent took. Picking a node
+// lights its path (where it comes from, what it affects); picking a step lights the path that step took.
+import { Badge, Button, cn, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -26,18 +27,40 @@ import {
 import * as React from "react";
 import type { ComponentState } from "../core/decision-links.ts";
 import type { MessageProcessor } from "../core/processor.ts";
-import { flowWords, rowColumns, showValue, useDecisionFlow, type FlowEdge, type FlowLink, type FlowModel, type FlowNode, type FlowStep, type FlowWords } from "../react/decision-flow.ts";
+import {
+  flowWords,
+  neighbours,
+  pathThrough,
+  rowColumns,
+  showValue,
+  summaryOf,
+  useDecisionFlow,
+  type FlowEdge,
+  type FlowLink,
+  type FlowModel,
+  type FlowNode,
+  type FlowStep,
+  type FlowWords,
+} from "../react/decision-flow.ts";
 import { ACTOR_TONE, clock, decisionWords } from "../react/decisions-model.ts";
 import { TableTrace } from "./decisions.tsx";
+
+export type DecisionFlowMode = "now" | "steps";
 
 export interface DecisionFlowProps {
   processor: MessageProcessor;
   surfaceId: string;
   locale?: string;
+  /** "now": the whole decision with today's values; "steps": what people and the agent did. Default "now". */
+  mode?: DecisionFlowMode;
+  defaultMode?: DecisionFlowMode;
+  onModeChange?: (mode: DecisionFlowMode) => void;
   className?: string;
 }
 
 const FOCUS = "outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-line-focus";
+const CARD = 168;
+const GAP = 24;
 
 const COMPONENT_ICON: Record<string, LucideIcon> = {
   Slider: SlidersHorizontalIcon,
@@ -54,41 +77,112 @@ const COMPONENT_ICON: Record<string, LucideIcon> = {
 };
 const KIND_ICON: Record<FlowNode["kind"], LucideIcon> = { component: TypeIcon, input: DatabaseIcon, decision: TableIcon, rule: ZapIcon, machine: WorkflowIcon, function: ZapIcon };
 const TONE_TEXT = { negative: "text-on-surface-negative", positive: "text-on-surface-positive", warning: "text-on-surface-warning" } as const;
+const iconOf = (n: FlowNode) => (n.component ? (COMPONENT_ICON[n.component.type] ?? TypeIcon) : KIND_ICON[n.kind]);
 
-/** The decision engine of a surface as one picture: tree, steps, and the path of the chosen step. */
-export function DecisionFlow({ processor, surfaceId, locale, className }: DecisionFlowProps) {
+interface Lit {
+  nodes: Set<string>;
+  edges: Set<string>;
+  notes: Map<string, FlowLink>;
+  /** Shown on lit cards: "● now" for a step's path, nothing for a picked node's path. */
+  marker?: string;
+}
+const NONE: Lit = { nodes: new Set(), edges: new Set(), notes: new Map() };
+
+/** The decision engine of a surface as one picture. */
+export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, defaultMode = "now", onModeChange, className }: DecisionFlowProps) {
   const loc = locale ?? processor.options.locale;
   const w = flowWords(loc);
   const { flow } = useDecisionFlow(processor, surfaceId, loc);
-  // "latest" follows new steps; picking an older one holds it until "latest" is picked again.
+  const [own, setOwn] = React.useState<DecisionFlowMode>(defaultMode);
+  const mode = controlled ?? own;
+  const setMode = (m: DecisionFlowMode) => {
+    setOwn(m);
+    onModeChange?.(m);
+  };
+  // "latest" follows new steps; picking an older one holds it until the newest is picked again.
   const [picked, setPicked] = React.useState<number | "latest">("latest");
   const [focus, setFocus] = React.useState<string>();
-  if (!flow) return <Text variant="caption">{w.emptyGraph}</Text>;
-  const steps = flow.steps;
+  const toggle = (id: string) => setFocus(id === focus ? undefined : id);
+  const steps = flow?.steps ?? [];
   const step = picked === "latest" ? steps.at(-1) : (steps.find((s) => s.id === picked) ?? steps.at(-1));
+  const lit = React.useMemo<Lit>(() => {
+    if (!flow) return NONE;
+    if (mode === "steps" && step) return { nodes: new Set(step.nodes), edges: new Set(step.edges), notes: new Map(step.chain.map((c) => [c.node, c])), marker: w.now };
+    if (focus && flow.nodes.has(focus)) return { ...pathThrough(flow, focus), notes: new Map() };
+    return NONE;
+  }, [flow, mode, step, focus, w]);
+  if (!flow) return <Text variant="caption">{w.emptyGraph}</Text>;
   const index = step ? steps.indexOf(step) : -1;
   const go = (i: number) => setPicked(i >= steps.length - 1 ? "latest" : steps[Math.max(0, i)].id);
 
   return (
     <section aria-label={w.title} className={cn("flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4", className)}>
-      <header className="flex flex-wrap items-center justify-between gap-2">
+      <header className="flex flex-wrap items-center gap-3">
         <h2 className="text-heading-sm text-on-surface">{w.title}</h2>
-        <div className="flex flex-wrap items-center gap-1.5">
-          {(["user", "agent", "app"] as const).map((a) => (
-            <Badge key={a} tone={ACTOR_TONE[a]}>
-              {w.actor[a]}
-            </Badge>
-          ))}
-          <Badge appearance="outline">{decisionWords(loc).revision(flow.revision)}</Badge>
-        </div>
+        <ToggleGroup type="single" variant="outline" size="sm" aria-label={w.modeLabel} value={mode} onValueChange={(v) => v && setMode(v as DecisionFlowMode)}>
+          <ToggleGroupItem value="now">{w.modes.now}</ToggleGroupItem>
+          <ToggleGroupItem value="steps">
+            {w.modes.steps} <span className="text-on-surface-subtle tabular-nums">{steps.length}</span>
+          </ToggleGroupItem>
+        </ToggleGroup>
+        <Badge appearance="outline" className="ml-auto">
+          {decisionWords(loc).revision(flow.revision)}
+        </Badge>
       </header>
-      {step ? <StepStory step={step} flow={flow} words={w} locale={loc} index={index} total={steps.length} onGo={go} onFocus={setFocus} /> : <Text variant="caption">{w.noSteps}</Text>}
-      <div className="flex min-w-0 flex-col items-start gap-4 xl:flex-row">
-        <FlowCanvas flow={flow} step={step} words={w} locale={loc} focus={focus} onFocus={(id) => setFocus(id === focus ? undefined : id)} />
-        <StepList steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />
+      {mode === "steps" ? (
+        step ? (
+          <StepStory step={step} flow={flow} words={w} locale={loc} index={index} total={steps.length} onGo={go} onFocus={toggle} />
+        ) : (
+          <Text variant="caption">{w.noSteps}</Text>
+        )
+      ) : null}
+      <div className="flex min-w-0 flex-col items-start gap-6 xl:flex-row">
+        <FlowCanvas flow={flow} lit={lit} words={w} locale={loc} focus={focus} onFocus={toggle} />
+        <aside className="flex w-full min-w-0 shrink-0 flex-col gap-4 xl:w-80">
+          {focus && flow.nodes.has(focus) ? <NodeDetail node={flow.nodes.get(focus)!} flow={flow} link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined} words={w} locale={loc} onFocus={setFocus} onClose={() => setFocus(undefined)} /> : null}
+          {mode === "now" ? <Summary flow={flow} words={w} locale={loc} focus={focus} onFocus={toggle} /> : <StepList steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />}
+        </aside>
       </div>
-      {focus && flow.nodes.has(focus) ? <NodeDetail node={flow.nodes.get(focus)!} flow={flow} step={step} words={w} locale={loc} onClose={() => setFocus(undefined)} /> : null}
     </section>
+  );
+}
+
+/* ── The decision right now ── */
+
+function Summary({ flow, words: w, locale, focus, onFocus }: { flow: FlowModel; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
+  const items = summaryOf(flow);
+  const groups = (["inputs", "decisions", "screen"] as const).map((k) => ({ kind: k, title: w.rows[k], nodes: items.filter((n) => n.row === k) })).filter((g) => g.nodes.length);
+  return (
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h3 className="text-label text-on-surface">{w.summary}</h3>
+        <p className="text-caption text-on-surface-subtle">{w.summaryHint}</p>
+      </div>
+      {groups.map((g) => (
+        <div key={g.kind} className="flex flex-col gap-1">
+          <span className="text-caption text-on-surface-subtle">{g.title}</span>
+          <ul aria-label={g.title} className="flex flex-col gap-1">
+            {g.nodes.map((n) => (
+              <li key={n.id}>
+                <button
+                  type="button"
+                  aria-pressed={focus === n.id}
+                  onClick={() => onFocus(n.id)}
+                  className={cn("flex w-full flex-col gap-0.5 rounded-md border px-2.5 py-2 text-left", focus === n.id ? "border-line-brand bg-brand-subtle" : "border-transparent hover:bg-overlay-hover", FOCUS)}
+                >
+                  <span className="flex items-baseline gap-2">
+                    <span className="min-w-0 flex-1 text-body-md text-on-surface">{n.title}</span>
+                    {n.component ? null : <span className="shrink-0 text-label text-on-surface tabular-nums">{showValue(n.value, locale, 28)}</span>}
+                  </span>
+                  {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
+                  {n.reason ? <span className="text-caption text-on-surface-subtle break-words">{n.reason}</span> : null}
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
   );
 }
 
@@ -141,15 +235,15 @@ function StepStory({ step, flow, words: w, locale, index, total, onGo, onFocus }
 }
 
 function ChainChip({ link, node, onFocus }: { link: FlowLink; node: FlowNode; onFocus: (id: string) => void }) {
-  const Icon = node.component ? (COMPONENT_ICON[node.component.type] ?? TypeIcon) : KIND_ICON[node.kind];
+  const Icon = iconOf(node);
   return (
     <button
       type="button"
       onClick={() => onFocus(node.id)}
-      className={cn("inline-flex max-w-72 items-center gap-1.5 rounded-sm border border-line bg-surface-1 px-2 py-1 text-caption text-on-surface hover:bg-overlay-hover", FOCUS)}
+      className={cn("inline-flex max-w-80 items-center gap-1.5 rounded-sm border border-line bg-surface-1 px-2 py-1 text-caption text-on-surface hover:bg-overlay-hover", FOCUS)}
     >
       <Icon aria-hidden className="size-icon-sm shrink-0 text-on-surface-subtle" />
-      <span className="font-medium">{node.label}</span>
+      <span className="max-w-40 shrink-0 truncate font-medium">{node.title}</span>
       {link.note ? <span className={cn("truncate text-on-surface-subtle", link.tone && TONE_TEXT[link.tone])}>{link.note}</span> : null}
     </button>
   );
@@ -163,40 +257,89 @@ interface Line {
   lit: boolean;
   dashed: boolean;
 }
+type Box = { x: number; y: number; w: number; h: number };
 
-function FlowCanvas({ flow, step, words: w, locale, focus, onFocus }: { flow: FlowModel; step?: FlowStep; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
+function FlowCanvas({ flow, lit, words: w, locale, focus, onFocus }: { flow: FlowModel; lit: Lit; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [lines, setLines] = React.useState<Line[]>([]);
   const [width, setWidth] = React.useState(0);
   // As many columns as cards fit, up to the widest row; each card goes in the column under its sources.
-  const columns = Math.max(1, Math.min(Math.max(...flow.rows.map((r) => r.nodes.length)), Math.floor((width + 20) / (176 + 20)) || 1));
-  const lit = React.useMemo(() => new Set(step?.nodes), [step]);
-  const litEdges = React.useMemo(() => new Set(step?.edges), [step]);
-  const notes = React.useMemo(() => new Map(step?.chain.map((c) => [c.node, c])), [step]);
+  const widest = Math.max(1, ...flow.rows.map((r) => r.nodes.length));
+  const columns = Math.max(1, Math.min(widest, Math.floor((width + GAP) / (CARD + GAP)) || 1));
+  const anyLit = lit.nodes.size > 0;
 
-  // Arrows are measured from the drawn cards, so they follow wrapping rows and any width.
+  // Arrows are measured from the drawn cards, so they follow any width.
   const measure = React.useCallback(() => {
     const root = box.current;
     if (!root) return;
     const origin = root.getBoundingClientRect();
     setWidth(origin.width);
-    const rect = (id: string) => {
-      // kit-allow: a CSS selector for the measured card, not a class
-      const el = root.querySelector<HTMLElement>(`[data-flow-node="${CSS.escape(id)}"]`);
-      if (!el) return undefined;
-      const r = el.getBoundingClientRect();
-      return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height };
+    const rel = (r: DOMRect): Box => ({ x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height });
+    const find = (attr: string, id: string) =>
+      // kit-allow: a CSS selector for a measured element, not a class
+      root.querySelector<HTMLElement>(`[${attr}="${CSS.escape(id)}"]`);
+    const rowBox = flow.rows.map((r) => {
+      const el = find("data-flow-row", r.id);
+      return el ? rel(el.getBoundingClientRect()) : undefined;
+    });
+    const rowOf = new Map<string, number>();
+    flow.rows.forEach((r, i) => r.nodes.forEach((n) => rowOf.set(n.id, i)));
+    // Arrows that skip rows run in the gaps between columns, so they never pass behind a card.
+    const colW = (origin.width - (columns - 1) * GAP) / columns;
+    const gutters = [-12, ...Array.from({ length: columns - 1 }, (_, k) => (k + 1) * (colW + GAP) - GAP / 2), origin.width + 12];
+    const used = new Map<number, number>();
+    const gutter = (x: number) => {
+      const g = gutters.reduce((best, c) => (Math.abs(c - x) < Math.abs(best - x) ? c : best), gutters[0]);
+      const n = used.get(g) ?? 0;
+      used.set(g, n + 1);
+      return g + ((n % 5) - 2) * 4;
     };
+    const cards = new Map<string, Box>();
+    for (const n of flow.nodes.keys()) {
+      const el = find("data-flow-node", n);
+      if (el) cards.set(n, rel(el.getBoundingClientRect()));
+    }
+    // Would a direct arrow pass behind a card in a row it skips?
+    const blocked = (from: [number, number], to: [number, number], skip: number[]) =>
+      skip.some((k) =>
+        flow.rows[k].nodes.some((n) => {
+          const c = cards.get(n.id);
+          if (!c) return false;
+          const xAt = (y: number) => from[0] + ((to[0] - from[0]) * (y - from[1])) / (to[1] - from[1] || 1);
+          const [x1, x2] = [xAt(c.y), xAt(c.y + c.h)].sort((p, q) => p - q);
+          return x2 >= c.x - 8 && x1 <= c.x + c.w + 8;
+        }),
+      );
     const next: Line[] = [];
     for (const e of flow.edges) {
-      const a = rect(e.from);
-      const b = rect(e.to);
+      const a = cards.get(e.from);
+      const b = cards.get(e.to);
       if (!a || !b) continue;
-      next.push({ id: e.id, d: path(a, b), lit: litEdges.has(e.id), dashed: e.kind === "reads" && b.y < a.y });
+      const ra = rowOf.get(e.from)!;
+      const rb = rowOf.get(e.to)!;
+      const up = rb < ra;
+      const skipped = Array.from({ length: Math.max(0, Math.abs(rb - ra) - 1) }, (_, i) => Math.min(ra, rb) + 1 + i);
+      const start: [number, number] = [a.x + a.w / 2, up ? a.y : a.y + a.h];
+      const end: [number, number] = [b.x + b.w / 2, up ? b.y + b.h : b.y];
+      let d: string;
+      if (!skipped.length || !rowBox[ra] || !rowBox[rb] || !blocked(start, end, skipped)) d = curve(a, b);
+      else {
+        const sx = a.x + a.w / 2;
+        const tx = b.x + b.w / 2;
+        // Same column: always the gap on its right (left for the last column), so arrows never box a card in.
+        const side = Math.abs(sx - tx) < 1 ? (sx + a.w / 2 + GAP / 2 < origin.width ? sx + a.w / 2 + GAP / 2 : sx - a.w / 2 - GAP / 2) : (sx + tx) / 2;
+        const g = gutter(side);
+        const A = rowBox[ra]!;
+        const B = rowBox[rb]!;
+        d = up
+          ? rounded([[sx, a.y], [sx, A.y - 34], [g, A.y - 34], [g, B.y + B.h + 12], [tx, B.y + B.h + 12], [tx, b.y + b.h + 2]])
+          : rounded([[sx, a.y + a.h], [sx, A.y + A.h + 14], [g, A.y + A.h + 14], [g, B.y - 4], [tx, B.y - 4], [tx, b.y - 2]]);
+      }
+      next.push({ id: e.id, d, lit: lit.edges.has(e.id), dashed: e.kind === "reads" && flow.nodes.get(e.to)?.kind === "rule" });
     }
     // Lit arrows last, so they are drawn on top.
     setLines(next.sort((x, y) => Number(x.lit) - Number(y.lit)));
-  }, [flow, litEdges]);
+  }, [flow, lit, columns]);
 
   React.useLayoutEffect(() => {
     measure();
@@ -205,15 +348,14 @@ function FlowCanvas({ flow, step, words: w, locale, focus, onFocus }: { flow: Fl
     const ro = new ResizeObserver(measure);
     ro.observe(root);
     return () => ro.disconnect();
-    // columns: the cards moved, so the arrows are measured again.
-  }, [measure, columns]);
+  }, [measure]);
 
   return (
     <div ref={box} role="group" aria-label={w.canvas} className="relative w-full min-w-0 flex-1">
       <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
         <defs>
           <marker id="kit-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            {/* kit-allow: SVG fills have no bg-* utility; fill-line is the same role as border-line */}
+            {/* kit-allow: SVG fills have no bg-* utility; fill-line-input is the same role as border-line-input */}
             <path d="M0,0 L8,4 L0,8 z" className="fill-line-input" />
           </marker>
           <marker id="kit-flow-arrow-lit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
@@ -227,48 +369,51 @@ function FlowCanvas({ flow, step, words: w, locale, focus, onFocus }: { flow: Fl
             d={l.d}
             fill="none"
             // kit-allow: SVG strokes have no line-* utility family; stroke-line-* are the same roles as border-line-*
-            className={l.lit ? "stroke-line-brand" : "stroke-line"}
+            className={l.lit ? "stroke-line-brand" : anyLit ? "stroke-line" : "stroke-line-input"}
             strokeWidth={l.lit ? 2 : 1}
             strokeDasharray={l.dashed ? "4 3" : undefined}
             markerEnd={`url(#${l.lit ? "kit-flow-arrow-lit" : "kit-flow-arrow"})`}
           />
         ))}
       </svg>
-      <ol className="relative flex flex-col gap-10">
-        {flow.rows.map((r) => (
-          <li key={r.id} className="flex flex-col gap-2">
-            <span className="text-caption text-on-surface-subtle">{r.title}</span>
-            <ul className="grid items-start gap-x-5 gap-y-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-              {r.nodes.map((n, i) => (
-                <li key={n.id} style={cols(r.nodes, columns)?.[i] === undefined ? undefined : { gridColumnStart: cols(r.nodes, columns)![i] + 1, gridRowStart: 1 }}>
-                  <NodeCard node={n} lit={lit.has(n.id)} link={notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} onFocus={onFocus} />
-                </li>
-              ))}
-            </ul>
-          </li>
-        ))}
+      <ol className="relative flex flex-col gap-8">
+        {flow.rows.map((r) => {
+          const at = rowColumns(
+            r.nodes.map((n) => n.x ?? 0.5),
+            columns,
+          );
+          return (
+            <li key={r.id} className="flex flex-col gap-2">
+              <span className="w-fit bg-surface-1 pr-2 text-caption text-on-surface-subtle">{r.title}</span>
+              <ul data-flow-row={r.id} className="grid items-start gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+                {r.nodes.map((n, i) => (
+                  <li key={n.id} style={at ? { gridColumnStart: at[i] + 1, gridRowStart: 1 } : undefined}>
+                    <NodeCard node={n} lit={lit.nodes.has(n.id)} marker={lit.marker} link={lit.notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} onFocus={onFocus} />
+                  </li>
+                ))}
+              </ul>
+            </li>
+          );
+        })}
       </ol>
     </div>
   );
 }
 
-const cols = (nodes: FlowNode[], columns: number) => rowColumns(nodes.map((n) => n.x ?? 0.5), columns);
-
-type Box = { x: number; y: number; w: number; h: number };
-/** Down the tree: bottom centre to top centre. In one row: side to side. Up (a guard reading a later decision): top to bottom. */
-function path(a: Box, b: Box): string {
+/** Between neighbouring rows and inside one: a smooth curve from card to card. */
+function curve(a: Box, b: Box): string {
   const ax = a.x + a.w / 2;
   const bx = b.x + b.w / 2;
   if (b.y >= a.y + a.h - 1) {
     const y1 = a.y + a.h;
     const y2 = b.y - 2;
-    const dy = Math.max(24, (y2 - y1) / 2);
+    const dy = Math.max(16, (y2 - y1) / 2);
     return `M${ax},${y1} C${ax},${y1 + dy} ${bx},${y2 - dy} ${bx},${y2}`;
   }
   if (b.y + b.h <= a.y + 1) {
     const y1 = a.y;
     const y2 = b.y + b.h + 2;
-    const dy = Math.max(24, (y1 - y2) / 2);
+    const dy = Math.max(16, (y1 - y2) / 2);
     return `M${ax},${y1} C${ax},${y1 - dy} ${bx},${y2 + dy} ${bx},${y2}`;
   }
   const right = b.x > a.x;
@@ -276,12 +421,33 @@ function path(a: Box, b: Box): string {
   const x2 = right ? b.x - 2 : b.x + b.w + 2;
   const y1 = a.y + a.h / 2;
   const y2 = b.y + b.h / 2;
-  const dx = Math.max(16, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
+  const dx = Math.max(12, Math.abs(x2 - x1) / 2) * (right ? 1 : -1);
   return `M${x1},${y1} C${x1 + dx},${y1} ${x2 - dx},${y2} ${x2},${y2}`;
 }
 
-function NodeCard({ node: n, lit, link, words: w, locale, focused, onFocus }: { node: FlowNode; lit: boolean; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; onFocus: (id: string) => void }) {
-  const Icon = n.component ? (COMPONENT_ICON[n.component.type] ?? TypeIcon) : KIND_ICON[n.kind];
+/** Straight segments with rounded corners, like a metro map. */
+function rounded(points: [number, number][], r = 8): string {
+  const pts = points.filter((p, i) => i === 0 || p[0] !== points[i - 1][0] || p[1] !== points[i - 1][1]);
+  let d = `M${pts[0][0]},${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [x0, y0] = pts[i - 1];
+    const [x1, y1] = pts[i];
+    const [x2, y2] = pts[i + 1];
+    const d1 = Math.hypot(x1 - x0, y1 - y0);
+    const d2 = Math.hypot(x2 - x1, y2 - y1);
+    const k = Math.min(r, d1 / 2, d2 / 2);
+    if (k < 0.5) {
+      d += ` L${x1},${y1}`;
+      continue;
+    }
+    d += ` L${x1 - ((x1 - x0) / d1) * k},${y1 - ((y1 - y0) / d1) * k} Q${x1},${y1} ${x1 + ((x2 - x1) / d2) * k},${y1 + ((y2 - y1) / d2) * k}`;
+  }
+  const last = pts[pts.length - 1];
+  return `${d} L${last[0]},${last[1]}`;
+}
+
+function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, onFocus }: { node: FlowNode; lit: boolean; marker?: string; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; onFocus: (id: string) => void }) {
+  const Icon = iconOf(n);
   return (
     <button
       type="button"
@@ -298,11 +464,14 @@ function NodeCard({ node: n, lit, link, words: w, locale, focused, onFocus }: { 
       <span className="flex items-center gap-1.5 text-caption text-on-surface-subtle">
         <Icon aria-hidden className="size-icon-sm shrink-0" />
         <span className="truncate">{n.component ? n.component.type : w.kind[n.kind]}</span>
-        {lit ? <span className="ml-auto shrink-0 text-on-surface-brand">● {w.now}</span> : null}
+        {lit && marker ? <span className="ml-auto shrink-0 text-on-surface-brand">● {marker}</span> : null}
       </span>
-      <span className="text-label text-on-surface">{n.label}</span>
+      <span className="flex flex-col">
+        <span className="text-label text-on-surface">{n.title}</span>
+        {n.title !== n.label && !n.component ? <code className="text-caption text-on-surface-subtle">{n.label}</code> : null}
+      </span>
       <NodeBody node={n} words={w} locale={locale} />
-      {lit && link?.note ? <span className={cn("text-caption font-medium text-on-surface", link.tone && TONE_TEXT[link.tone])}>{link.note}</span> : null}
+      {lit && link?.note ? <span className={cn("line-clamp-2 text-caption font-medium text-on-surface break-words", link.tone && TONE_TEXT[link.tone])}>{link.note}</span> : null}
     </button>
   );
 }
@@ -313,13 +482,13 @@ function NodeBody({ node: n, words: w, locale }: { node: FlowNode; words: FlowWo
     return (
       <>
         <span className="text-code text-on-surface">{showValue(n.value, locale)}</span>
-        {n.source ? <span className="text-caption text-on-surface-subtle">← {n.source}</span> : null}
+        {n.reason ? <span className="text-caption text-on-surface-subtle">{n.reason}</span> : null}
       </>
     );
   if (n.kind === "decision")
     return (
       <>
-        <span className="text-code text-on-surface">= {showValue(n.value, locale)}</span>
+        <span className="line-clamp-2 text-code text-on-surface break-words">= {showValue(n.value, locale)}</span>
         {n.table ? (
           <ol className="flex flex-col gap-0.5 border-t border-line pt-1.5">
             {n.table.rules.map((r) => {
@@ -327,16 +496,16 @@ function NodeBody({ node: n, words: w, locale }: { node: FlowNode; words: FlowWo
               return (
                 <li key={r.index} className={cn("flex gap-1.5 text-caption", hit ? "font-medium text-on-surface" : "text-on-surface-subtle")}>
                   <span aria-hidden className="w-3 shrink-0">
-                    {hit ? "✓" : r.matched ? "·" : ""}
+                    {hit ? "✓" : ""}
                   </span>
-                  <span className="min-w-0 break-words">{r.annotation ?? `${r.when.join(", ")} → ${r.then.join(", ")}`}</span>
+                  <span className="min-w-0 break-words">{r.annotation ?? (r.when.every((c) => c.trim() === "-") ? w.otherwise : `${r.when.join(", ")} → ${r.then.join(", ")}`)}</span>
                   {hit ? <span className="sr-only">{w.chosen}</span> : null}
                 </li>
               );
             })}
           </ol>
-        ) : n.expression ? (
-          <code className="line-clamp-2 text-caption text-on-surface-subtle break-all">{n.expression}</code>
+        ) : n.reason ? (
+          <span className="line-clamp-3 border-t border-line pt-1.5 text-caption text-on-surface-subtle break-words">{n.reason}</span>
         ) : null}
       </>
     );
@@ -410,7 +579,7 @@ function ComponentPreview({ state: s, words: w, locale }: { state: ComponentStat
 
 function StepList({ steps, current, words: w, locale, onPick }: { steps: FlowStep[]; current?: FlowStep; words: FlowWords; locale?: string; onPick: (s: FlowStep) => void }) {
   return (
-    <div className="flex w-full min-w-0 shrink-0 flex-col gap-2 xl:w-72">
+    <div className="flex w-full min-w-0 flex-col gap-2">
       <h3 className="text-label text-on-surface">{w.steps}</h3>
       <ol aria-label={w.stepsLabel} className="flex max-h-160 flex-col gap-1.5 overflow-y-auto">
         {[...steps].reverse().map((s) => (
@@ -419,20 +588,14 @@ function StepList({ steps, current, words: w, locale, onPick }: { steps: FlowSte
               type="button"
               aria-current={s === current ? "step" : undefined}
               onClick={() => onPick(s)}
-              className={cn(
-                "flex w-full flex-col gap-1 rounded-md border p-2 text-left",
-                s === current ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1 hover:bg-overlay-hover",
-                FOCUS,
-              )}
+              className={cn("flex w-full flex-col gap-1 rounded-md border p-2 text-left", s === current ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1 hover:bg-overlay-hover", FOCUS)}
             >
               <span className="flex items-center gap-1.5">
                 <Badge tone={ACTOR_TONE[s.actor]}>{w.actor[s.actor]}</Badge>
                 <span className="ml-auto text-caption text-on-surface-subtle tabular-nums">{clock(s.at, locale)}</span>
               </span>
               <span className={cn("text-body-md text-on-surface", s.tone && TONE_TEXT[s.tone])}>{s.title}</span>
-              {s.changes.length ? (
-                <span className="truncate text-caption text-on-surface-subtle">{s.changes.map((c) => `${c.name} ${showValue(c.to, locale, 16)}`).join(" · ")}</span>
-              ) : null}
+              {s.changes.length ? <span className="truncate text-caption text-on-surface-subtle">{s.changes.map((c) => `${c.name} ${showValue(c.to, locale, 16)}`).join(" · ")}</span> : null}
             </button>
           </li>
         ))}
@@ -443,40 +606,57 @@ function StepList({ steps, current, words: w, locale, onPick }: { steps: FlowSte
 
 /* ── Details on demand ── */
 
-function NodeDetail({ node: n, flow, step, words: w, locale, onClose }: { node: FlowNode; flow: FlowModel; step?: FlowStep; words: FlowWords; locale?: string; onClose: () => void }) {
-  const into = flow.edges.filter((e) => e.to === n.id);
-  const out = flow.edges.filter((e) => e.from === n.id);
-  const label = (id: string) => flow.nodes.get(id)?.label ?? id;
-  const sentence = (e: FlowEdge, incoming: boolean) => `${incoming ? label(e.from) : n.label} ${w.edge[e.kind]} ${incoming ? n.label : label(e.to)}${e.label ? ` (${e.label})` : ""}`;
-  const link = step?.chain.find((c) => c.node === n.id);
+function NodeDetail({ node: n, flow, link, words: w, locale, onFocus, onClose }: { node: FlowNode; flow: FlowModel; link?: FlowLink; words: FlowWords; locale?: string; onFocus: (id: string) => void; onClose: () => void }) {
+  const near = neighbours(flow, n.id);
+  const filled = n.reason && n.expression && n.reason.startsWith(n.expression);
   return (
-    <section aria-label={`${w.details}: ${n.label}`} className="flex flex-col gap-3 rounded-md border border-line bg-surface-2 p-3">
-      <div className="flex items-center gap-2">
-        <h3 className="min-w-0 flex-1 text-label text-on-surface">
-          {w.details}: {n.label}
-        </h3>
-        <Button size="icon-sm" variant="ghost" aria-label={w.close} onClick={onClose}>
+    <section aria-label={`${w.details}: ${n.title}`} className="flex flex-col gap-3 rounded-md border border-line-brand bg-surface-2 p-3">
+      <div className="flex items-start gap-2">
+        <div className="flex min-w-0 flex-1 flex-col">
+          <h3 className="text-label text-on-surface">{n.title}</h3>
+          {n.title !== n.label ? <code className="text-caption text-on-surface-subtle">{n.label}</code> : null}
+        </div>
+        <Button size="icon-sm" variant="ghost" aria-label={w.clearFocus} onClick={onClose}>
           <XIcon />
         </Button>
       </div>
-      {n.description ? <Text variant="caption">{n.description}</Text> : null}
-      {link?.note ? <span className="text-body-md text-on-surface">{link.note}</span> : null}
+      {n.description && n.description !== n.title ? <Text variant="caption">{n.description}</Text> : null}
+      {n.value !== undefined && !n.component ? <span className="text-heading-sm text-on-surface tabular-nums">{showValue(n.value, locale, 80)}</span> : null}
+      {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
+      {link?.note && link.note !== showValue(n.value, locale, 80) ? <span className="text-body-md text-on-surface">{link.note}</span> : null}
+      {n.reason ? <span className="text-body-md text-on-surface break-words">{n.reason}</span> : null}
       {n.table ? <TableTrace t={n.table} words={decisionWords(locale)} /> : null}
-      {n.expression && !n.table ? <code className="text-code text-on-surface break-all">{n.expression}</code> : null}
-      {into.length + out.length ? (
-        <ul className="flex flex-col gap-1">
-          {into.map((e) => (
-            <li key={e.id} className="text-body-md text-on-surface">
-              ← {sentence(e, true)}
-            </li>
-          ))}
-          {out.map((e) => (
-            <li key={e.id} className="text-body-md text-on-surface">
-              → {sentence(e, false)}
-            </li>
-          ))}
-        </ul>
-      ) : null}
+      {n.expression && !n.table && !filled ? <code className="text-code text-on-surface break-all">{n.expression}</code> : null}
+      <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
+      <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
+      <p className="text-caption text-on-surface-subtle">{w.pathHint}</p>
     </section>
+  );
+}
+
+function Neighbours({ title, items, onFocus }: { title: string; items: { node: FlowNode; edge: FlowEdge }[]; onFocus: (id: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-caption text-on-surface-subtle">{title}</span>
+      <ul aria-label={title} className="flex flex-wrap gap-1.5">
+        {items.map(({ node, edge }) => {
+          const Icon = iconOf(node);
+          return (
+            <li key={edge.id}>
+              <button
+                type="button"
+                onClick={() => onFocus(node.id)}
+                className={cn("inline-flex max-w-full items-center gap-1.5 rounded-sm border border-line bg-surface-1 px-2 py-1 text-caption text-on-surface hover:bg-overlay-hover", FOCUS)}
+              >
+                <Icon aria-hidden className="size-icon-sm shrink-0 text-on-surface-subtle" />
+                <span className="truncate">{node.title}</span>
+                {edge.label ? <code className="truncate text-on-surface-subtle">{edge.label}</code> : null}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }

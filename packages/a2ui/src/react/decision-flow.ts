@@ -20,8 +20,13 @@ export interface FlowNode {
   id: string;
   kind: FlowNodeKind;
   row: FlowRowKind;
+  /** The name in the graph (or a component's label). */
   label: string;
+  /** What a person calls it: the description when there is a short one, else the label. */
+  title: string;
   description?: string;
+  /** Why it has its value now, in words: the table row that matched, the sum with today's numbers. */
+  reason?: string;
   /** Where it sits across its row, 0 (left) to 1 (right): under the nodes it comes from. */
   x?: number;
   value?: unknown;
@@ -137,6 +142,17 @@ export interface FlowWords {
   hiddenNow: string;
   ranRule: string;
   emptyGraph: string;
+  modes: { now: string; steps: string };
+  modeLabel: string;
+  otherwise: string;
+  summary: string;
+  summaryHint: string;
+  row: (n: number) => string;
+  from: (what: string) => string;
+  pathHint: string;
+  clearFocus: string;
+  comesFrom: string;
+  affects: string;
 }
 
 const TR: FlowWords = {
@@ -182,6 +198,17 @@ const TR: FlowWords = {
   hiddenNow: "gizlendi",
   ranRule: "çalıştı",
   emptyGraph: "Bu yüzeyde karar grafı yok.",
+  modes: { now: "Şu anki durum", steps: "Adım adım" },
+  modeLabel: "Görünüm",
+  otherwise: "diğer durumlar",
+  summary: "Şu anki karar",
+  summaryHint: "Ekrandaki değerlerle, yukarıdan aşağı. Bir satıra dokunun: neden bu değerde ve neyi etkiliyor, ağaçta yol olarak görünür.",
+  row: (n) => `${n}. satır`,
+  from: (what) => `“${what}” alanından`,
+  pathHint: "Seçili düğümün yolu: nereden geliyor, neyi etkiliyor.",
+  clearFocus: "Seçimi kaldır",
+  comesFrom: "Nereden geliyor",
+  affects: "Neyi etkiliyor",
 };
 
 const EN: FlowWords = {
@@ -227,6 +254,17 @@ const EN: FlowWords = {
   hiddenNow: "hidden",
   ranRule: "ran",
   emptyGraph: "This surface has no decision graph.",
+  modes: { now: "Right now", steps: "Step by step" },
+  modeLabel: "View",
+  otherwise: "everything else",
+  summary: "The decision right now",
+  summaryHint: "With the values on screen, top to bottom. Pick a line: why it has its value and what it affects light up as a path in the tree.",
+  row: (n) => `row ${n}`,
+  from: (what) => `from “${what}”`,
+  pathHint: "The chosen node's path: where it comes from and what it affects.",
+  clearFocus: "Clear selection",
+  comesFrom: "Comes from",
+  affects: "Affects",
 };
 
 export const flowWords = (locale?: string): FlowWords => (locale?.toLowerCase().startsWith("tr") ? TR : EN);
@@ -235,7 +273,7 @@ export const flowWords = (locale?: string): FlowWords => (locale?.toLowerCase().
 export function showValue(v: unknown, locale?: string, max = 40): string {
   const w = flowWords(locale);
   if (v === undefined) return "—";
-  if (v === null) return w.empty;
+  if (v === null || v === "") return w.empty;
   if (typeof v === "number") return v.toLocaleString(locale, { maximumFractionDigits: 2 });
   if (typeof v === "boolean") return v ? w.yes : w.no;
   const s = typeof v === "string" ? `“${v}”` : JSON.stringify(v);
@@ -245,6 +283,82 @@ export function showValue(v: unknown, locale?: string, max = 40): string {
 const change = (from: unknown, to: unknown, locale?: string) => (from === undefined ? showValue(to, locale) : `${showValue(from, locale)} → ${showValue(to, locale)}`);
 
 /* ── Building ── */
+
+/** A description short enough to name a card ("Kupon indirimi (₺)"); longer ones stay in the details. */
+const titleOf = (label: string, description?: string) => (description && description.length <= 32 ? description : label);
+
+const NAME = /"(?:[^"\\]|\\.)*"|[A-Za-zÇĞİÖŞÜçğıöşü_][\wÇĞİÖŞÜçğıöşü]*/g;
+/** An expression with today's values in place of its names: "tutar - indirim" → "420 - 0". */
+export function withValues(expression: string, values: Record<string, unknown>, locale?: string): string {
+  // true and false stay as written, so "kurumsal = true" reads "true = true", not "evet = true".
+  return expression.replace(NAME, (m) => (m.startsWith('"') || !Object.hasOwn(values, m) ? m : typeof values[m] === "boolean" ? String(values[m]) : showValue(values[m], locale, 24)));
+}
+
+function addReasons(nodes: Map<string, FlowNode>, edges: FlowEdge[], values: Record<string, unknown>, w: FlowWords, locale?: string) {
+  const cut = (s: string, max = 110) => (s.length > max ? `${s.slice(0, max - 1)}…` : s);
+  for (const n of nodes.values()) {
+    if (n.kind === "input") {
+      const by = edges.filter((e) => e.to === n.id && e.kind === "writes").map((e) => nodes.get(e.from)!.title);
+      const set = edges.filter((e) => e.to === n.id && e.kind === "sets").map((e) => nodes.get(e.from)!.title);
+      n.reason = [...by.map(w.from), ...set.map((r) => `${w.kind.rule}: ${r}`)].join(" · ") || (n.source ? `← ${n.source}` : undefined);
+    } else if (n.kind === "decision" && n.table) {
+      const t = n.table;
+      const seen = t.inputs.map((i) => `${i.label ?? i.expression} ${showValue(i.value, locale, 20)}`).join(", ");
+      const hit = t.hits.map((h) => {
+        const r = t.rules.find((x) => x.index === h);
+        const note = r?.annotation ?? (r?.when.every((c) => c.trim() === "-") ? w.otherwise : undefined);
+        return `${w.row(h + 1)}${note ? `: ${note}` : ""}`;
+      });
+      n.reason = cut(`${seen} → ${hit.length ? hit.join("; ") : t.usedDefault ? w.usedDefault : w.noMatch}`);
+    } else if (n.kind === "decision" && n.expression) {
+      const filled = withValues(n.expression, values, locale);
+      n.reason = cut(filled === n.expression ? filled : `${n.expression} → ${filled}`);
+    } else if (n.kind === "rule" && n.on?.length) n.reason = `${w.onEvent}: ${n.on.join(", ")}`;
+  }
+}
+
+/**
+ * Everything a node depends on and everything it affects: the path to light up when a person picks it. Guards
+ * (a rule reading a decision) are left out, or a rule that writes an input would light the whole tree.
+ */
+export function pathThrough(flow: FlowModel, id: string): { nodes: Set<string>; edges: Set<string> } {
+  const usable = flow.edges.filter((e) => !(e.kind === "reads" && flow.nodes.get(e.to)?.kind === "rule"));
+  const walk = (start: string, dir: "up" | "down") => {
+    const seen = new Set([start]);
+    const todo = [start];
+    while (todo.length) {
+      const at = todo.pop()!;
+      for (const e of usable) {
+        const n = dir === "up" ? (e.to === at ? e.from : undefined) : e.from === at ? e.to : undefined;
+        if (n && !seen.has(n)) {
+          seen.add(n);
+          todo.push(n);
+        }
+      }
+    }
+    return seen;
+  };
+  const before = walk(id, "up");
+  const after = walk(id, "down");
+  const nodes = new Set([...before, ...after]);
+  const edges = new Set(usable.filter((e) => (before.has(e.from) && before.has(e.to)) || (after.has(e.from) && after.has(e.to))).map((e) => e.id));
+  return { nodes, edges };
+}
+
+/** A node's neighbours in words, for its details: where it comes from and what it affects. */
+export function neighbours(flow: FlowModel, id: string): { from: { node: FlowNode; edge: FlowEdge }[]; to: { node: FlowNode; edge: FlowEdge }[] } {
+  const pick = (e: FlowEdge, other: string) => ({ node: flow.nodes.get(other)!, edge: e });
+  return {
+    from: flow.edges.filter((e) => e.to === id && flow.nodes.has(e.from)).map((e) => pick(e, e.from)),
+    to: flow.edges.filter((e) => e.from === id && flow.nodes.has(e.to)).map((e) => pick(e, e.to)),
+  };
+}
+
+/** The decision right now, top to bottom: what was entered, what was decided and why, what the screen shows. */
+export function summaryOf(flow: FlowModel): FlowNode[] {
+  return flow.rows.filter((r) => r.kind === "inputs" || r.kind === "decisions" || r.kind === "screen").flatMap((r) => r.nodes);
+}
+
 
 const sourceMatches = (path: string, source: string) => path === source || source.startsWith(`${path}/`) || path.startsWith(`${source}/`);
 const arr = <T,>(v: T | T[] | undefined): T[] => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
@@ -294,17 +408,20 @@ export function buildFlow({ view, journal, modules, links, states, explain, loca
   const nodes = new Map<string, FlowNode>();
   const add = (n: FlowNode) => nodes.set(n.id, n);
   for (const l of [...touch, ...screen])
-    add({ id: cid(l.id), kind: "component", row: touch.includes(l) ? "touch" : "screen", label: l.label, component: { type: l.component, state: states.get(l.id) ?? { kind: "text", text: "" }, link: l } });
+    add({ id: cid(l.id), kind: "component", row: touch.includes(l) ? "touch" : "screen", label: l.label, title: l.label, component: { type: l.component, state: states.get(l.id) ?? { kind: "text", text: "" }, link: l } });
   const layer = new Map(view.nodes.map((n) => [n.id, n.layer]));
   for (const n of view.nodes) {
     const value = view.values[n.id];
-    if (n.kind === "input") add({ id: n.id, kind: "input", row: "inputs", label: n.label, value, source: inputs[n.id]?.source, description: inputs[n.id]?.description ?? n.description });
+    if (n.kind === "input") add({ id: n.id, kind: "input", row: "inputs", label: n.label, title: titleOf(n.label, inputs[n.id]?.description ?? n.description), value, source: inputs[n.id]?.source, description: inputs[n.id]?.description ?? n.description });
     else if (n.kind === "decision") {
       const table = explain(n.id);
-      add({ id: n.id, kind: "decision", row: "decisions", label: n.label, value, description: decisions[n.id]?.description ?? n.description, ...(table ? { table } : { expression: decisions[n.id]?.expression ?? n.detail }) });
-    } else if (n.kind === "rule") add({ id: n.id, kind: "rule", row: isReaction(rules[n.id]?.on ?? []) ? "app" : "rules", label: n.label, description: rules[n.id]?.description ?? n.description, on: rules[n.id]?.on, does: rules[n.id]?.does });
-    else if (n.kind === "machine") add({ id: n.id, kind: "machine", row: "rules", label: n.label, value, description: n.description, expression: n.detail });
-    else if (n.kind === "function") add({ id: n.id, kind: "function", row: "app", label: `${n.label.replace(/^fn:/, "").replace(/\(\)$/, "")}()` });
+      add({ id: n.id, kind: "decision", row: "decisions", label: n.label, title: titleOf(n.label, decisions[n.id]?.description ?? n.description), value, description: decisions[n.id]?.description ?? n.description, ...(table ? { table } : { expression: decisions[n.id]?.expression ?? n.detail }) });
+    } else if (n.kind === "rule") add({ id: n.id, kind: "rule", row: isReaction(rules[n.id]?.on ?? []) ? "app" : "rules", label: n.label, title: titleOf(n.label, rules[n.id]?.description ?? n.description), description: rules[n.id]?.description ?? n.description, on: rules[n.id]?.on, does: rules[n.id]?.does });
+    else if (n.kind === "machine") add({ id: n.id, kind: "machine", row: "rules", label: n.label, title: titleOf(n.label, n.description), value, description: n.description, expression: n.detail });
+    else if (n.kind === "function") {
+      const label = `${n.label.replace(/^fn:/, "").replace(/\(\)$/, "")}()`;
+      add({ id: n.id, kind: "function", row: "app", label, title: label });
+    }
   }
 
   const edges: FlowEdge[] = [];
@@ -344,7 +461,14 @@ export function buildFlow({ view, journal, modules, links, states, explain, loca
   // Reactions first, then the functions they call.
   row("app", w.rows.app, byRow("app").sort((a, b) => Number(a.kind === "function") - Number(b.kind === "function") || a.label.localeCompare(b.label)));
 
+  // A component with no label of its own ("Text · kargoMesaji") is named after what it shows.
+  for (const l of screen) {
+    const n = nodes.get(cid(l.id));
+    const decided = l.decides.length === 1 ? nodes.get(l.decides[0]) : undefined;
+    if (n && decided && l.label === `${l.component} · ${l.decides[0]}`) n.title = decided.title;
+  }
   orderRows(rows, edges);
+  addReasons(nodes, edges, view.values, w, locale);
   return { revision: view.revision, rows, nodes, edges, steps: buildSteps(journal, nodes, edges, touch, screen, w, locale) };
 }
 

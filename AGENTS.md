@@ -10,13 +10,14 @@ Kit UI is a design-system starter: one token file drives shadcn-style components
 | `packages/ui` | Web components: React 19, Radix (`radix-ui`), Tailwind v4, cva. Registry build → `registry/` |
 | `packages/ui-native` | Native components: NativeWind v4, `@rn-primitives/*`, the same names and props as `packages/ui` |
 | `packages/a2ui` | A2UI (Agent to UI) renderer: protocol core (`/core`), Kit catalog for web (`/web`) and native (`/native`). See `docs/a2ui.md` |
+| `packages/decisions` | Decision engine without a framework: DMN decision tables and FEEL in a dependency graph, event rules, state machines, async calls, revisions and a journal. A2UI uses it; agents manage it. See `docs/decisions.md` |
 | `packages/examples` | Example screens shared by every app and Storybook (`/web`, `/native`), including the reference-style `AssistantApp` |
 | `packages/tsconfig` | Shared TypeScript configs |
 | `apps/next`, `apps/vite` | Web demo apps (Next.js App Router, Vite SPA) |
 | `apps/expo` | Native demo app (Expo Router; also runs on web through react-native-web) |
 | `apps/storybook` | Web Storybook; every story is a test (render, play, axe) |
 | `scripts/` | Registry build, web/native parity test |
-| `docs/` | Architecture, theming, adding a component |
+| `docs/` | Architecture, theming, adding a component, A2UI, decisions |
 
 ## Token model (details: `docs/architecture.md`)
 

@@ -323,50 +323,63 @@ export const Decisions: StoryObj = {
   play: async ({ canvasElement }) => {
     const canvas = within(canvasElement);
     const page = within(document.body);
-    const total = () => canvas.getByText("Ödenecek").nextElementSibling;
+    const form = within(canvas.getByRole("region", { name: "Ödeme" }));
+    const total = () => form.getByText("Ödenecek").nextElementSibling;
     // 420 ₺, Ankara, no coupon: 420 + 59,90 shipping.
     await expect(total()).toHaveTextContent("₺479,90");
-    await expect(canvas.getByText("Kargo bedava için 330 ₺ daha ekleyin.")).toBeVisible();
+    await expect(form.getByText("Kargo bedava için 330 ₺ daha ekleyin.")).toBeVisible();
     // Show follows the decision: the tax field appears only for a company invoice.
-    await expect(canvas.queryByRole("textbox", { name: "Vergi numarası" })).toBeNull();
-    await userEvent.click(canvas.getByRole("switch", { name: "Kurumsal fatura" }));
-    await expect(await canvas.findByRole("textbox", { name: "Vergi numarası" })).toBeVisible();
+    await expect(form.queryByRole("textbox", { name: "Vergi numarası" })).toBeNull();
+    await userEvent.click(form.getByRole("switch", { name: "Kurumsal fatura" }));
+    await expect(await form.findByRole("textbox", { name: "Vergi numarası" })).toBeVisible();
+
+    // The decision right now: every value with its reason, in words.
+    const flow = within(canvas.getByRole("region", { name: "Karar akışı" }));
+    await expect(flow.getByRole("radio", { name: "Şu anki durum" })).toHaveAttribute("aria-checked", "true");
+    const decisions = within(flow.getByRole("list", { name: "Kararlar" }));
+    await expect(decisions.getByRole("button", { name: /Kargo ücreti \(₺\).*59,9.*Ara toplam 420, Şehir “ank” → 3\. satır: diğer durumlar/ })).toBeVisible();
+    await expect(decisions.getByRole("button", { name: /Ödenecek \(₺\).*araToplam \+ kargo → 420 \+ 59,9/ })).toBeVisible();
+    // Picking a line lights its path and says where it comes from and what it affects.
+    await userEvent.click(decisions.getByRole("button", { name: /Ödenecek \(₺\)/ }));
+    const detail = within(flow.getByRole("region", { name: "Ayrıntı: Ödenecek (₺)" }));
+    await expect(within(detail.getByRole("list", { name: "Nereden geliyor" })).getByRole("button", { name: /Kargo ücreti/ })).toBeVisible();
+    const tree = within(flow.getByRole("group", { name: "Karar ağacı" }));
+    const card = (id: string) => canvasElement.querySelector(`[data-flow-node="${id}"]`); // kit-allow: a CSS selector, not a class
+    await expect(card("kargo")).toHaveClass(/bg-brand-subtle/);
+    await expect(card("vergiGerekli")).not.toHaveClass(/bg-brand-subtle/);
+    await expect(tree.getAllByRole("button", { pressed: true })).toHaveLength(1);
+
     // emit from a Button: the rule sets the coupon, the table picks 10 %, the app's toast runs.
-    await userEvent.type(canvas.getByRole("textbox", { name: "Kupon kodu" }), "yuzde10");
-    await userEvent.click(canvas.getByRole("button", { name: "Uygula" }));
+    await userEvent.type(form.getByRole("textbox", { name: "Kupon kodu" }), "yuzde10");
+    await userEvent.click(form.getByRole("button", { name: "Uygula" }));
     await expect(total()).toHaveTextContent("₺437,90");
     await expect(await page.findByText("Kupon uygulandı")).toBeInTheDocument();
-    // The journal says who did what.
-    await userEvent.click(canvas.getByRole("tab", { name: "Günlük" }));
-    const log = canvas.getByRole("log", { name: "Karar motoru günlüğü" });
-    await expect(within(log).getByText("Kural çalıştı: kuponUygula")).toBeVisible();
-    await expect(within(log).getByText('kupon: "" → "YUZDE10"')).toBeVisible();
+
+    // Step by step: who did it and the path it took, from the button to the toast.
+    await userEvent.click(flow.getByRole("radio", { name: /Adım adım/ }));
+    const path = within(flow.getByRole("list", { name: "Yol" }));
+    await expect(path.getByText("Kullanıcı kupon girince")).toBeVisible();
+    await expect(path.getByText("boş → “YUZDE10”")).toBeVisible();
+    await expect(path.getByText("479,9 → 437,9")).toBeVisible();
+    await expect(path.getByText("showToast()")).toBeVisible();
+    await expect(card("indirim")).toHaveClass(/bg-brand-subtle/);
+
     // The agent changes the graph: accepted, rejected (typo, failing test) and a stale revision.
     await userEvent.click(canvas.getByRole("button", { name: "Kış kampanyası ekle" }));
     await expect(canvas.getByText("Kabul edildi → revizyon 2")).toBeVisible();
-    await expect(within(log).getByText(/Grafı değiştirdi \(revizyon 2\): ~ indirim/)).toBeVisible();
+    await expect(flow.getByText(/grafı değiştirdi → revizyon 2/, { selector: "span.text-label" })).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Hatalı ifade gönder" }));
     await expect(canvas.getByText(/Reddedildi: .*Unknown name "kargoo"/)).toBeVisible();
+    await expect(flow.getAllByText(/Unknown name "kargoo"/).length).toBeGreaterThan(0);
     await userEvent.click(canvas.getByRole("button", { name: "Testi bozan değişiklik" }));
     await expect(canvas.getByText(/test "hoş geldin kuponu": odenecek 309.9 olmalı, 319.9 çıktı/)).toBeVisible();
     await userEvent.click(canvas.getByRole("button", { name: "Eski revizyonla yaz" }));
     await expect(canvas.getByText(/Çakışma: graf şu an revizyon 2/)).toBeVisible();
     await expect(total()).toHaveTextContent("₺437,90");
-    // Only the agent's lines.
-    await userEvent.click(within(canvas.getByRole("tabpanel")).getByRole("button", { name: "Ajan" }));
-    await expect(within(log).queryByText("Kural çalıştı: kuponUygula")).toBeNull();
-    await expect(within(log).getAllByText(/Değişiklik reddedildi/)).toHaveLength(3);
-    // The graph: every part, with what took part in the last run marked in words.
-    await userEvent.click(canvas.getByRole("tab", { name: "Graf" }));
-    const graph = canvas.getByRole("group", { name: "Karar grafı" });
-    for (const name of ["tutar", "indirim", "odenecek", "kuponUygula", "showToast()"]) await expect(within(graph).getAllByText(name)[0]).toBeVisible();
-    // Why: the decision tree down to the inputs, with the chosen table row.
-    await userEvent.click(within(graph).getByRole("button", { name: "Neden: odenecek" }));
-    await expect(canvas.getByRole("tab", { name: "Neden?" })).toHaveAttribute("aria-selected", "true");
-    const why = within(canvas.getByRole("tabpanel"));
-    await expect(why.getByText("araToplam + kargo")).toBeVisible();
-    await expect(why.getByText("100 ₺ üstüne %10", { exact: false })).toBeVisible();
-    await expect(why.getAllByText(/✓ seçildi/).length).toBeGreaterThan(0);
+    // Earlier steps stay one click away.
+    const steps = within(flow.getByRole("list", { name: "Karar motorunda olan adımlar" }));
+    await userEvent.click(steps.getByRole("button", { name: /“Uygula” düğmesine bastı/ }));
+    await expect(within(flow.getByRole("list", { name: "Yol" })).getByText("showToast()")).toBeVisible();
   },
 };
 

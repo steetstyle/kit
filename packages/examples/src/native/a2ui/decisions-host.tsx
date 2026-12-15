@@ -1,5 +1,5 @@
 // The "Decisions" case on native: the checkout surface, the demo agent's steps, and the inspector (graph, journal, why).
-import { A2uiSurface, DecisionFlow, MessageProcessor, useA2ui, useSurfaceDecisions } from "@kit/a2ui/native";
+import { A2uiSurface, DecisionFlow, MessageProcessor, type DecisionFlowMode, useA2ui, useSurfaceDecisions } from "@kit/a2ui/native";
 import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle, Text } from "@kit/ui-native";
 import * as React from "react";
 import { View } from "react-native";
@@ -24,10 +24,13 @@ export function A2uiDecisionsDemo() {
   React.useEffect(() => connect(processor), [processor, connect]);
   const engine = useSurfaceDecisions(processor, DECISIONS_SURFACE);
   const [last, setLast] = React.useState<{ label: string; note: string; text: string }>();
+  // The agent's steps are easiest to follow step by step; the tree starts with the decision as it is now.
+  const [mode, setMode] = React.useState<DecisionFlowMode>("now");
 
   const run = (step: (typeof DECISION_AGENT_STEPS)[number]) => {
     const message = decisionAgentMessage(step, engine?.revision ?? 0);
     processor.process(message);
+    setMode("steps");
     const id = (message.callRendererFunction as { functionCallId: string }).functionCallId;
     setLast({ label: step.label, note: step.note, text: summarizeAgentAnswer(answers.current.get(id) ?? { error: { code: "NO_ANSWER", message: "Yanıt gelmedi." } }) });
   };
@@ -61,7 +64,7 @@ export function A2uiDecisionsDemo() {
           </View>
         </CardContent>
       </Card>
-      <DecisionFlow processor={processor} surfaceId={DECISIONS_SURFACE} locale="tr-TR" />
+      <DecisionFlow processor={processor} surfaceId={DECISIONS_SURFACE} locale="tr-TR" mode={mode} onModeChange={setMode} />
     </View>
   );
 }

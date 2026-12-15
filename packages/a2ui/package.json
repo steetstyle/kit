@@ -15,7 +15,7 @@
     "typecheck": "tsc --noEmit -p tsconfig.json && tsc --noEmit -p tsconfig.native.json",
     "variants": "node scripts/kit-variants.mjs",
     "lint:tokens": "kit-check src/react src/web src/native",
-    "test": "node --test src/core/*.test.ts"
+    "test": "node --test src/core/*.test.ts src/react/*.test.ts"
   },
   "dependencies": {
     "@kit/decisions": "workspace:*"

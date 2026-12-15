@@ -1,7 +1,7 @@
 // The decision flow on native: the same model as web, laid out for a phone. The chosen step's path reads top to
 // bottom with arrows between its links; under it the tree in the same rows as web, the step's nodes lit; steps
 // scroll sideways. Tap a link or a node for its details.
-import { Badge, Button, Icon, Text } from "@kit/ui-native";
+import { Badge, Button, Icon, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui-native";
 import { cn } from "@kit/ui-native/lib/utils";
 import {
   ChevronLeftIcon,
@@ -27,16 +27,29 @@ import * as React from "react";
 import { Pressable, ScrollView, View } from "react-native";
 import type { ComponentState } from "../core/decision-links.ts";
 import type { MessageProcessor } from "../core/processor.ts";
-import { flowWords, showValue, useDecisionFlow, type FlowEdge, type FlowLink, type FlowModel, type FlowNode, type FlowStep, type FlowWords } from "../react/decision-flow.ts";
+import { flowWords, neighbours, pathThrough, showValue, summaryOf, useDecisionFlow, type FlowEdge, type FlowLink, type FlowModel, type FlowNode, type FlowStep, type FlowWords } from "../react/decision-flow.ts";
 import { ACTOR_TONE, clock, decisionWords } from "../react/decisions-model.ts";
 import { TableTrace } from "./decisions.tsx";
+
+export type DecisionFlowMode = "now" | "steps";
 
 export interface DecisionFlowProps {
   processor: MessageProcessor;
   surfaceId: string;
   locale?: string;
+  /** "now": the whole decision with today's values; "steps": what people and the agent did. Default "now". */
+  mode?: DecisionFlowMode;
+  defaultMode?: DecisionFlowMode;
+  onModeChange?: (mode: DecisionFlowMode) => void;
   className?: string;
 }
+
+interface Lit {
+  nodes: Set<string>;
+  notes: Map<string, FlowLink>;
+  marker?: string;
+}
+const NONE: Lit = { nodes: new Set(), notes: new Map() };
 
 const COMPONENT_ICON: Record<string, LucideIcon> = {
   Slider: SlidersHorizontalIcon,
@@ -55,18 +68,36 @@ const KIND_ICON: Record<FlowNode["kind"], LucideIcon> = { component: TypeIcon, i
 const TONE_TEXT = { negative: "text-on-surface-negative", positive: "text-on-surface-positive", warning: "text-on-surface-warning" } as const;
 const iconOf = (n: FlowNode) => (n.component ? (COMPONENT_ICON[n.component.type] ?? TypeIcon) : KIND_ICON[n.kind]);
 
-export function DecisionFlow({ processor, surfaceId, locale, className }: DecisionFlowProps) {
+export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, defaultMode = "now", onModeChange, className }: DecisionFlowProps) {
   const loc = locale ?? processor.options.locale;
   const w = flowWords(loc);
   const { flow } = useDecisionFlow(processor, surfaceId, loc);
+  const [own, setOwn] = React.useState<DecisionFlowMode>(defaultMode);
+  const mode = controlled ?? own;
+  const setMode = (m: DecisionFlowMode) => {
+    setOwn(m);
+    onModeChange?.(m);
+  };
   const [picked, setPicked] = React.useState<number | "latest">("latest");
   const [focus, setFocus] = React.useState<string>();
-  if (!flow) return <Text variant="caption">{w.emptyGraph}</Text>;
-  const steps = flow.steps;
+  const toggle = (id: string) => setFocus(id === focus ? undefined : id);
+  const steps = flow?.steps ?? [];
   const step = picked === "latest" ? steps.at(-1) : (steps.find((s) => s.id === picked) ?? steps.at(-1));
+  const lit = React.useMemo<Lit>(() => {
+    if (!flow) return NONE;
+    if (mode === "steps" && step) return { nodes: new Set(step.nodes), notes: new Map(step.chain.map((c) => [c.node, c])), marker: w.now };
+    if (focus && flow.nodes.has(focus)) return { nodes: pathThrough(flow, focus).nodes, notes: new Map() };
+    return NONE;
+  }, [flow, mode, step, focus, w]);
+  if (!flow) return <Text variant="caption">{w.emptyGraph}</Text>;
   const index = step ? steps.indexOf(step) : -1;
   const go = (i: number) => setPicked(i >= steps.length - 1 ? "latest" : steps[Math.max(0, i)].id);
-  const toggle = (id: string) => setFocus(id === focus ? undefined : id);
+  // On a phone the details open right under the line that was tapped, not somewhere off screen.
+  const inSummary = !!focus && summaryOf(flow).some((n) => n.id === focus);
+  const detail =
+    focus && flow.nodes.has(focus) ? (
+      <NodeDetail node={flow.nodes.get(focus)!} flow={flow} link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined} words={w} locale={loc} onFocus={setFocus} onClose={() => setFocus(undefined)} />
+    ) : null;
 
   return (
     <View aria-label={w.title} className={cn("min-w-0 gap-4 rounded-lg border border-line bg-surface-1 p-4", className)}>
@@ -76,10 +107,67 @@ export function DecisionFlow({ processor, surfaceId, locale, className }: Decisi
           <Text>{decisionWords(loc).revision(flow.revision)}</Text>
         </Badge>
       </View>
-      {step ? <StepStory step={step} flow={flow} words={w} locale={loc} index={index} total={steps.length} onGo={go} onFocus={toggle} /> : <Text variant="caption">{w.noSteps}</Text>}
-      <StepStrip steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />
-      {focus && flow.nodes.has(focus) ? <NodeDetail node={flow.nodes.get(focus)!} flow={flow} step={step} words={w} locale={loc} onClose={() => setFocus(undefined)} /> : null}
-      <Tree flow={flow} step={step} words={w} locale={loc} focus={focus} onFocus={toggle} />
+      <ToggleGroup type="single" variant="outline" size="sm" aria-label={w.modeLabel} value={mode} onValueChange={(v) => v && setMode(v as DecisionFlowMode)}>
+        <ToggleGroupItem value="now" aria-label={w.modes.now}>
+          <Text>{w.modes.now}</Text>
+        </ToggleGroupItem>
+        <ToggleGroupItem value="steps" aria-label={`${w.modes.steps} (${steps.length})`}>
+          <Text>
+            {w.modes.steps} {steps.length}
+          </Text>
+        </ToggleGroupItem>
+      </ToggleGroup>
+      {mode === "steps" ? (
+        <>
+          {step ? <StepStory step={step} flow={flow} words={w} locale={loc} index={index} total={steps.length} onGo={go} onFocus={toggle} /> : <Text variant="caption">{w.noSteps}</Text>}
+          <StepStrip steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />
+        </>
+      ) : (
+        <Summary flow={flow} words={w} locale={loc} focus={focus} onFocus={toggle} detail={detail} />
+      )}
+      {detail && !(mode === "now" && inSummary) ? detail : null}
+      <Tree flow={flow} lit={lit} words={w} locale={loc} focus={focus} onFocus={toggle} />
+    </View>
+  );
+}
+
+function Summary({ flow, words: w, locale, focus, onFocus, detail }: { flow: FlowModel; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void; detail: React.ReactNode }) {
+  const items = summaryOf(flow);
+  const groups = (["inputs", "decisions", "screen"] as const).map((k) => ({ kind: k, title: w.rows[k], nodes: items.filter((n) => n.row === k) })).filter((g) => g.nodes.length);
+  return (
+    <View className="gap-3">
+      <View className="gap-1">
+        <Text variant="label">{w.summary}</Text>
+        <Text variant="caption">{w.summaryHint}</Text>
+      </View>
+      {groups.map((g) => (
+        <View key={g.kind} aria-label={g.title} className="gap-1">
+          <Text variant="caption">{g.title}</Text>
+          {g.nodes.map((n) => (
+            <React.Fragment key={n.id}>
+              <Pressable
+                role="button"
+                aria-selected={focus === n.id}
+                accessibilityLabel={`${n.title}${n.component ? "" : `: ${showValue(n.value, locale, 40)}`}${n.reason ? `. ${n.reason}` : ""}`}
+                onPress={() => onFocus(n.id)}
+                className={cn("gap-0.5 rounded-md border px-2.5 py-2", focus === n.id ? "border-line-brand bg-brand-subtle" : "border-line active:bg-overlay-pressed")}
+              >
+                <View className="flex-row items-baseline gap-2">
+                  <Text className="flex-1 text-body-md text-on-surface">{n.title}</Text>
+                  {n.component ? null : (
+                    <Text numberOfLines={1} className="max-w-40 text-label text-on-surface tabular-nums">
+                      {showValue(n.value, locale, 28)}
+                    </Text>
+                  )}
+                </View>
+                {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
+                {n.reason ? <Text variant="caption">{n.reason}</Text> : null}
+              </Pressable>
+              {focus === n.id ? detail : null}
+            </React.Fragment>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -132,9 +220,9 @@ function StepStory({ step, flow, words: w, locale, index, total, onGo, onFocus }
 
 function ChainRow({ link, node, onFocus }: { link: FlowLink; node: FlowNode; onFocus: (id: string) => void }) {
   return (
-    <Pressable role="button" accessibilityLabel={`${node.label}${link.note ? `: ${link.note}` : ""}`} onPress={() => onFocus(node.id)} className="min-h-control-sm flex-row items-center gap-2 rounded-sm border border-line bg-surface-1 px-2 py-1.5 active:bg-overlay-pressed">
+    <Pressable role="button" accessibilityLabel={`${node.title}${link.note ? `: ${link.note}` : ""}`} onPress={() => onFocus(node.id)} className="min-h-control-sm flex-row items-center gap-2 rounded-sm border border-line bg-surface-1 px-2 py-1.5 active:bg-overlay-pressed">
       <Icon as={iconOf(node)} className="size-icon-sm text-on-surface-subtle" />
-      <Text className="text-caption font-medium text-on-surface">{node.label}</Text>
+      <Text className="text-caption font-medium text-on-surface">{node.title}</Text>
       {link.note ? (
         <Text numberOfLines={2} className={cn("flex-1 text-caption text-on-surface-subtle", link.tone && TONE_TEXT[link.tone])}>
           {link.note}
@@ -175,9 +263,7 @@ function StepStrip({ steps, current, words: w, locale, onPick }: { steps: FlowSt
   );
 }
 
-function Tree({ flow, step, words: w, locale, focus, onFocus }: { flow: FlowModel; step?: FlowStep; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
-  const lit = new Set(step?.nodes);
-  const notes = new Map(step?.chain.map((c) => [c.node, c]));
+function Tree({ flow, lit, words: w, locale, focus, onFocus }: { flow: FlowModel; lit: Lit; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
   return (
     <View aria-label={w.canvas} className="gap-4">
       <Text variant="label">{w.canvas}</Text>
@@ -191,7 +277,7 @@ function Tree({ flow, step, words: w, locale, focus, onFocus }: { flow: FlowMode
           <Text variant="caption">{r.title}</Text>
           <View className="flex-row flex-wrap gap-2">
             {r.nodes.map((n) => (
-              <NodeCard key={n.id} node={n} lit={lit.has(n.id)} link={notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} onFocus={onFocus} />
+              <NodeCard key={n.id} node={n} lit={lit.nodes.has(n.id)} marker={lit.marker} link={lit.notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} onFocus={onFocus} />
             ))}
           </View>
         </View>
@@ -200,21 +286,22 @@ function Tree({ flow, step, words: w, locale, focus, onFocus }: { flow: FlowMode
   );
 }
 
-function NodeCard({ node: n, lit, link, words: w, locale, focused, onFocus }: { node: FlowNode; lit: boolean; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; onFocus: (id: string) => void }) {
+function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, onFocus }: { node: FlowNode; lit: boolean; marker?: string; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; onFocus: (id: string) => void }) {
   return (
     <Pressable
       role="button"
       aria-selected={focused}
-      accessibilityLabel={`${n.component ? n.component.type : w.kind[n.kind]}: ${n.label}${lit && link?.note ? `, ${link.note}` : ""}`}
+      accessibilityLabel={`${n.component ? n.component.type : w.kind[n.kind]}: ${n.title}${lit && link?.note ? `, ${link.note}` : ""}`}
       onPress={() => onFocus(n.id)}
       className={cn("min-w-40 max-w-full gap-1 rounded-md border p-2", lit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1 active:bg-overlay-pressed", focused ? "border-line-focus" : null)}
     >
       <View className="flex-row items-center gap-1.5">
         <Icon as={iconOf(n)} className="size-icon-sm text-on-surface-subtle" />
         <Text variant="caption">{n.component ? n.component.type : w.kind[n.kind]}</Text>
-        {lit ? <Text className="ml-auto text-caption text-on-surface-brand">● {w.now}</Text> : null}
+        {lit && marker ? <Text className="ml-auto text-caption text-on-surface-brand">● {marker}</Text> : null}
       </View>
-      <Text variant="label">{n.label}</Text>
+      <Text variant="label">{n.title}</Text>
+      {n.title !== n.label && !n.component ? <Text variant="caption">{n.label}</Text> : null}
       <NodeBody node={n} words={w} locale={locale} />
       {lit && link?.note ? <Text className={cn("text-caption font-medium text-on-surface", link.tone && TONE_TEXT[link.tone])}>{link.note}</Text> : null}
     </Pressable>
@@ -229,7 +316,7 @@ function NodeBody({ node: n, words: w, locale }: { node: FlowNode; words: FlowWo
         <Text variant="code" className="text-on-surface">
           {showValue(n.value, locale)}
         </Text>
-        {n.source ? <Text variant="caption">← {n.source}</Text> : null}
+        {n.reason ? <Text variant="caption">{n.reason}</Text> : null}
       </>
     );
   if (n.kind === "decision")
@@ -244,11 +331,15 @@ function NodeBody({ node: n, words: w, locale }: { node: FlowNode; words: FlowWo
               return (
                 <Text key={r.index} className={cn("text-caption", hit ? "font-medium text-on-surface" : "text-on-surface-subtle")}>
                   {hit ? "✓ " : "   "}
-                  {r.annotation ?? `${r.when.join(", ")} → ${r.then.join(", ")}`}
+                  {r.annotation ?? (r.when.every((c) => c.trim() === "-") ? w.otherwise : `${r.when.join(", ")} → ${r.then.join(", ")}`)}
                 </Text>
               );
             })
-          : null}
+          : n.reason ? (
+              <Text variant="caption" numberOfLines={3}>
+                {n.reason}
+              </Text>
+            ) : null}
       </>
     );
   if (n.kind === "rule")
@@ -330,36 +421,50 @@ function ComponentPreview({ state: s, words: w, locale }: { state: ComponentStat
   }
 }
 
-function NodeDetail({ node: n, flow, step, words: w, locale, onClose }: { node: FlowNode; flow: FlowModel; step?: FlowStep; words: FlowWords; locale?: string; onClose: () => void }) {
-  const into = flow.edges.filter((e) => e.to === n.id);
-  const out = flow.edges.filter((e) => e.from === n.id);
-  const label = (id: string) => flow.nodes.get(id)?.label ?? id;
-  const sentence = (e: FlowEdge, incoming: boolean) => `${incoming ? label(e.from) : n.label} ${w.edge[e.kind]} ${incoming ? n.label : label(e.to)}${e.label ? ` (${e.label})` : ""}`;
-  const link = step?.chain.find((c) => c.node === n.id);
+function NodeDetail({ node: n, flow, link, words: w, locale, onFocus, onClose }: { node: FlowNode; flow: FlowModel; link?: FlowLink; words: FlowWords; locale?: string; onFocus: (id: string) => void; onClose: () => void }) {
+  const near = neighbours(flow, n.id);
+  const filled = n.reason && n.expression && n.reason.startsWith(n.expression);
   return (
-    <View aria-label={`${w.details}: ${n.label}`} className="gap-3 rounded-md border border-line bg-surface-2 p-3">
-      <View className="flex-row items-center gap-2">
-        <Text variant="label" className="flex-1">
-          {w.details}: {n.label}
-        </Text>
-        <Button size="icon-sm" variant="ghost" aria-label={w.close} onPress={onClose}>
+    <View aria-label={`${w.details}: ${n.title}`} className="gap-3 rounded-md border border-line-brand bg-surface-2 p-3">
+      <View className="flex-row items-start gap-2">
+        <View className="flex-1">
+          <Text variant="label">{n.title}</Text>
+          {n.title !== n.label ? <Text variant="caption">{n.label}</Text> : null}
+        </View>
+        <Button size="icon-sm" variant="ghost" aria-label={w.clearFocus} onPress={onClose}>
           <Icon as={XIcon} />
         </Button>
       </View>
-      {n.description ? <Text variant="caption">{n.description}</Text> : null}
-      {link?.note ? <Text>{link.note}</Text> : null}
+      {n.description && n.description !== n.title ? <Text variant="caption">{n.description}</Text> : null}
+      {n.value !== undefined && !n.component ? <Text variant="h3">{showValue(n.value, locale, 80)}</Text> : null}
+      {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
+      {link?.note && link.note !== showValue(n.value, locale, 80) ? <Text>{link.note}</Text> : null}
+      {n.reason ? <Text>{n.reason}</Text> : null}
       {n.table ? <TableTrace t={n.table} words={decisionWords(locale)} /> : null}
-      {n.expression && !n.table ? <Text variant="code">{n.expression}</Text> : null}
-      {into.map((e) => (
-        <Text key={e.id} className="text-body-md text-on-surface">
-          ← {sentence(e, true)}
-        </Text>
-      ))}
-      {out.map((e) => (
-        <Text key={e.id} className="text-body-md text-on-surface">
-          → {sentence(e, false)}
-        </Text>
-      ))}
+      {n.expression && !n.table && !filled ? <Text variant="code">{n.expression}</Text> : null}
+      <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
+      <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
+      <Text variant="caption">{w.pathHint}</Text>
+    </View>
+  );
+}
+
+function Neighbours({ title, items, onFocus }: { title: string; items: { node: FlowNode; edge: FlowEdge }[]; onFocus: (id: string) => void }) {
+  if (!items.length) return null;
+  return (
+    <View aria-label={title} className="gap-1">
+      <Text variant="caption">{title}</Text>
+      <View className="flex-row flex-wrap gap-1.5">
+        {items.map(({ node, edge }) => (
+          <Pressable key={edge.id} role="button" accessibilityLabel={node.title} onPress={() => onFocus(node.id)} className="max-w-full flex-row items-center gap-1.5 rounded-sm border border-line bg-surface-1 px-2 py-1 active:bg-overlay-pressed">
+            <Icon as={iconOf(node)} className="size-icon-sm text-on-surface-subtle" />
+            <Text numberOfLines={1} className="text-caption text-on-surface">
+              {node.title}
+              {edge.label ? ` · ${edge.label}` : ""}
+            </Text>
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }
