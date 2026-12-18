@@ -30,10 +30,12 @@ import type { MessageProcessor } from "../core/processor.ts";
 import type { ExplainedTable } from "@kit/decisions";
 import {
   counterfactuals,
+  counterfactualWords,
   flowWords,
   neighbours,
   onlyPath,
   pathThrough,
+  rangeWords,
   showValue,
   suggestionsFor,
   summaryOf,
@@ -549,7 +551,7 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
         </View>
       ) : null}
       {evaluate && n.kind === "decision" ? <Counterfactuals node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} onTry={onTry} /> : null}
-      {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
+      {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
       {tried ? <TrialResult tried={tried} flow={flow} words={w} locale={locale} onStop={() => onTry(tried.input, undefined)} /> : null}
       <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
       <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
@@ -617,10 +619,11 @@ function Counterfactuals({ node, flow, evaluate, words: w, locale, onTry }: { no
     <View aria-label={w.otherwiseIf} className="gap-1">
       <Text variant="caption">{w.otherwiseIf}</Text>
       {list.map((c) => {
-        const label = `${w.ifWere(flow.nodes.get(c.input)?.title ?? c.input, showValue(c.value, locale, 24))} → ${showValue(c.to, locale, 40)}`;
+        const said = counterfactualWords(flow, c, w, locale);
         return (
-          <Pressable key={c.input} role="button" accessibilityLabel={label} onPress={() => onTry(c.input, c.value)} className="rounded-sm border border-line bg-surface-1 px-2 py-1.5 active:bg-overlay-pressed">
-            <Text className="text-caption text-on-surface">{label}</Text>
+          <Pressable key={c.input} role="button" accessibilityLabel={said.via ? `${said.sentence}. ${said.via}` : said.sentence} onPress={() => onTry(c.input, c.value)} className="gap-0.5 rounded-sm border border-line bg-surface-1 px-2 py-1.5 active:bg-overlay-pressed">
+            <Text className="text-caption font-medium text-on-surface">{said.sentence}</Text>
+            {said.via ? <Text variant="caption">{said.via}</Text> : null}
           </Pressable>
         );
       })}
@@ -628,9 +631,10 @@ function Counterfactuals({ node, flow, evaluate, words: w, locale, onTry }: { no
   );
 }
 
-function TryValue({ node, flow, words: w, locale, tried, onTry }: { node: FlowNode; flow: FlowModel; words: FlowWords; locale?: string; tried?: WhatIfResult; onTry: (input: string, value: unknown) => void }) {
+function TryValue({ node, flow, evaluate, words: w, locale, tried, onTry }: { node: FlowNode; flow: FlowModel; evaluate: WhatIfEvaluate; words: FlowWords; locale?: string; tried?: WhatIfResult; onTry: (input: string, value: unknown) => void }) {
   const [text, setText] = React.useState("");
-  const suggestions = React.useMemo(() => suggestionsFor(flow, node.id), [flow, node.id]);
+  const suggestions = React.useMemo(() => suggestionsFor(flow, node.id, evaluate), [flow, node.id, evaluate]);
+  const range = rangeWords(node, w, locale);
   const typed = typeof node.value === "boolean" ? undefined : typeof node.value === "number" ? (text.trim() ? Number(text.replace(",", ".")) : Number.NaN) : text;
   const valid = typed !== undefined && !(typeof typed === "number" && Number.isNaN(typed)) && typed !== "";
   return (
@@ -639,16 +643,21 @@ function TryValue({ node, flow, words: w, locale, tried, onTry }: { node: FlowNo
       <Text variant="caption">{w.whatIfHint}</Text>
       {suggestions.length ? (
         <View className="flex-row flex-wrap gap-1.5">
-          {suggestions.map((v) => {
-            const on = tried?.input === node.id && JSON.stringify(tried.value) === JSON.stringify(v);
+          {suggestions.map((s) => {
+            const on = tried?.input === node.id && JSON.stringify(tried.value) === JSON.stringify(s.value);
+            const via = s.via ? ` · ${flow.nodes.get(s.via.node)?.title ?? s.via.node} ${s.via.test}` : "";
             return (
-              <Button key={JSON.stringify(v)} size="sm" variant="outline" aria-selected={on} className={on ? "bg-selected" : undefined} onPress={() => onTry(node.id, v)}>
-                <Text>{showValue(v, locale, 24)}</Text>
+              <Button key={JSON.stringify(s.value)} size="sm" variant="outline" aria-selected={on} className={on ? "bg-selected" : undefined} onPress={() => onTry(node.id, s.value)}>
+                <Text>
+                  {showValue(s.value, locale, 24)}
+                  {via ? <Text className="text-on-surface-subtle">{via}</Text> : null}
+                </Text>
               </Button>
             );
           })}
         </View>
       ) : null}
+      {range ? <Text variant="caption">{range}</Text> : null}
       {typeof node.value === "boolean" ? null : (
         <View className="flex-row gap-1.5">
           <Input

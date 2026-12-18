@@ -352,7 +352,10 @@ export const Decisions: StoryObj = {
     // Why not the other rows, and the nearest change that would give another value.
     await userEvent.click(decisions.getByRole("button", { name: /Kargo ücreti \(₺\)/ }));
     const shipping = within(flow.getByRole("region", { name: "Ayrıntı: Kargo ücreti (₺)" }));
-    await expect(within(shipping.getByRole("list", { name: "Neden öteki satırlar değil" })).getByText("Ara toplam ≥ 750 olmalı; şu an 420")).toBeVisible();
+    await expect(within(shipping.getByRole("list", { name: "Neden öteki satırlar değil" })).getByText("Ara toplam ≥ 750 olmalı; şu an 420 (330 eksik)")).toBeVisible();
+    // The basket amount is found through the subtotal it feeds, on the slider's 50 ₺ steps.
+    const changes = within(shipping.getByRole("list", { name: "Ne değişseydi farklı olurdu" }));
+    await expect(changes.getByRole("button", { name: /Sepet tutarı \(₺\) 750 ya da üstü olsaydı → 0.*Ara toplam \(₺\) 420 → 750/ })).toBeVisible();
     await expect(within(shipping.getByRole("list", { name: "Tablonun satırları" })).getAllByRole("listitem").length).toBeGreaterThan(3);
     // What if: tried in the view only, the form keeps today's values.
     await userEvent.click(within(shipping.getByRole("list", { name: "Ne değişseydi farklı olurdu" })).getByRole("button", { name: /Teslimat şehri “ist” olsaydı → 39,9/ }));
@@ -362,6 +365,14 @@ export const Decisions: StoryObj = {
     await expect(total()).toHaveTextContent("₺479,90");
     await userEvent.click(trial.getByRole("button", { name: "Denemeyi bitir" }));
     await expect(card("kargo")).not.toHaveTextContent("olsaydı");
+    // On the amount itself: the suggestion says which test it reaches, and what the slider can take.
+    await userEvent.click(card("tutar")!);
+    const amount = within(flow.getByRole("region", { name: "Ayrıntı: Sepet tutarı (₺)" }));
+    await expect(amount.getByRole("button", { name: "750 · Ara toplam (₺) ≥ 750" })).toBeVisible();
+    await expect(amount.getByText("Alabileceği değerler: 0–1.500, adım 50")).toBeVisible();
+    await userEvent.click(amount.getByRole("button", { name: "750 · Ara toplam (₺) ≥ 750" }));
+    await expect(within(amount.getByRole("group", { name: "Sepet tutarı (₺) 750 olsaydı" })).getByText(/59,9 → 0/)).toBeVisible();
+    await expect(total()).toHaveTextContent("₺479,90");
     // An input tried with a value: the screen element it would hide is named.
     await userEvent.click(card("kurumsal")!);
     const company = within(flow.getByRole("region", { name: "Ayrıntı: Kurumsal fatura" }));

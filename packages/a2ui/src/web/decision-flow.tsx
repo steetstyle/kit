@@ -30,10 +30,12 @@ import type { ComponentState } from "../core/decision-links.ts";
 import type { MessageProcessor } from "../core/processor.ts";
 import {
   counterfactuals,
+  counterfactualWords,
   flowWords,
   neighbours,
   onlyPath,
   pathThrough,
+  rangeWords,
   suggestionsFor,
   testWords,
   whatIf,
@@ -712,7 +714,7 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
         </div>
       ) : null}
       {evaluate && n.kind === "decision" ? <Counterfactuals node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} onTry={onTry} /> : null}
-      {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
+      {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
       {tried ? <TrialResult tried={tried} flow={flow} words={w} locale={locale} onStop={() => onTry(tried.input, undefined)} /> : null}
       <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
       <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
@@ -802,22 +804,27 @@ function Counterfactuals({ node, flow, evaluate, words: w, locale, onTry }: { no
     <div className="flex flex-col gap-1">
       <span className="text-caption text-on-surface-subtle">{w.otherwiseIf}</span>
       <ul aria-label={w.otherwiseIf} className="flex flex-col gap-1">
-        {list.map((c) => (
-          <li key={c.input}>
-            <button type="button" onClick={() => onTry(c.input, c.value)} className={cn("w-full rounded-sm border border-line bg-surface-1 px-2 py-1.5 text-left text-caption text-on-surface hover:bg-overlay-hover", FOCUS)}>
-              {w.ifWere(flow.nodes.get(c.input)?.title ?? c.input, showValue(c.value, locale, 24))} → <span className="font-medium">{showValue(c.to, locale, 40)}</span>
-            </button>
-          </li>
-        ))}
+        {list.map((c) => {
+          const said = counterfactualWords(flow, c, w, locale);
+          return (
+            <li key={c.input}>
+              <button type="button" onClick={() => onTry(c.input, c.value)} className={cn("flex w-full flex-col gap-0.5 rounded-sm border border-line bg-surface-1 px-2 py-1.5 text-left hover:bg-overlay-hover", FOCUS)}>
+                <span className="text-caption font-medium text-on-surface">{said.sentence}</span>
+                {said.via ? <span className="text-caption text-on-surface-subtle break-words">{said.via}</span> : null}
+              </button>
+            </li>
+          );
+        })}
       </ul>
     </div>
   );
 }
 
 /** Try a value for an input: suggested values from the tables that test it, or one typed in. */
-function TryValue({ node, flow, words: w, locale, tried, onTry }: { node: FlowNode; flow: FlowModel; words: FlowWords; locale?: string; tried?: WhatIfResult; onTry: (input: string, value: unknown) => void }) {
+function TryValue({ node, flow, evaluate, words: w, locale, tried, onTry }: { node: FlowNode; flow: FlowModel; evaluate: WhatIfEvaluate; words: FlowWords; locale?: string; tried?: WhatIfResult; onTry: (input: string, value: unknown) => void }) {
   const [text, setText] = React.useState("");
-  const suggestions = React.useMemo(() => suggestionsFor(flow, node.id), [flow, node.id]);
+  const suggestions = React.useMemo(() => suggestionsFor(flow, node.id, evaluate), [flow, node.id, evaluate]);
+  const range = rangeWords(node, w, locale);
   const typed = typeof node.value === "boolean" ? undefined : typeof node.value === "number" ? (text.trim() ? Number(text.replace(",", ".")) : Number.NaN) : text;
   const valid = typed !== undefined && !(typeof typed === "number" && Number.isNaN(typed)) && typed !== "";
   return (
@@ -826,13 +833,15 @@ function TryValue({ node, flow, words: w, locale, tried, onTry }: { node: FlowNo
       <span className="text-caption text-on-surface-subtle">{w.whatIfHint}</span>
       {suggestions.length ? (
         <div className="flex flex-wrap gap-1.5">
-          {suggestions.map((v) => (
-            <SuggestionButton key={JSON.stringify(v)} on={tried?.input === node.id && JSON.stringify(tried.value) === JSON.stringify(v)} onClick={() => onTry(node.id, v)}>
-              {showValue(v, locale, 24)}
+          {suggestions.map((s) => (
+            <SuggestionButton key={JSON.stringify(s.value)} on={tried?.input === node.id && JSON.stringify(tried.value) === JSON.stringify(s.value)} onClick={() => onTry(node.id, s.value)}>
+              {showValue(s.value, locale, 24)}
+              {s.via ? <span className="text-on-surface-subtle">· {flow.nodes.get(s.via.node)?.title ?? s.via.node} {s.via.test}</span> : null}
             </SuggestionButton>
           ))}
         </div>
       ) : null}
+      {range ? <span className="text-caption text-on-surface-subtle">{range}</span> : null}
       {typeof node.value === "boolean" ? null : (
         <form
           className="flex gap-1.5"

@@ -105,7 +105,7 @@ export function surfaceLinks(surface: Surface): ComponentLink[] {
 
 /** How a linked component looks now, small enough to draw inside a flow node. */
 export type ComponentState =
-  | { kind: "slider"; value: number; ratio: number }
+  | { kind: "slider"; value: number; ratio: number; min: number; max: number; step: number }
   | { kind: "toggle"; on: boolean }
   | { kind: "field"; text: string }
   | { kind: "button"; text: string }
@@ -121,7 +121,9 @@ export function componentState(link: ComponentLink, surface: Surface, ctx: EvalC
       const value = Number(ev(c.value)) || 0;
       const min = Number(ev(c.min) ?? 0) || 0;
       const max = Number(ev(c.max) ?? 100) || 100;
-      return { kind: "slider", value, ratio: max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0 };
+      const steps = Number(ev(c.steps)) || 0;
+      const step = steps > 0 && max > min ? (max - min) / steps : 1;
+      return { kind: "slider", value, ratio: max > min ? Math.min(1, Math.max(0, (value - min) / (max - min))) : 0, min, max, step };
     }
     case "Switch":
     case "CheckBox":

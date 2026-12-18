@@ -5,7 +5,7 @@ import { componentState, surfaceLinks } from "../core/decision-links.ts";
 import { KIT_CATALOG_ID } from "../core/kit-catalog.ts";
 import { MessageProcessor } from "../core/processor.ts";
 import type { Component } from "../core/types.ts";
-import { buildFlow, counterfactuals, flowWords, neighbours, onlyPath, pathThrough, suggestionsFor, summaryOf, testWords, whatIf, withValues, type WhatIfEvaluate } from "./decision-flow.ts";
+import { buildFlow, counterfactualWords, counterfactuals, flowWords, neighbours, onlyPath, pathThrough, seek, suggestionsFor, summaryOf, testWords, thresholdsIn, whatIf, withValues, type WhatIfEvaluate } from "./decision-flow.ts";
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -32,6 +32,18 @@ const graph = {
       },
     },
     odenecek: { description: "Ödenecek (₺)", expression: "tutar - indirim" },
+    kargo: {
+      description: "Kargo (₺)",
+      table: {
+        hitPolicy: "FIRST",
+        inputs: [{ expression: "odenecek", label: "Ödenecek" }],
+        outputs: [{ name: "kargo" }],
+        rules: [
+          { when: [">= 750"], then: ["0"], annotation: "750 ₺ üstü ücretsiz" },
+          { when: ["-"], then: ["59.9"] },
+        ],
+      },
+    },
     vergiGerekli: { expression: "kurumsal = true" },
   },
   rules: {
@@ -107,7 +119,7 @@ test("picking a node lights where it comes from and what it affects, nothing els
   assert.ok(!pathThrough(f, "vergiGerekli").nodes.has("tutar"));
   const near = neighbours(f, "odenecek");
   assert.deepEqual(near.from.map((x) => x.node.id).sort(), ["indirim", "tutar"]);
-  assert.deepEqual(near.to.map((x) => x.node.id), ["c:total"]);
+  assert.deepEqual(near.to.map((x) => x.node.id).sort(), ["c:total", "kargo"]);
 });
 
 test("a step follows the button press down to the screen and the app", async () => {
@@ -144,8 +156,8 @@ test("what if: an input tried without touching the screen lists every decision a
   const { p, flow, evaluate } = setup();
   const f = flow();
   const w = flowWords("tr-TR");
-  assert.deepEqual(suggestionsFor(f, "kupon"), ["YUZDE10"]);
-  assert.deepEqual(suggestionsFor(f, "kurumsal"), [true]);
+  assert.deepEqual(suggestionsFor(f, "kupon").map((s) => s.value), ["YUZDE10"]);
+  assert.deepEqual(suggestionsFor(f, "kurumsal").map((s) => s.value), [true]);
   const t = whatIf(f, evaluate, "kurumsal", true, w, "tr-TR");
   assert.deepEqual(
     t.changes.map((c) => `${c.node} ${c.note}`),
@@ -175,4 +187,40 @@ test("path only keeps the rows and lines of one path", () => {
   assert.ok(!ids.includes("indirim"));
   assert.ok(only.rows.every((r) => r.nodes.length));
   assert.ok(only.edges.every((e) => keep.has(e.from) && keep.has(e.to)));
+});
+
+test("numeric tests are read from table cells and ranges, not from text", () => {
+  assert.deepEqual(thresholdsIn(">= 750"), [{ op: ">=", at: 750, test: "≥ 750" }]);
+  assert.deepEqual(thresholdsIn("[100..200)").map((t) => `${t.op}${t.at}`), [">=100", "<200"]);
+  assert.deepEqual(thresholdsIn('"ist", "izm"'), []);
+  assert.deepEqual(thresholdsIn("-"), []);
+});
+
+test("goal seek finds the nearest value an input can take that crosses a threshold", () => {
+  assert.equal(seek(420, (x) => x >= 750, { step: 1 }), 750);
+  // 0,9 × x ≥ 750 needs 833,33…: a slider in steps of 50 reaches it at 850.
+  assert.equal(seek(420, (x) => x * 0.9 >= 750, { min: 0, max: 1500, step: 50 }), 850);
+  assert.equal(seek(10, (x) => x < 3), 2);
+  assert.equal(seek(420, (x) => x > 5000, { min: 0, max: 1000, step: 1 }), undefined);
+});
+
+test("a basket amount is suggested through the subtotal it feeds, with the gap in words", () => {
+  const { p, flow, evaluate } = setup();
+  const f = flow();
+  const w = flowWords("tr-TR");
+  const tutar = f.nodes.get("tutar")!;
+  assert.deepEqual([tutar.actionable, tutar.range], [true, { min: 0, max: 1000, step: 1 }]);
+  assert.deepEqual(f.nodes.get("kargo")!.whyNot, [{ rule: "750 ₺ üstü ücretsiz", because: "Ödenecek ≥ 750 olmalı; şu an 420 (330 eksik)" }]);
+  assert.deepEqual(suggestionsFor(f, "tutar", evaluate)[0], { value: 750, via: { node: "odenecek", test: "≥ 750" } });
+  const [c] = counterfactuals(f, evaluate, "kargo");
+  assert.deepEqual(c, { input: "tutar", value: 750, to: 0, via: [{ node: "odenecek", from: 420, to: 750 }], beyond: "up" });
+  assert.deepEqual(counterfactualWords(f, c, w, "tr-TR"), { sentence: "Sepet tutarı (₺) 750 ya da üstü olsaydı → 0", via: "Ödenecek (₺) 420 → 750" });
+  // With 10 % off the amount has to cover the discount too: the search follows the graph, not the table cell.
+  p.decisions("s")!.send("kuponUygula", { kod: "yuzde10" }, { actor: "user", userActivation: true });
+  const g = flow();
+  const [d] = counterfactuals(g, evaluate, "kargo");
+  assert.equal(d.value, 834);
+  assert.equal(counterfactualWords(g, d, w, "tr-TR").via, "Kupon indirimi (₺) 42 → 83,4 · Ödenecek (₺) 378 → 750,6");
+  // A sum moves with every step, so it gets the jump a threshold makes instead of a one-lira change.
+  assert.ok(counterfactuals(g, evaluate, "odenecek").every((x) => x.input !== "tutar" || x.value === 834));
 });

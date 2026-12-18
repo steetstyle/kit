@@ -34,6 +34,10 @@ export interface FlowNode {
   value?: unknown;
   /** Input: the data path it reads. */
   source?: string;
+  /** Input: written by a component or a rule, so a person can change it (only these are offered as "what would change it"). */
+  actionable?: boolean;
+  /** Input: the values it can take, from the Slider that writes it or its `allowed` range ("[0..1500]", every 50). */
+  range?: { min?: number; max?: number; step?: number };
   /** Decision: its FEEL expression, or a table with the rows that match now. */
   expression?: string;
   table?: ExplainedTable;
@@ -160,6 +164,12 @@ export interface FlowWords {
   any: string;
   policy: (p: string) => string;
   shouldBe: (label: string, test: string, now: string) => string;
+  /** How far a number is from a threshold: "330 eksik", "30 fazla". */
+  gap: (amount: string, side: "short" | "over") => string;
+  /** A number and every one beyond it: "750 ya da üstü". */
+  orBeyond: (value: string, dir: "up" | "down") => string;
+  /** The values an input can take: "Alabileceği değerler: 0–1.500, adım 50". */
+  canTake: (min: string, max: string, step?: string) => string;
   or: string;
   and: string;
   decidedBy: (titles: string) => string;
@@ -240,6 +250,9 @@ const TR: FlowWords = {
   any: "her değer",
   policy: (p) => ({ FIRST: "ilk uyan satır kazanır", UNIQUE: "yalnız bir satır uymalı", ANY: "uyan satırlar aynı sonucu vermeli", PRIORITY: "önceliği yüksek sonuç kazanır", COLLECT: "uyan bütün satırlar toplanır", "RULE ORDER": "uyan satırlar sırayla", "OUTPUT ORDER": "uyan satırlar sonuç sırasıyla" })[p] ?? p,
   shouldBe: (label, test, now) => `${label} ${test} olmalı; şu an ${now}`,
+  gap: (amount, side) => `${amount} ${side === "short" ? "eksik" : "fazla"}`,
+  orBeyond: (value, dir) => `${value} ya da ${dir === "up" ? "üstü" : "altı"}`,
+  canTake: (min, max, step) => `Alabileceği değerler: ${min}–${max}${step ? `, adım ${step}` : ""}`,
   or: "ya da",
   and: "ve",
   decidedBy: (titles) => `${titles} kararından`,
@@ -320,6 +333,9 @@ const EN: FlowWords = {
   any: "any value",
   policy: (p) => ({ FIRST: "the first matching row wins", UNIQUE: "only one row may match", ANY: "matching rows must agree", PRIORITY: "the highest-priority result wins", COLLECT: "every matching row is collected", "RULE ORDER": "matching rows in order", "OUTPUT ORDER": "matching rows by output order" })[p] ?? p,
   shouldBe: (label, test, now) => `${label} should be ${test}; it is ${now}`,
+  gap: (amount, side) => `${amount} ${side === "short" ? "short" : "over"}`,
+  orBeyond: (value, dir) => `${value} or ${dir === "up" ? "more" : "less"}`,
+  canTake: (min, max, step) => `Can take ${min}–${max}${step ? `, in steps of ${step}` : ""}`,
   or: "or",
   and: "and",
   decidedBy: (titles) => `from ${titles}`,
@@ -417,7 +433,13 @@ function whyNotRows(t: ExplainedTable, w: FlowWords, locale?: string): { rule: s
   const out: { rule: string; because: string }[] = [];
   for (const r of t.rules) {
     if (r.matched || r.index > first) continue;
-    const failed = r.entries.flatMap((ok, i) => (ok === false ? [w.shouldBe(t.inputs[i].label ?? t.inputs[i].expression, testWords(r.when[i], w), showValue(t.inputs[i].value, locale, 24))] : []));
+    const failed = r.entries.flatMap((ok, i) => {
+      if (ok !== false) return [];
+      const now = t.inputs[i].value;
+      const gap = gapTo(r.when[i], now);
+      const said = w.shouldBe(t.inputs[i].label ?? t.inputs[i].expression, testWords(r.when[i], w), showValue(now, locale, 24));
+      return [gap ? `${said} (${w.gap(showValue(gap.amount, locale), gap.side)})` : said];
+    });
     if (failed.length) out.push({ rule: r.annotation ?? w.row(r.index + 1), because: failed.join(` ${w.and} `) });
     if (out.length === 3) break;
   }
@@ -475,14 +497,191 @@ export function whatIf(flow: FlowModel, evaluate: WhatIfEvaluate, input: string,
  * Values worth trying for an input, read from the decision tables that test it ("HOSGELDIN", 750, "ist"), plus the
  * other boolean. A person sees at once which values make a difference.
  */
-export function suggestionsFor(flow: FlowModel, input: string): unknown[] {
+/** A counterfactual as one sentence: "Sepet tutarı (₺) 750 ya da üstü olsaydı → 0", and the decisions on the way. */
+export function counterfactualWords(flow: FlowModel, c: Counterfactual, w: FlowWords, locale?: string): { sentence: string; via?: string } {
+  const title = (id: string) => flow.nodes.get(id)?.title ?? id;
+  const value = showValue(c.value, locale, 24);
+  const sentence = `${w.ifWere(title(c.input), c.beyond ? w.orBeyond(value, c.beyond) : value)} → ${showValue(c.to, locale, 40)}`;
+  const via = c.via.map((v) => `${title(v.node)} ${showValue(v.from, locale, 24)} → ${showValue(v.to, locale, 24)}`).join(" · ");
+  return via ? { sentence, via } : { sentence };
+}
+
+/** What an input can take, in words, when it has a range. */
+export function rangeWords(n: FlowNode, w: FlowWords, locale?: string): string | undefined {
+  const r = n.range;
+  if (!r || r.min === undefined || r.max === undefined) return undefined;
+  return w.canTake(showValue(r.min, locale), showValue(r.max, locale), r.step && r.step !== 1 ? showValue(r.step, locale) : undefined);
+}
+
+/* ── Thresholds, goal seeking and the nearest change ── */
+
+/** A numeric test on a name: from a table cell (">= 750", "[100..200]") or an expression ("kargo = 0"). */
+export interface Threshold {
+  op: ">=" | ">" | "<=" | "<" | "=";
+  at: number;
+  /** As a person reads it: "≥ 750". */
+  test: string;
+}
+
+const NUM = String.raw`-?\d+(?:\.\d+)?`;
+
+/** The numeric tests in one table cell. Ranges give both ends; quoted text and negations give none. */
+export function thresholdsIn(test: string): Threshold[] {
+  const out: Threshold[] = [];
+  const parts = test.match(/"(?:[^"\\]|\\.)*"|[^,]+/g)?.map((p) => p.trim()) ?? [];
+  for (const p of parts) {
+    if (!p || p === "-" || p.startsWith('"') || p.startsWith("not")) continue;
+    const cmp = new RegExp(`^(>=|<=|>|<|=)?\\s*(${NUM})$`).exec(p);
+    if (cmp) {
+      const op = (cmp[1] ?? "=") as Threshold["op"];
+      out.push({ op, at: Number(cmp[2]), test: `${op === ">=" ? "≥" : op === "<=" ? "≤" : op} ${cmp[2]}` });
+      continue;
+    }
+    // kit-allow: a FEEL range pattern, not a class
+    const range = new RegExp(`^([\\[(\\]])\\s*(${NUM})\\s*\\.\\.\\s*(${NUM})\\s*([\\])\\[])$`).exec(p);
+    if (range) {
+      // FEEL: a bracket that faces the number includes it; "(" and an outward bracket leave it out.
+      const fromIn = !"(]".includes(range[1]);
+      const toIn = !")[".includes(range[4]);
+      out.push({ op: fromIn ? ">=" : ">", at: Number(range[2]), test: `${fromIn ? "≥" : ">"} ${range[2]}` });
+      out.push({ op: toIn ? "<=" : "<", at: Number(range[3]), test: `${toIn ? "≤" : "<"} ${range[3]}` });
+    }
+  }
+  return out;
+}
+
+const passes = (v: unknown, t: Threshold) =>
+  typeof v === "number" && (t.op === ">=" ? v >= t.at : t.op === ">" ? v > t.at : t.op === "<=" ? v <= t.at : t.op === "<" ? v < t.at : v === t.at);
+
+/** How far a number is from passing a one-sided test: ">= 750" at 420 is 330 short. */
+function gapTo(test: string | undefined, now: unknown): { amount: number; side: "short" | "over" } | undefined {
+  const ts = thresholdsIn(test ?? "");
+  if (ts.length !== 1 || typeof now !== "number" || passes(now, ts[0])) return undefined;
+  const t = ts[0];
+  if (t.op === ">=" || t.op === ">") return { amount: round(t.at - now), side: "short" };
+  if (t.op === "<=" || t.op === "<") return { amount: round(now - t.at), side: "over" };
+  return undefined;
+}
+
+const round = (n: number) => Math.round(n * 1e6) / 1e6;
+const decimalsOf = (n: number) => (Number.isInteger(n) ? 0 : (String(n).split(".")[1]?.length ?? 0));
+
+/** Every numeric test on each name, from the tables that read it and the expressions that compare it. */
+function thresholdsByName(flow: FlowModel): Map<string, Threshold[]> {
+  const out = new Map<string, Threshold[]>();
+  const add = (name: string, t: Threshold) => {
+    const list = out.get(name) ?? [];
+    if (!list.some((x) => x.op === t.op && x.at === t.at)) list.push(t);
+    out.set(name, list);
+  };
+  for (const d of flow.nodes.values()) {
+    d.table?.inputs.forEach((i, k) => {
+      const name = i.expression.trim();
+      if (!flow.nodes.has(name)) return;
+      for (const r of d.table!.rules) for (const t of thresholdsIn(r.when[k] ?? "-")) add(name, t);
+    });
+    if (d.expression)
+      for (const m of d.expression.matchAll(new RegExp(`\\b([A-Za-z_]\\w*)\\s*(>=|<=|>|<|=)\\s*(${NUM})`, "g")))
+        if (flow.nodes.has(m[1])) for (const t of thresholdsIn(`${m[2]} ${m[3]}`)) add(m[1], t);
+  }
+  return out;
+}
+
+/** The decisions an input reaches, following values down (not the rules that only read them). */
+function downstream(flow: FlowModel, id: string): Set<string> {
+  const seen = new Set<string>();
+  const todo = [id];
+  while (todo.length) {
+    const at = todo.pop()!;
+    for (const e of flow.edges)
+      if (e.from === at && flow.nodes.get(e.to)?.kind === "decision" && !seen.has(e.to)) {
+        seen.add(e.to);
+        todo.push(e.to);
+      }
+  }
+  return seen;
+}
+
+/**
+ * Goal seek on one number: the value nearest to `x0` for which `flips` becomes true, as Excel's Goal Seek moves one
+ * input until a formula reaches a value. It walks out both ways in doubling steps, then halves the gap, and lands
+ * on a value the input can take (a Slider's step, the input's range).
+ */
+export function seek(x0: number, flips: (x: number) => boolean, range: FlowNode["range"] = {}): number | undefined {
+  const lo = range.min ?? -Infinity;
+  const hi = range.max ?? Infinity;
+  const unit = range.step ?? 10 ** -decimalsOf(x0);
+  const base = range.step && range.min !== undefined ? range.min : 0;
+  const snap = (x: number, up: boolean) => round(base + (up ? Math.ceil : Math.floor)(round((x - base) / unit)) * unit);
+  const test = (x: number) => {
+    try {
+      return flips(x);
+    } catch {
+      return false;
+    }
+  };
+  const found: number[] = [];
+  for (const dir of [1, -1]) {
+    let prev = x0;
+    const first = Math.max(unit, Math.abs(x0) * 0.05 || 1);
+    for (let k = 0; k < 30; k++) {
+      const x = Math.min(hi, Math.max(lo, x0 + dir * first * 2 ** k));
+      if (x === prev) break;
+      if (test(x)) {
+        let a = prev;
+        let b = x;
+        for (let i = 0; i < 80 && Math.abs(b - a) > unit / 1024; i++) {
+          const m = (a + b) / 2;
+          if (test(m)) b = m;
+          else a = m;
+        }
+        // The edge lies between a and b; take the value the input can hold nearest to where it started.
+        const v = [snap(b, false), snap(b, true)]
+          .filter((g, i, all) => all.indexOf(g) === i && g >= lo && g <= hi && g !== x0)
+          .sort((p, q) => Math.abs(p - x0) - Math.abs(q - x0))
+          .find(test);
+        if (v !== undefined && v !== x0) found.push(v);
+        break;
+      }
+      prev = x;
+    }
+  }
+  return found.sort((a, b) => Math.abs(a - x0) - Math.abs(b - x0))[0];
+}
+
+/** A value worth trying for an input, and the test it reaches when that test is on a decision further down. */
+export interface Suggestion {
+  value: unknown;
+  /** Found through a decision: "Ara toplam ≥ 750" for a basket amount. */
+  via?: { node: string; test: string };
+}
+
+/**
+ * Values worth trying for an input: what the tables test it against (“HOSGELDIN”, ≥ 200), the other side of a
+ * switch, and, with `evaluate`, the amount that takes a decision further down across one of its thresholds
+ * (the basket amount that makes Ara toplam reach 750), found by goal seeking through the graph.
+ */
+export function suggestionsFor(flow: FlowModel, input: string, evaluate?: WhatIfEvaluate): Suggestion[] {
   const node = flow.nodes.get(input);
   if (!node || node.kind !== "input") return [];
-  if (typeof node.value === "boolean") return [!node.value];
-  const out: unknown[] = [];
-  const add = (v: unknown) => {
-    if (!same(v, node.value) && !out.some((o) => same(o, v))) out.push(v);
+  if (typeof node.value === "boolean") return [{ value: !node.value }];
+  const out: Suggestion[] = [];
+  const add = (s: Suggestion) => {
+    if (!same(s.value, node.value) && !out.some((o) => same(o.value, s.value))) out.push(s);
   };
+  const tests = thresholdsByName(flow);
+  if (evaluate && typeof node.value === "number") {
+    const x0 = node.value;
+    const found: Suggestion[] = [];
+    for (const name of downstream(flow, input)) {
+      const now = flow.nodes.get(name)?.value;
+      for (const t of tests.get(name) ?? []) {
+        const x = seek(x0, (v) => passes(evaluate([name], { [input]: v })[name], t) !== passes(now, t), node.range);
+        if (x !== undefined) found.push({ value: x, via: { node: name, test: t.test } });
+      }
+    }
+    for (const s of found.sort((a, b) => Math.abs((a.value as number) - x0) - Math.abs((b.value as number) - x0))) add(s);
+  }
   for (const d of flow.nodes.values()) {
     const t = d.table;
     if (!t) continue;
@@ -490,40 +689,90 @@ export function suggestionsFor(flow: FlowModel, input: string): unknown[] {
       if (i.expression.trim() !== input) return;
       for (const r of t.rules) {
         const test = r.when[k]?.trim() ?? "-";
-        for (const m of test.matchAll(/"((?:[^"\\]|\\.)*)"/g)) add(m[1]);
-        if (!test.includes('"')) for (const m of test.matchAll(/-?\d+(?:\.\d+)?/g)) add(Number(m[0]));
+        for (const m of test.matchAll(/"((?:[^"\\]|\\.)*)"/g)) add({ value: m[1] });
+        if (!test.includes('"')) for (const th of thresholdsIn(test)) add({ value: th.at });
       }
     });
   }
   return out.slice(0, 6);
 }
 
-/** For a decision: the nearest changes of one input that would give it another value ("Teslimat şehri “ist” olsaydı"). */
-export function counterfactuals(flow: FlowModel, evaluate: WhatIfEvaluate, id: string, max = 3): { input: string; value: unknown; to: unknown }[] {
+/** One change of one input that would give a decision another value, and what it changes on the way there. */
+export interface Counterfactual {
+  input: string;
+  value: unknown;
+  to: unknown;
+  /** The decisions between the input and this one that would change too: Ara toplam 420 → 750. */
+  via: { node: string; from: unknown; to: unknown }[];
+  /** The same result holds for every value beyond this one ("750 ya da üstü"). */
+  beyond?: "up" | "down";
+}
+
+/**
+ * The nearest change that gives a decision another value, one input at a time and one per input, so the list is
+ * short and varied (closest possible world; a diverse set). Only inputs a person can change are offered, only
+ * values they can enter (a Slider's range and step), and the change is followed through the graph, so a basket
+ * amount is found through the subtotal it feeds.
+ */
+export function counterfactuals(flow: FlowModel, evaluate: WhatIfEvaluate, id: string, max = 3): Counterfactual[] {
   const node = flow.nodes.get(id);
   if (!node || node.kind !== "decision") return [];
   const up = pathThrough(flow, id).nodes;
-  const out: { input: string; value: unknown; to: unknown }[] = [];
+  const value = (input: string, v: unknown) => {
+    try {
+      return { ok: true, to: evaluate([id], { [input]: v })[id] };
+    } catch {
+      return { ok: false, to: undefined };
+    }
+  };
+  const out: Counterfactual[] = [];
   for (const n of flow.nodes.values()) {
-    if (n.kind !== "input" || !up.has(n.id)) continue;
-    for (const v of suggestionsFor(flow, n.id)) {
-      let to: unknown;
-      try {
-        to = evaluate([id], { [n.id]: v })[id];
-      } catch {
-        continue;
-      }
-      if (!same(to, node.value)) {
-        out.push({ input: n.id, value: v, to });
-        break;
+    if (n.kind !== "input" || !up.has(n.id) || n.actionable === false) continue;
+    let hit: { value: unknown; to: unknown } | undefined;
+    if (typeof n.value === "number") {
+      // A number that moves the decision with every step (a sum) has no threshold to find.
+      const unit = n.range?.step ?? 10 ** -decimalsOf(n.value);
+      const steady = [n.value + unit, n.value - unit].every((x) => (n.range?.min ?? -Infinity) > x || (n.range?.max ?? Infinity) < x || same(value(n.id, x).to, node.value));
+      if (steady) {
+        const x = seek(n.value, (v) => {
+          const r = value(n.id, v);
+          return r.ok && !same(r.to, node.value);
+        }, n.range);
+        if (x !== undefined) hit = { value: x, to: value(n.id, x).to };
       }
     }
+    if (!hit)
+      for (const s of suggestionsFor(flow, n.id, evaluate)) {
+        const r = value(n.id, s.value);
+        if (r.ok && !same(r.to, node.value)) {
+          hit = { value: s.value, to: r.to };
+          break;
+        }
+      }
+    if (!hit) continue;
+    // Only the decisions on the way to this one, not what it feeds.
+    const between = [...downstream(flow, n.id)].filter((d) => d !== id && downstream(flow, d).has(id));
+    let next: Record<string, unknown> = {};
+    try {
+      next = between.length ? evaluate(between, { [n.id]: hit.value }) : {};
+    } catch {
+      // Nothing to show on the way.
+    }
+    const via = between.filter((d) => d in next && !same(next[d], flow.nodes.get(d)?.value)).map((d) => ({ node: d, from: flow.nodes.get(d)?.value, to: next[d] }));
+    let beyond: Counterfactual["beyond"];
+    if (typeof n.value === "number" && typeof hit.value === "number") {
+      const dir = hit.value > n.value ? 1 : -1;
+      const d = Math.abs(hit.value - n.value);
+      const edge = dir > 0 ? n.range?.max : n.range?.min;
+      const probes = [hit.value + dir * d, hit.value + dir * 2 * d, hit.value + dir * 4 * d].map((x) => (edge === undefined ? x : dir > 0 ? Math.min(edge, x) : Math.max(edge, x)));
+      if (probes.every((x) => same(value(n.id, x).to, hit.to))) beyond = dir > 0 ? "up" : "down";
+    }
+    out.push({ input: n.id, value: hit.value, to: hit.to, via, ...(beyond ? { beyond } : {}) });
     if (out.length === max) break;
   }
   return out;
 }
 
-/** The tree with only the nodes on a path, for "show only this path"; rows left empty drop out. */
 export function onlyPath(flow: FlowModel, keep: Set<string>): FlowModel {
   const rows = flow.rows.map((r) => ({ ...r, nodes: r.nodes.filter((n) => keep.has(n.id)) })).filter((r) => r.nodes.length);
   return { ...flow, rows, edges: flow.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
@@ -602,11 +851,11 @@ export interface FlowSource {
 
 export function buildFlow({ view, journal, modules, links, states, explain, locale }: FlowSource): FlowModel {
   const w = flowWords(locale);
-  const inputs: Record<string, { source?: string; description?: string }> = {};
+  const inputs: Record<string, { source?: string; description?: string; allowed?: string }> = {};
   const decisions: Record<string, { description?: string; expression?: string }> = {};
   const rules: Record<string, { on: string[]; does: string[]; description?: string }> = {};
   for (const g of Object.values(modules)) {
-    for (const [k, d] of Object.entries(g.inputs ?? {})) inputs[k] = { source: d.source, description: d.description };
+    for (const [k, d] of Object.entries(g.inputs ?? {})) inputs[k] = { source: d.source, description: d.description, allowed: d.allowed };
     for (const [k, d] of Object.entries(g.decisions ?? {})) decisions[k] = { description: d.description, expression: d.expression ?? (d.context ? d.result : undefined) };
     for (const [k, r] of Object.entries(g.rules ?? {})) rules[k] = { on: arr(r.on), does: r.do.map(effectLine).filter(Boolean), description: r.description };
   }
@@ -653,6 +902,19 @@ export function buildFlow({ view, journal, modules, links, states, explain, loca
   }
   for (const e of view.edges) edge(e.from, e.to, e.kind);
   for (const l of screen) for (const n of l.decides) edge(n, cid(l.id), l.component === "Show" ? "shows" : "reads");
+
+  // Inputs: can a person change it, and to what (a Slider's range and step, the input's allowed range).
+  for (const n of nodes.values()) {
+    if (n.kind !== "input") continue;
+    const writers = edges.filter((e) => e.to === n.id && (e.kind === "writes" || e.kind === "sets"));
+    n.actionable = writers.length > 0;
+    const slider = writers.map((e) => nodes.get(e.from)?.component?.state).find((st) => st?.kind === "slider");
+    const allowed = thresholdsIn(inputs[n.id]?.allowed ?? "");
+    const min = allowed.find((t) => t.op === ">=")?.at;
+    const max = allowed.find((t) => t.op === "<=")?.at;
+    if (slider?.kind === "slider") n.range = { min: Math.max(slider.min, min ?? -Infinity), max: Math.min(slider.max, max ?? Infinity), step: slider.step };
+    else if (min !== undefined || max !== undefined) n.range = { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+  }
 
   // Rows: decisions get one row per dependency layer, so every arrow between decisions points down.
   const rows: FlowRow[] = [];

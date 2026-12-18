@@ -62,7 +62,7 @@ import { DecisionFlow } from "@kit/a2ui/web"; // or "@kit/a2ui/native"
 <DecisionFlow processor={processor} surfaceId="karar" locale="tr-TR" />
 ```
 
-Props: `mode` / `defaultMode` (`"now"` | `"steps"`, default `"now"`), `onModeChange`, `defaultDensity` (`"full"` | `"compact"`; default `"full"` on web, `"compact"` on native), `className`. The model behind it (`buildFlow`, `pathThrough`, `summaryOf`, `neighbours`, `onlyPath`, `whatIf`, `counterfactuals`, `suggestionsFor`, `useDecisionFlow`) is shared by both platforms, so they say the same thing.
+Props: `mode` / `defaultMode` (`"now"` | `"steps"`, default `"now"`), `onModeChange`, `defaultDensity` (`"full"` | `"compact"`; default `"full"` on web, `"compact"` on native), `className`. The model behind it (`buildFlow`, `pathThrough`, `summaryOf`, `neighbours`, `onlyPath`, `whatIf`, `counterfactuals`, `counterfactualWords`, `suggestionsFor`, `seek`, `useDecisionFlow`) is shared by both platforms, so they say the same thing.
 
 ### Reading it
 
@@ -86,9 +86,10 @@ Arrows run from a source to what uses it. An arrow that skips rows runs in the g
 The details of a picked node answer the questions people ask about a result:
 
 - **Why this row?** "Tablonun satırları" reads the table down: each row's conditions with ✓ (kept), ✗ (failed, with today's value) and the output, the winning row marked, and the hit policy in words ("ilk uyan satır kazanır").
-- **Why not the other rows?** "Neden öteki satırlar değil" names what each row above the winner needed: "750 ₺ üstü ücretsiz: Ara toplam ≥ 750 olmalı; şu an 420", "Büyükşehir: Şehir “ist” ya da “izm” olmalı; şu an “ank”". The summary shows the same lines under the decision.
-- **What would change it?** "Ne değişseydi farklı olurdu" lists the nearest one-input change that gives another value ("Teslimat şehri “ist” olsaydı → 39,9"). A click tries it.
-- **What if?** On an input, "Ya şöyle olsaydı?" offers the values its tables test (“HOSGELDIN”, “YUZDE10”; the other side of a switch) and a field for any value. The engine evaluates the graph with that value only (`evaluate(names, { inputs })`): nothing on screen or in the journal changes. The result lists the decisions that would change, before → after, and the screen elements that would appear, hide or change; the same cards light in the tree with "● olsaydı". "Denemeyi bitir" ends it.
+- **Why not the other rows?** "Neden öteki satırlar değil" names what each row above the winner needed, with the gap for a number: "750 ₺ üstü ücretsiz: Ara toplam ≥ 750 olmalı; şu an 420 (330 eksik)", "Büyükşehir: Şehir “ist” ya da “izm” olmalı; şu an “ank”". The summary shows the same lines under the decision.
+- **What would change it?** "Ne değişseydi farklı olurdu" lists, for each input a person can change, the nearest value that gives another result, and the decisions it changes on the way: "Sepet tutarı (₺) 750 ya da üstü olsaydı → 0 · Ara toplam (₺) 420 → 750", "Teslimat şehri “ist” olsaydı → 39,9". A click tries it.
+- **What if?** On an input, "Ya şöyle olsaydı?" offers the values its tables test (“HOSGELDIN”, “YUZDE10”; the other side of a switch), the values that take a decision further down across one of its thresholds ("750 · Ara toplam (₺) ≥ 750"), the range it can take ("Alabileceği değerler: 0–1.500, adım 50") and a field for any value. The engine evaluates the graph with that value only (`evaluate(names, { inputs })`): nothing on screen or in the journal changes. The result lists the decisions that would change, before → after, and the screen elements that would appear, hide or change; the same cards light in the tree with "● olsaydı". "Denemeyi bitir" ends it.
+- **Through the graph.** A number is searched like a spreadsheet's goal seek: the view moves the input, lets the engine evaluate the graph, and stops where the result changes. So Sepet tutarı is found through Ara toplam: with no coupon 750; with the 10 % coupon Ara toplam is 0,9 × the amount, so 833,33 would do, and on a slider that moves in 50 ₺ steps the answer is 850. Only inputs a component or a rule writes are offered, only values the writing Slider (or the input's `allowed` range) can take, and "ya da üstü" is said only when larger values keep the result. A sum that moves with every step (Ödenecek) gets the jump a threshold makes, not a one-lira change.
 - **Only this path.** "Yalnızca bu yolu göster" drops every card that is not on the picked node's path, so a large graph reads as the few rows that matter.
 - **Less on each card.** "Kart ayrıntısı: Kısa / Ayrıntılı": short cards show only what a node is and its value; the rows, expressions and rule actions stay one click away in the details.
 
@@ -117,6 +118,16 @@ The second round looked at how people ask about a result:
 - Less detail on each node until it is needed (semantic zoom, level of detail): [Pad++](https://hci.ucsd.edu/220/Pad++.pdf), [yWorks on level of detail](https://www.yworks.com/pages/level-of-detail-for-large-diagrams).
 - Show the data and let people try values directly: [Bret Victor, Learnable Programming](https://worrydream.com/LearnableProgramming).
 
+The third round looked at how to find the change, not only show it:
+
+- Change one input until a formula reaches a value: [Excel's Goal Seek](https://support.microsoft.com/en-us/excel/use-goal-seek-to-find-the-result-you-want-by-adjusting-an-input-value). Hence `seek`: walk out, halve the gap, land on a value the input can hold.
+- The smallest change that gives another outcome, the closest possible world: [Wachter, Mittelstadt & Russell, Counterfactual explanations without opening the black box](https://arxiv.org/abs/1711.00399). A few varied ones read better than one: [DiCE (Mothilal, Sharma & Tan)](https://arxiv.org/abs/1905.07697). Hence one counterfactual per input.
+- Offer only changes a person can make, within the values they can enter: [Ustun, Spangher & Liu, Actionable recourse](https://arxiv.org/abs/1809.06514). Hence inputs without a writer are left out and the Slider's step decides 850.
+- A change is an intervention whose effects run down the graph, so the explanation names what changes on the way: [Karimi, Schölkopf & Valera, Algorithmic recourse: from counterfactual explanations to interventions](https://arxiv.org/abs/2002.06278). Hence "Ara toplam (₺) 420 → 750".
+- A rule that holds whatever else changes ("ya da üstü") reads as a sufficient condition: [Anchors (Ribeiro, Singh & Guestrin)](https://homes.cs.washington.edu/~marcotcr/aaai18.pdf).
+- Say how much is missing, as a checkout says how much more gives free shipping: [Baymard on free-shipping messages](https://baymard.com/blog/avoid-banners-only-free-shipping). Hence "(330 eksik)".
+- A missing answer is explained by the condition that filtered it out: [Chapman & Jagadish, Why not?](https://doi.org/10.1145/1559845.1559901).
+
 ## Standards
 
 - OMG DMN 1.5: input data, decisions, decision tables and hit policies, FEEL (S-FEEL and the common built-ins), information requirements.
@@ -127,5 +138,5 @@ The second round looked at how people ask about a result:
 ## Tests
 
 - `packages/decisions`: FEEL, tables, graph checks, the engine (races, stale calls, timers, revisions, journal causes). `pnpm --filter @kit/decisions test`.
-- `packages/a2ui`: the Decisions component, `decide`, `emit`, the agent functions (`src/core/decisions.test.ts`) and the flow model (`src/react/decision-flow.test.ts`: titles, reasons, paths, steps, why-not rows, what-if, counterfactuals, path only).
+- `packages/a2ui`: the Decisions component, `decide`, `emit`, the agent functions (`src/core/decisions.test.ts`) and the flow model (`src/react/decision-flow.test.ts`: titles, reasons, paths, steps, why-not rows with the gap, what-if, counterfactuals through derived decisions and slider steps, goal seek, thresholds, path only).
 - Storybook "Patterns/A2UI/Decisions": the checkout, both flow modes, a picked path, why-not rows, a tried value that leaves the form as it is, path only, and the agent's accepted, refused and stale changes.
