@@ -62,7 +62,7 @@ import { DecisionFlow } from "@kit/a2ui/web"; // or "@kit/a2ui/native"
 <DecisionFlow processor={processor} surfaceId="karar" locale="tr-TR" />
 ```
 
-Props: `mode` / `defaultMode` (`"now"` | `"steps"`, default `"now"`), `onModeChange`, `className`. The model behind it (`buildFlow`, `pathThrough`, `summaryOf`, `neighbours`, `useDecisionFlow`) is shared by both platforms, so they say the same thing.
+Props: `mode` / `defaultMode` (`"now"` | `"steps"`, default `"now"`), `onModeChange`, `defaultDensity` (`"full"` | `"compact"`; default `"full"` on web, `"compact"` on native), `className`. The model behind it (`buildFlow`, `pathThrough`, `summaryOf`, `neighbours`, `onlyPath`, `whatIf`, `counterfactuals`, `suggestionsFor`, `useDecisionFlow`) is shared by both platforms, so they say the same thing.
 
 ### Reading it
 
@@ -71,7 +71,7 @@ The tree reads top to bottom, in rows:
 1. **Ekranda dokunulan**: what the user touches, drawn as a small copy of the component with its current value (a Slider bar at 420, a switch that is off).
 2. **Olay → kural**: rules started by an event ("Kullanıcı kupon girince", on `kuponUygula`).
 3. **Girdiler**: inputs, with the value and where it comes from ("“Sepet tutarı (₺)” alanından").
-4. **Kararlar · 1., 2. … katman**: decisions in dependency layers. A table shows its rows with ✓ on the one that matched; an expression shows itself with today's values ("tutar - indirim → 420 - 42").
+4. **Kararlar · 1., 2. … katman**: decisions in dependency layers. A table shows its rows with ✓ on the one that matched; an expression shows itself with today's values and the result ("tutar - indirim → 420 - 42 = 378", "kurumsal = true → false = true → hayır").
 5. **Ekranda sonuç**: what changes on screen (the total's rows, "Vergi numarası: gizli").
 6. **Uygulamaya yaptırılan**: app functions the graph calls (`showToast()`), and rules that react to results.
 
@@ -81,7 +81,18 @@ Arrows run from a source to what uses it. An arrow that skips rows runs in the g
 
 **Adım adım** (step by step) shows what people and the agent did, newest last. The chosen step is a sentence ("Ajan · kuponUygula olayını gönderdi") and its path as a chain: Kupon kodu → Uygula → Kullanıcı kupon girince → Uygulanan kupon boş → “YUZDE10” → Kupon indirimi 0 → 42 → … → showToast(). The same path is lit in the tree, each card with its before → after. A refused change lists its problems ("Unknown name “kargoo”"). ‹ › and the step list move through the history.
 
-On a phone the tree is a list of rows without arrows, and a picked line opens its details right under it.
+### Asking the view
+
+The details of a picked node answer the questions people ask about a result:
+
+- **Why this row?** "Tablonun satırları" reads the table down: each row's conditions with ✓ (kept), ✗ (failed, with today's value) and the output, the winning row marked, and the hit policy in words ("ilk uyan satır kazanır").
+- **Why not the other rows?** "Neden öteki satırlar değil" names what each row above the winner needed: "750 ₺ üstü ücretsiz: Ara toplam ≥ 750 olmalı; şu an 420", "Büyükşehir: Şehir “ist” ya da “izm” olmalı; şu an “ank”". The summary shows the same lines under the decision.
+- **What would change it?** "Ne değişseydi farklı olurdu" lists the nearest one-input change that gives another value ("Teslimat şehri “ist” olsaydı → 39,9"). A click tries it.
+- **What if?** On an input, "Ya şöyle olsaydı?" offers the values its tables test (“HOSGELDIN”, “YUZDE10”; the other side of a switch) and a field for any value. The engine evaluates the graph with that value only (`evaluate(names, { inputs })`): nothing on screen or in the journal changes. The result lists the decisions that would change, before → after, and the screen elements that would appear, hide or change; the same cards light in the tree with "● olsaydı". "Denemeyi bitir" ends it.
+- **Only this path.** "Yalnızca bu yolu göster" drops every card that is not on the picked node's path, so a large graph reads as the few rows that matter.
+- **Less on each card.** "Kart ayrıntısı: Kısa / Ayrıntılı": short cards show only what a node is and its value; the rows, expressions and rule actions stay one click away in the details.
+
+On a phone the tree is a list of rows without arrows, and a picked line opens its details right under it; a card picked in the tree opens its details under its row.
 
 ### Why it looks like this
 
@@ -95,6 +106,17 @@ The design follows published practice for showing how a system runs:
 - Information requirements point at the decision that uses them, as in a [DMN decision requirements diagram](https://docs.redhat.com/ja/documentation/red_hat_decision_manager/7.10/html/developing_decision_services_in_red_hat_decision_manager/dmn-drd-components-ref_dmn-models).
 - Stepping back through the history of values: [Vega's debugging guide](https://vega.github.io/vega-tutorials/debugging).
 
+The second round looked at how people ask about a result:
+
+- People ask "why P rather than Q?", and a good explanation names the difference: [Miller, Explanation in artificial intelligence: insights from the social sciences](https://arxiv.org/abs/1706.07269). Hence "Neden öteki satırlar değil" and "olmalı; şu an".
+- "Why did" and "why didn't" questions, answered from the run itself; most questions developers asked were "why didn't": [the Whyline (Ko & Myers)](https://www.cs.cmu.edu/~marmalade/whyline.html).
+- A formula shown with its values filled in, step by step, and its precedents and dependents: [Excel's Evaluate Formula and Trace Precedents / Dependents](https://support.microsoft.com/en-us/excel/display-the-relationships-between-formulas-and-cells). Hence "420 - 0 = 420" and "Nereden geliyor / Neyi etkiliyor".
+- Edit one value and see the result change, and find the nearest change that flips it: [Google's What-If Tool](https://pair-code.github.io/what-if-tool/learn/tutorials/edit-datapoint).
+- A decision instance shows the rules that matched, with the values in the cells: [Camunda Cockpit's decision instance view](https://docs.camunda.org/manual/webapps/cockpit/dmn/decision-instance-view/).
+- Show a node's upstream and downstream only, to keep a large graph readable: [dbt's graph operators](https://docs.getdbt.com/reference/node-selection/graph-operators) and [lineage view](https://docs.getdbt.com/docs/collaborate/explore-projects).
+- Less detail on each node until it is needed (semantic zoom, level of detail): [Pad++](https://hci.ucsd.edu/220/Pad++.pdf), [yWorks on level of detail](https://www.yworks.com/pages/level-of-detail-for-large-diagrams).
+- Show the data and let people try values directly: [Bret Victor, Learnable Programming](https://worrydream.com/LearnableProgramming).
+
 ## Standards
 
 - OMG DMN 1.5: input data, decisions, decision tables and hit policies, FEEL (S-FEEL and the common built-ins), information requirements.
@@ -105,5 +127,5 @@ The design follows published practice for showing how a system runs:
 ## Tests
 
 - `packages/decisions`: FEEL, tables, graph checks, the engine (races, stale calls, timers, revisions, journal causes). `pnpm --filter @kit/decisions test`.
-- `packages/a2ui`: the Decisions component, `decide`, `emit`, the agent functions (`src/core/decisions.test.ts`) and the flow model (`src/react/decision-flow.test.ts`: titles, reasons, paths, steps).
-- Storybook "Patterns/A2UI/Decisions": the checkout, both flow modes, a picked path and the agent's accepted, refused and stale changes.
+- `packages/a2ui`: the Decisions component, `decide`, `emit`, the agent functions (`src/core/decisions.test.ts`) and the flow model (`src/react/decision-flow.test.ts`: titles, reasons, paths, steps, why-not rows, what-if, counterfactuals, path only).
+- Storybook "Patterns/A2UI/Decisions": the checkout, both flow modes, a picked path, why-not rows, a tried value that leaves the form as it is, path only, and the agent's accepted, refused and stale changes.

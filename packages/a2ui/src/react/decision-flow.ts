@@ -27,6 +27,8 @@ export interface FlowNode {
   description?: string;
   /** Why it has its value now, in words: the table row that matched, the sum with today's numbers. */
   reason?: string;
+  /** Table: the rows that would have come first and the condition that kept each out ("Ara toplam ≥ 750 olmalı; şu an 720"). */
+  whyNot?: { rule: string; because: string }[];
   /** Where it sits across its row, 0 (left) to 1 (right): under the nodes it comes from. */
   x?: number;
   value?: unknown;
@@ -153,6 +155,30 @@ export interface FlowWords {
   clearFocus: string;
   comesFrom: string;
   affects: string;
+  whyNot: string;
+  tableRows: string;
+  any: string;
+  policy: (p: string) => string;
+  shouldBe: (label: string, test: string, now: string) => string;
+  or: string;
+  and: string;
+  decidedBy: (titles: string) => string;
+  whatIf: string;
+  whatIfHint: string;
+  tryValue: string;
+  valueLabel: (title: string) => string;
+  stopTrying: string;
+  ifWere: (title: string, value: string) => string;
+  noChange: string;
+  wouldBe: string;
+  wouldShow: string;
+  wouldHide: string;
+  wouldChange: string;
+  otherwiseIf: string;
+  pathOnly: string;
+  wholeTree: string;
+  density: { full: string; compact: string };
+  densityLabel: string;
 }
 
 const TR: FlowWords = {
@@ -209,6 +235,30 @@ const TR: FlowWords = {
   clearFocus: "Seçimi kaldır",
   comesFrom: "Nereden geliyor",
   affects: "Neyi etkiliyor",
+  whyNot: "Neden öteki satırlar değil",
+  tableRows: "Tablonun satırları",
+  any: "her değer",
+  policy: (p) => ({ FIRST: "ilk uyan satır kazanır", UNIQUE: "yalnız bir satır uymalı", ANY: "uyan satırlar aynı sonucu vermeli", PRIORITY: "önceliği yüksek sonuç kazanır", COLLECT: "uyan bütün satırlar toplanır", "RULE ORDER": "uyan satırlar sırayla", "OUTPUT ORDER": "uyan satırlar sonuç sırasıyla" })[p] ?? p,
+  shouldBe: (label, test, now) => `${label} ${test} olmalı; şu an ${now}`,
+  or: "ya da",
+  and: "ve",
+  decidedBy: (titles) => `${titles} kararından`,
+  whatIf: "Ya şöyle olsaydı?",
+  whatIfHint: "Ekranı değiştirmeden dener; hangi kararların değişeceği ağaçta görünür.",
+  tryValue: "Dene",
+  valueLabel: (title) => `${title} için denenecek değer`,
+  stopTrying: "Denemeyi bitir",
+  ifWere: (title, value) => `${title} ${value} olsaydı`,
+  noChange: "Hiçbir karar değişmezdi.",
+  wouldBe: "olsaydı",
+  wouldShow: "görünürdü",
+  wouldHide: "gizlenirdi",
+  wouldChange: "değişirdi",
+  otherwiseIf: "Ne değişseydi farklı olurdu",
+  pathOnly: "Yalnızca bu yolu göster",
+  wholeTree: "Bütün ağacı göster",
+  density: { full: "Ayrıntılı", compact: "Kısa" },
+  densityLabel: "Kart ayrıntısı",
 };
 
 const EN: FlowWords = {
@@ -265,6 +315,30 @@ const EN: FlowWords = {
   clearFocus: "Clear selection",
   comesFrom: "Comes from",
   affects: "Affects",
+  whyNot: "Why not the other rows",
+  tableRows: "The table's rows",
+  any: "any value",
+  policy: (p) => ({ FIRST: "the first matching row wins", UNIQUE: "only one row may match", ANY: "matching rows must agree", PRIORITY: "the highest-priority result wins", COLLECT: "every matching row is collected", "RULE ORDER": "matching rows in order", "OUTPUT ORDER": "matching rows by output order" })[p] ?? p,
+  shouldBe: (label, test, now) => `${label} should be ${test}; it is ${now}`,
+  or: "or",
+  and: "and",
+  decidedBy: (titles) => `from ${titles}`,
+  whatIf: "What if?",
+  whatIfHint: "Tries a value without changing the screen; the decisions that would change light up in the tree.",
+  tryValue: "Try",
+  valueLabel: (title) => `Value to try for ${title}`,
+  stopTrying: "Stop trying",
+  ifWere: (title, value) => `If ${title} were ${value}`,
+  noChange: "No decision would change.",
+  wouldBe: "what if",
+  wouldShow: "would show",
+  wouldHide: "would hide",
+  wouldChange: "would change",
+  otherwiseIf: "What would change it",
+  pathOnly: "Show only this path",
+  wholeTree: "Show the whole tree",
+  density: { full: "Detailed", compact: "Short" },
+  densityLabel: "Card detail",
 };
 
 export const flowWords = (locale?: string): FlowWords => (locale?.toLowerCase().startsWith("tr") ? TR : EN);
@@ -310,11 +384,149 @@ function addReasons(nodes: Map<string, FlowNode>, edges: FlowEdge[], values: Rec
         return `${w.row(h + 1)}${note ? `: ${note}` : ""}`;
       });
       n.reason = cut(`${seen} → ${hit.length ? hit.join("; ") : t.usedDefault ? w.usedDefault : w.noMatch}`);
+      n.whyNot = whyNotRows(t, w, locale);
     } else if (n.kind === "decision" && n.expression) {
+      // As Excel's Evaluate Formula: the expression, then with today's values, then the result.
       const filled = withValues(n.expression, values, locale);
-      n.reason = cut(filled === n.expression ? filled : `${n.expression} → ${filled}`);
+      const result = typeof n.value === "number" ? ` = ${showValue(n.value, locale)}` : typeof n.value === "boolean" ? ` → ${showValue(n.value, locale)}` : "";
+      n.reason = cut(filled === n.expression ? `${filled}${result}` : `${n.expression} → ${filled}${result}`);
     } else if (n.kind === "rule" && n.on?.length) n.reason = `${w.onEvent}: ${n.on.join(", ")}`;
+    else if (n.kind === "component" && n.row === "screen") {
+      // What a person asks of the screen: why is this hidden, where does this number come from.
+      const from = edges.filter((e) => e.to === n.id && (e.kind === "shows" || e.kind === "reads")).map((e) => nodes.get(e.from)!);
+      if (n.component?.state.kind === "show" && from.length === 1) n.reason = `${from[0].title}: ${showValue(from[0].value, locale)} → ${n.component.state.visible ? w.visible : w.hidden}`;
+      else if (from.length && !(from.length === 1 && from[0].title === n.title)) n.reason = w.decidedBy(from.map((d) => `“${d.title}”`).join(", "));
+    }
   }
+}
+
+/** A FEEL unary test in words: `"ist", "izm"` → “ist” ya da “izm”, `>= 750` → ≥ 750. */
+export function testWords(test: string, w: FlowWords): string {
+  const parts = test.match(/"(?:[^"\\]|\\.)*"|[^,]+/g)?.map((p) => p.trim()).filter(Boolean) ?? [test];
+  return parts
+    .map((p) => (p.startsWith('"') ? `“${p.slice(1, -1)}”` : p.replace(/^>=\s*/, "≥ ").replace(/^<=\s*/, "≤ ")))
+    .join(` ${w.or} `);
+}
+
+/**
+ * Contrastive answers ("why this row, not that one"): the rows above the one that won, each with the condition that
+ * kept it out. Only conditions that failed are named; a row is skipped when nothing is known to have failed.
+ */
+function whyNotRows(t: ExplainedTable, w: FlowWords, locale?: string): { rule: string; because: string }[] | undefined {
+  const first = t.hits.length ? Math.min(...t.hits) : Infinity;
+  const out: { rule: string; because: string }[] = [];
+  for (const r of t.rules) {
+    if (r.matched || r.index > first) continue;
+    const failed = r.entries.flatMap((ok, i) => (ok === false ? [w.shouldBe(t.inputs[i].label ?? t.inputs[i].expression, testWords(r.when[i], w), showValue(t.inputs[i].value, locale, 24))] : []));
+    if (failed.length) out.push({ rule: r.annotation ?? w.row(r.index + 1), because: failed.join(` ${w.and} `) });
+    if (out.length === 3) break;
+  }
+  return out.length ? out : undefined;
+}
+
+/* ── What if ── */
+
+/** Evaluates decisions with some inputs replaced; nothing changes (the engine's evaluate). */
+export type WhatIfEvaluate = (names: string[], inputs: Record<string, unknown>) => Record<string, unknown>;
+
+export interface WhatIfResult {
+  input: string;
+  value: unknown;
+  /** Decisions that would change, and the screen components that read them. */
+  changes: { node: string; from?: unknown; to?: unknown; note: string }[];
+  nodes: Set<string>;
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a ?? null) === JSON.stringify(b ?? null);
+
+/** What would change if an input had another value, as the tree would show it. */
+export function whatIf(flow: FlowModel, evaluate: WhatIfEvaluate, input: string, value: unknown, w: FlowWords, locale?: string): WhatIfResult {
+  const decisions = [...flow.nodes.values()].filter((n) => n.kind === "decision");
+  let next: Record<string, unknown> = {};
+  try {
+    next = evaluate(
+      decisions.map((d) => d.id),
+      { [input]: value },
+    );
+  } catch {
+    // A value the input refuses (type, allowed values) changes nothing.
+  }
+  const changes: WhatIfResult["changes"] = [];
+  const nodes = new Set([input]);
+  const changed = new Map<string, unknown>();
+  for (const d of decisions) {
+    if (!(d.id in next) || same(next[d.id], d.value)) continue;
+    changed.set(d.id, next[d.id]);
+    nodes.add(d.id);
+    changes.push({ node: d.id, from: d.value, to: next[d.id], note: `${showValue(d.value, locale, 48)} → ${showValue(next[d.id], locale, 48)}` });
+  }
+  for (const e of flow.edges) {
+    if (!changed.has(e.from) || (e.kind !== "shows" && e.kind !== "reads")) continue;
+    const c = flow.nodes.get(e.to);
+    if (!c?.component || c.row !== "screen" || nodes.has(c.id)) continue;
+    nodes.add(c.id);
+    const visible = c.component.state.kind === "show" ? changed.get(e.from) === true : undefined;
+    changes.push({ node: c.id, note: visible === undefined ? w.wouldChange : visible ? w.wouldShow : w.wouldHide });
+  }
+  return { input, value, changes, nodes };
+}
+
+/**
+ * Values worth trying for an input, read from the decision tables that test it ("HOSGELDIN", 750, "ist"), plus the
+ * other boolean. A person sees at once which values make a difference.
+ */
+export function suggestionsFor(flow: FlowModel, input: string): unknown[] {
+  const node = flow.nodes.get(input);
+  if (!node || node.kind !== "input") return [];
+  if (typeof node.value === "boolean") return [!node.value];
+  const out: unknown[] = [];
+  const add = (v: unknown) => {
+    if (!same(v, node.value) && !out.some((o) => same(o, v))) out.push(v);
+  };
+  for (const d of flow.nodes.values()) {
+    const t = d.table;
+    if (!t) continue;
+    t.inputs.forEach((i, k) => {
+      if (i.expression.trim() !== input) return;
+      for (const r of t.rules) {
+        const test = r.when[k]?.trim() ?? "-";
+        for (const m of test.matchAll(/"((?:[^"\\]|\\.)*)"/g)) add(m[1]);
+        if (!test.includes('"')) for (const m of test.matchAll(/-?\d+(?:\.\d+)?/g)) add(Number(m[0]));
+      }
+    });
+  }
+  return out.slice(0, 6);
+}
+
+/** For a decision: the nearest changes of one input that would give it another value ("Teslimat şehri “ist” olsaydı"). */
+export function counterfactuals(flow: FlowModel, evaluate: WhatIfEvaluate, id: string, max = 3): { input: string; value: unknown; to: unknown }[] {
+  const node = flow.nodes.get(id);
+  if (!node || node.kind !== "decision") return [];
+  const up = pathThrough(flow, id).nodes;
+  const out: { input: string; value: unknown; to: unknown }[] = [];
+  for (const n of flow.nodes.values()) {
+    if (n.kind !== "input" || !up.has(n.id)) continue;
+    for (const v of suggestionsFor(flow, n.id)) {
+      let to: unknown;
+      try {
+        to = evaluate([id], { [n.id]: v })[id];
+      } catch {
+        continue;
+      }
+      if (!same(to, node.value)) {
+        out.push({ input: n.id, value: v, to });
+        break;
+      }
+    }
+    if (out.length === max) break;
+  }
+  return out;
+}
+
+/** The tree with only the nodes on a path, for "show only this path"; rows left empty drop out. */
+export function onlyPath(flow: FlowModel, keep: Set<string>): FlowModel {
+  const rows = flow.rows.map((r) => ({ ...r, nodes: r.nodes.filter((n) => keep.has(n.id)) })).filter((r) => r.nodes.length);
+  return { ...flow, rows, edges: flow.edges.filter((e) => keep.has(e.from) && keep.has(e.to)) };
 }
 
 /**
@@ -348,9 +560,11 @@ export function pathThrough(flow: FlowModel, id: string): { nodes: Set<string>; 
 /** A node's neighbours in words, for its details: where it comes from and what it affects. */
 export function neighbours(flow: FlowModel, id: string): { from: { node: FlowNode; edge: FlowEdge }[]; to: { node: FlowNode; edge: FlowEdge }[] } {
   const pick = (e: FlowEdge, other: string) => ({ node: flow.nodes.get(other)!, edge: e });
+  // One entry per neighbour: a rule that both reads and is started by a decision is named once.
+  const once = <T extends { node: FlowNode }>(list: T[]) => list.filter((x, i) => list.findIndex((y) => y.node.id === x.node.id) === i);
   return {
-    from: flow.edges.filter((e) => e.to === id && flow.nodes.has(e.from)).map((e) => pick(e, e.from)),
-    to: flow.edges.filter((e) => e.from === id && flow.nodes.has(e.to)).map((e) => pick(e, e.to)),
+    from: once(flow.edges.filter((e) => e.to === id && flow.nodes.has(e.from)).map((e) => pick(e, e.from))),
+    to: once(flow.edges.filter((e) => e.from === id && flow.nodes.has(e.to)).map((e) => pick(e, e.to))),
   };
 }
 

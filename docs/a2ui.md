@@ -203,7 +203,7 @@ The "App" story and the Expo case (`/a2ui?case=App`) show it in a small store ap
 
 ## Decisions
 
-A surface can carry a decision graph (`@kit/decisions`): a `Decisions` component holds it, `decide` reads its values (text, `Show`'s `when`, KeyValue rows), `emit` sends it events from a button, and inputs with a `source` follow the data model. The agent manages it with `decisionsInspect`, `decisionsPatch` (revisioned, tested, all or nothing), `decisionsExplain`, `decisionsEvaluate`, `decisionsSend` and `decisionsJournal`. `DecisionFlow` (web and native) draws the decision tree from what the user touches to what the screen shows, with the decision right now and every step people and the agent took. Details: [decisions.md](decisions.md). Story and Expo case: `Decisions`.
+A surface can carry a decision graph (`@kit/decisions`): a `Decisions` component holds it, `decide` reads its values (text, `Show`'s `when`, KeyValue rows), `emit` sends it events from a button, and inputs with a `source` follow the data model. The agent manages it with `decisionsInspect`, `decisionsPatch` (revisioned, tested, all or nothing), `decisionsExplain`, `decisionsEvaluate`, `decisionsSend` and `decisionsJournal`. `DecisionFlow` (web and native) draws the decision tree from what the user touches to what the screen shows, with the decision right now and every step people and the agent took; it says why a table row won and why the others did not, and tries a value ("what if") without touching the screen. Details: [decisions.md](decisions.md). Story and Expo case: `Decisions`.
 
 ## Tests
 

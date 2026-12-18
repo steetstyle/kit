@@ -3,7 +3,7 @@
 // The decision flow on web: the decision tree from what the user touches down to what changes on screen, beside it
 // either the decision right now (every value with its reason) or the steps people and the agent took. Picking a node
 // lights its path (where it comes from, what it affects); picking a step lights the path that step took.
-import { Badge, Button, cn, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui";
+import { Badge, Button, cn, Input, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -25,12 +25,18 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import * as React from "react";
+import type { ExplainedTable } from "@kit/decisions";
 import type { ComponentState } from "../core/decision-links.ts";
 import type { MessageProcessor } from "../core/processor.ts";
 import {
+  counterfactuals,
   flowWords,
   neighbours,
+  onlyPath,
   pathThrough,
+  suggestionsFor,
+  testWords,
+  whatIf,
   rowColumns,
   showValue,
   summaryOf,
@@ -41,11 +47,14 @@ import {
   type FlowNode,
   type FlowStep,
   type FlowWords,
+  type WhatIfEvaluate,
+  type WhatIfResult,
 } from "../react/decision-flow.ts";
 import { ACTOR_TONE, clock, decisionWords } from "../react/decisions-model.ts";
-import { TableTrace } from "./decisions.tsx";
 
 export type DecisionFlowMode = "now" | "steps";
+/** "full": cards show table rows, expressions and rule actions; "compact": name and value only. */
+export type DecisionFlowDensity = "full" | "compact";
 
 export interface DecisionFlowProps {
   processor: MessageProcessor;
@@ -55,6 +64,8 @@ export interface DecisionFlowProps {
   mode?: DecisionFlowMode;
   defaultMode?: DecisionFlowMode;
   onModeChange?: (mode: DecisionFlowMode) => void;
+  /** Card detail in the tree. Default "full" on web, "compact" on native. */
+  defaultDensity?: DecisionFlowDensity;
   className?: string;
 }
 
@@ -89,10 +100,15 @@ interface Lit {
 const NONE: Lit = { nodes: new Set(), edges: new Set(), notes: new Map() };
 
 /** The decision engine of a surface as one picture. */
-export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, defaultMode = "now", onModeChange, className }: DecisionFlowProps) {
+export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, defaultMode = "now", onModeChange, defaultDensity = "full", className }: DecisionFlowProps) {
   const loc = locale ?? processor.options.locale;
   const w = flowWords(loc);
-  const { flow } = useDecisionFlow(processor, surfaceId, loc);
+  const { flow, engine } = useDecisionFlow(processor, surfaceId, loc);
+  const [density, setDensity] = React.useState<DecisionFlowDensity>(defaultDensity);
+  // A value being tried ("what if the coupon were HOSGELDIN?"): nothing on screen changes.
+  const [trial, setTrial] = React.useState<{ input: string; value: unknown }>();
+  const [pathOnly, setPathOnly] = React.useState(false);
+  const evaluate = React.useMemo<WhatIfEvaluate | undefined>(() => (engine ? (names, inputs) => engine.evaluate(names, { inputs }) : undefined), [engine]);
   const [own, setOwn] = React.useState<DecisionFlowMode>(defaultMode);
   const mode = controlled ?? own;
   const setMode = (m: DecisionFlowMode) => {
@@ -101,17 +117,25 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
   };
   // "latest" follows new steps; picking an older one holds it until the newest is picked again.
   const [picked, setPicked] = React.useState<number | "latest">("latest");
-  const [focus, setFocus] = React.useState<string>();
+  const [focus, setFocusNow] = React.useState<string>();
+  const setFocus = (id?: string) => {
+    setFocusNow(id);
+    setTrial(undefined);
+    if (!id) setPathOnly(false);
+  };
   const toggle = (id: string) => setFocus(id === focus ? undefined : id);
   const steps = flow?.steps ?? [];
   const step = picked === "latest" ? steps.at(-1) : (steps.find((s) => s.id === picked) ?? steps.at(-1));
+  const tried = React.useMemo(() => (flow && evaluate && trial ? whatIf(flow, evaluate, trial.input, trial.value, w, loc) : undefined), [flow, evaluate, trial, w, loc]);
   const lit = React.useMemo<Lit>(() => {
     if (!flow) return NONE;
+    if (tried) return trialLit(flow, tried, w, loc);
     if (mode === "steps" && step) return { nodes: new Set(step.nodes), edges: new Set(step.edges), notes: new Map(step.chain.map((c) => [c.node, c])), marker: w.now };
     if (focus && flow.nodes.has(focus)) return { ...pathThrough(flow, focus), notes: new Map() };
     return NONE;
-  }, [flow, mode, step, focus, w]);
-  if (!flow) return <Text variant="caption">{w.emptyGraph}</Text>;
+  }, [flow, tried, mode, step, focus, w, loc]);
+  const shown = React.useMemo(() => (flow && pathOnly && focus && flow.nodes.has(focus) ? onlyPath(flow, pathThrough(flow, focus).nodes) : flow), [flow, pathOnly, focus]);
+  if (!flow || !shown) return <Text variant="caption">{w.emptyGraph}</Text>;
   const index = step ? steps.indexOf(step) : -1;
   const go = (i: number) => setPicked(i >= steps.length - 1 ? "latest" : steps[Math.max(0, i)].id);
 
@@ -125,6 +149,10 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
             {w.modes.steps} <span className="text-on-surface-subtle tabular-nums">{steps.length}</span>
           </ToggleGroupItem>
         </ToggleGroup>
+        <ToggleGroup type="single" variant="outline" size="sm" aria-label={w.densityLabel} value={density} onValueChange={(v) => v && setDensity(v as DecisionFlowDensity)}>
+          <ToggleGroupItem value="compact">{w.density.compact}</ToggleGroupItem>
+          <ToggleGroupItem value="full">{w.density.full}</ToggleGroupItem>
+        </ToggleGroup>
         <Badge appearance="outline" className="ml-auto">
           {decisionWords(loc).revision(flow.revision)}
         </Badge>
@@ -137,9 +165,24 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
         )
       ) : null}
       <div className="flex min-w-0 flex-col items-start gap-6 xl:flex-row">
-        <FlowCanvas flow={flow} lit={lit} words={w} locale={loc} focus={focus} onFocus={toggle} />
+        <FlowCanvas flow={shown} lit={lit} words={w} locale={loc} focus={focus} compact={density === "compact"} onFocus={toggle} />
         <aside className="flex w-full min-w-0 shrink-0 flex-col gap-4 xl:w-80">
-          {focus && flow.nodes.has(focus) ? <NodeDetail node={flow.nodes.get(focus)!} flow={flow} link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined} words={w} locale={loc} onFocus={setFocus} onClose={() => setFocus(undefined)} /> : null}
+          {focus && flow.nodes.has(focus) ? (
+            <NodeDetail
+              node={flow.nodes.get(focus)!}
+              flow={flow}
+              link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined}
+              words={w}
+              locale={loc}
+              evaluate={evaluate}
+              tried={tried}
+              pathOnly={pathOnly}
+              onPathOnly={setPathOnly}
+              onTry={(input, value) => setTrial(value === undefined ? undefined : { input, value })}
+              onFocus={setFocus}
+              onClose={() => setFocus(undefined)}
+            />
+          ) : null}
           {mode === "now" ? <Summary flow={flow} words={w} locale={loc} focus={focus} onFocus={toggle} /> : <StepList steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />}
         </aside>
       </div>
@@ -176,6 +219,12 @@ function Summary({ flow, words: w, locale, focus, onFocus }: { flow: FlowModel; 
                   </span>
                   {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
                   {n.reason ? <span className="text-caption text-on-surface-subtle break-words">{n.reason}</span> : null}
+                  {n.whyNot?.map((x) => (
+                    <span key={x.rule} className="text-caption text-on-surface-subtle break-words">
+                      <span aria-hidden>✗ </span>
+                      <span className="font-medium">{x.rule}</span>: {x.because}
+                    </span>
+                  ))}
                 </button>
               </li>
             ))}
@@ -259,7 +308,7 @@ interface Line {
 }
 type Box = { x: number; y: number; w: number; h: number };
 
-function FlowCanvas({ flow, lit, words: w, locale, focus, onFocus }: { flow: FlowModel; lit: Lit; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
+function FlowCanvas({ flow, lit, words: w, locale, focus, compact, onFocus }: { flow: FlowModel; lit: Lit; words: FlowWords; locale?: string; focus?: string; compact: boolean; onFocus: (id: string) => void }) {
   const box = React.useRef<HTMLDivElement>(null);
   const [lines, setLines] = React.useState<Line[]>([]);
   const [width, setWidth] = React.useState(0);
@@ -388,7 +437,7 @@ function FlowCanvas({ flow, lit, words: w, locale, focus, onFocus }: { flow: Flo
               <ul data-flow-row={r.id} className="grid items-start gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
                 {r.nodes.map((n, i) => (
                   <li key={n.id} style={at ? { gridColumnStart: at[i] + 1, gridRowStart: 1 } : undefined}>
-                    <NodeCard node={n} lit={lit.nodes.has(n.id)} marker={lit.marker} link={lit.notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} onFocus={onFocus} />
+                    <NodeCard node={n} lit={lit.nodes.has(n.id)} marker={lit.marker} link={lit.notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} compact={compact} onFocus={onFocus} />
                   </li>
                 ))}
               </ul>
@@ -446,7 +495,7 @@ function rounded(points: [number, number][], r = 8): string {
   return `${d} L${last[0]},${last[1]}`;
 }
 
-function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, onFocus }: { node: FlowNode; lit: boolean; marker?: string; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; onFocus: (id: string) => void }) {
+function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, compact, onFocus }: { node: FlowNode; lit: boolean; marker?: string; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; compact: boolean; onFocus: (id: string) => void }) {
   const Icon = iconOf(n);
   return (
     <button
@@ -468,16 +517,23 @@ function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, onFoc
       </span>
       <span className="flex flex-col">
         <span className="text-label text-on-surface">{n.title}</span>
-        {n.title !== n.label && !n.component ? <code className="text-caption text-on-surface-subtle">{n.label}</code> : null}
+        {n.title !== n.label && !n.component && !compact ? <code className="text-caption text-on-surface-subtle">{n.label}</code> : null}
       </span>
-      <NodeBody node={n} words={w} locale={locale} />
+      <NodeBody node={n} words={w} locale={locale} compact={compact} />
       {lit && link?.note ? <span className={cn("line-clamp-2 text-caption font-medium text-on-surface break-words", link.tone && TONE_TEXT[link.tone])}>{link.note}</span> : null}
     </button>
   );
 }
 
-function NodeBody({ node: n, words: w, locale }: { node: FlowNode; words: FlowWords; locale?: string }) {
+function NodeBody({ node: n, words: w, locale, compact }: { node: FlowNode; words: FlowWords; locale?: string; compact: boolean }) {
   if (n.component) return <ComponentPreview state={n.component.state} words={w} locale={locale} />;
+  // Short cards, as in semantic zoom: what it is and its value; the rest is one click away.
+  if (compact)
+    return n.kind === "input" || n.kind === "decision" || n.kind === "machine" ? (
+      <span className="line-clamp-2 text-code text-on-surface break-words">{showValue(n.value, locale)}</span>
+    ) : n.on?.length ? (
+      <code className="truncate text-caption text-on-surface-subtle">{n.on.join(", ")}</code>
+    ) : null;
   if (n.kind === "input")
     return (
       <>
@@ -606,7 +662,22 @@ function StepList({ steps, current, words: w, locale, onPick }: { steps: FlowSte
 
 /* ── Details on demand ── */
 
-function NodeDetail({ node: n, flow, link, words: w, locale, onFocus, onClose }: { node: FlowNode; flow: FlowModel; link?: FlowLink; words: FlowWords; locale?: string; onFocus: (id: string) => void; onClose: () => void }) {
+interface DetailProps {
+  node: FlowNode;
+  flow: FlowModel;
+  link?: FlowLink;
+  words: FlowWords;
+  locale?: string;
+  evaluate?: WhatIfEvaluate;
+  tried?: WhatIfResult;
+  pathOnly: boolean;
+  onPathOnly: (on: boolean) => void;
+  onTry: (input: string, value: unknown) => void;
+  onFocus: (id: string) => void;
+  onClose: () => void;
+}
+
+function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pathOnly, onPathOnly, onTry, onFocus, onClose }: DetailProps) {
   const near = neighbours(flow, n.id);
   const filled = n.reason && n.expression && n.reason.startsWith(n.expression);
   return (
@@ -625,12 +696,198 @@ function NodeDetail({ node: n, flow, link, words: w, locale, onFocus, onClose }:
       {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
       {link?.note && link.note !== showValue(n.value, locale, 80) ? <span className="text-body-md text-on-surface">{link.note}</span> : null}
       {n.reason ? <span className="text-body-md text-on-surface break-words">{n.reason}</span> : null}
-      {n.table ? <TableTrace t={n.table} words={decisionWords(locale)} /> : null}
+      {n.table ? <RuleList table={n.table} words={w} locale={locale} /> : null}
       {n.expression && !n.table && !filled ? <code className="text-code text-on-surface break-all">{n.expression}</code> : null}
+      {n.whyNot ? (
+        <div className="flex flex-col gap-1">
+          <span className="text-caption text-on-surface-subtle">{w.whyNot}</span>
+          <ul aria-label={w.whyNot} className="flex flex-col gap-1">
+            {n.whyNot.map((x) => (
+              <li key={x.rule} className="flex flex-col text-body-md text-on-surface">
+                <span className="font-medium">✗ {x.rule}</span>
+                <span className="text-caption text-on-surface-subtle">{x.because}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
+      {evaluate && n.kind === "decision" ? <Counterfactuals node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} onTry={onTry} /> : null}
+      {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
+      {tried ? <TrialResult tried={tried} flow={flow} words={w} locale={locale} onStop={() => onTry(tried.input, undefined)} /> : null}
       <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
       <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
-      <p className="text-caption text-on-surface-subtle">{w.pathHint}</p>
+      <div className="flex flex-col gap-1.5">
+        <p className="text-caption text-on-surface-subtle">{w.pathHint}</p>
+        <Button size="sm" variant="outline" className="w-fit" aria-pressed={pathOnly} onClick={() => onPathOnly(!pathOnly)}>
+          {pathOnly ? w.wholeTree : w.pathOnly}
+        </Button>
+      </div>
     </section>
+  );
+}
+
+/** A rule's output as written ("39.9", "\"evet\"") read as a value, so it is shown the same way as the chosen row's. */
+function outputOf(r: ExplainedTable["rules"][number], locale?: string): string {
+  if (r.output !== undefined) return showValue(r.output, locale, 40);
+  const l = literal(r.then);
+  return l ? showValue(l.value, locale, 40) : r.then.join(", ");
+}
+
+function literal(then: string[]): { value: unknown } | undefined {
+  const t = then.join(", ").trim();
+  if (/^-?\d+(\.\d+)?$/.test(t)) return { value: Number(t) };
+  if (t.length > 1 && t.startsWith('"') && t.endsWith('"') && !t.slice(1, -1).includes('"')) return { value: t.slice(1, -1) };
+  if (t === "true" || t === "false") return { value: t === "true" };
+  return undefined;
+}
+
+/**
+ * A decision table read down, as a narrow panel needs: each row with its conditions marked kept (✓) or failed (✗)
+ * against today's values, and the row that won highlighted, as a decision instance view does.
+ */
+function RuleList({ table: t, words: w, locale }: { table: ExplainedTable; words: FlowWords; locale?: string }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-caption text-on-surface-subtle">
+        {w.tableRows} · {w.policy(t.hitPolicy)}
+      </span>
+      <ol aria-label={w.tableRows} className="flex flex-col gap-1.5">
+        {t.rules.map((r) => {
+          const hit = t.hits.includes(r.index);
+          return (
+            <li key={r.index} className={cn("flex flex-col gap-0.5 rounded-sm border px-2 py-1.5", hit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1")}>
+              <span className="flex items-baseline gap-2 text-caption">
+                <span className="min-w-0 flex-1 font-medium text-on-surface">
+                  {w.row(r.index + 1)}
+                  {r.annotation ? ` · ${r.annotation}` : ""}
+                </span>
+                {hit ? <span className="shrink-0 text-on-surface-brand">✓ {w.chosen}</span> : null}
+              </span>
+              <ul className="flex flex-col">
+                {t.inputs.map((i, k) => (
+                  <li key={k} className={cn("flex gap-1.5 text-caption", r.entries[k] === false ? "text-on-surface" : "text-on-surface-subtle")}>
+                    <span aria-hidden className="w-3 shrink-0">
+                      {r.entries[k] === false ? "✗" : r.entries[k] || r.when[k]?.trim() === "-" ? "✓" : "·"}
+                    </span>
+                    <span className="min-w-0 break-words">
+                      {i.label ?? i.expression}: {r.when[k]?.trim() === "-" ? w.any : testWords(r.when[k] ?? "-", w)}
+                      {r.entries[k] === false ? ` (${showValue(i.value, locale, 24)})` : ""}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <span className="text-caption text-on-surface">→ {outputOf(r, locale)}</span>
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
+/* ── What if ── */
+
+function trialLit(flow: FlowModel, t: WhatIfResult, w: FlowWords, locale?: string): Lit {
+  const input = flow.nodes.get(t.input);
+  const notes = new Map<string, FlowLink>(t.changes.map((c) => [c.node, { node: c.node, note: c.note }]));
+  notes.set(t.input, { node: t.input, note: `${showValue(input?.value, locale, 24)} → ${showValue(t.value, locale, 24)}` });
+  return { nodes: t.nodes, edges: new Set(flow.edges.filter((e) => t.nodes.has(e.from) && t.nodes.has(e.to)).map((e) => e.id)), notes, marker: w.wouldBe };
+}
+
+/** The nearest one-input changes that would give a decision another value, each one click from trying it. */
+function Counterfactuals({ node, flow, evaluate, words: w, locale, onTry }: { node: FlowNode; flow: FlowModel; evaluate: WhatIfEvaluate; words: FlowWords; locale?: string; onTry: (input: string, value: unknown) => void }) {
+  const list = React.useMemo(() => counterfactuals(flow, evaluate, node.id), [flow, evaluate, node.id]);
+  if (!list.length) return null;
+  return (
+    <div className="flex flex-col gap-1">
+      <span className="text-caption text-on-surface-subtle">{w.otherwiseIf}</span>
+      <ul aria-label={w.otherwiseIf} className="flex flex-col gap-1">
+        {list.map((c) => (
+          <li key={c.input}>
+            <button type="button" onClick={() => onTry(c.input, c.value)} className={cn("w-full rounded-sm border border-line bg-surface-1 px-2 py-1.5 text-left text-caption text-on-surface hover:bg-overlay-hover", FOCUS)}>
+              {w.ifWere(flow.nodes.get(c.input)?.title ?? c.input, showValue(c.value, locale, 24))} → <span className="font-medium">{showValue(c.to, locale, 40)}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Try a value for an input: suggested values from the tables that test it, or one typed in. */
+function TryValue({ node, flow, words: w, locale, tried, onTry }: { node: FlowNode; flow: FlowModel; words: FlowWords; locale?: string; tried?: WhatIfResult; onTry: (input: string, value: unknown) => void }) {
+  const [text, setText] = React.useState("");
+  const suggestions = React.useMemo(() => suggestionsFor(flow, node.id), [flow, node.id]);
+  const typed = typeof node.value === "boolean" ? undefined : typeof node.value === "number" ? (text.trim() ? Number(text.replace(",", ".")) : Number.NaN) : text;
+  const valid = typed !== undefined && !(typeof typed === "number" && Number.isNaN(typed)) && typed !== "";
+  return (
+    <div className="flex flex-col gap-1.5">
+      <span className="text-label text-on-surface">{w.whatIf}</span>
+      <span className="text-caption text-on-surface-subtle">{w.whatIfHint}</span>
+      {suggestions.length ? (
+        <div className="flex flex-wrap gap-1.5">
+          {suggestions.map((v) => (
+            <SuggestionButton key={JSON.stringify(v)} on={tried?.input === node.id && JSON.stringify(tried.value) === JSON.stringify(v)} onClick={() => onTry(node.id, v)}>
+              {showValue(v, locale, 24)}
+            </SuggestionButton>
+          ))}
+        </div>
+      ) : null}
+      {typeof node.value === "boolean" ? null : (
+        <form
+          className="flex gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            if (valid) onTry(node.id, typed);
+          }}
+        >
+          <Input aria-label={w.valueLabel(node.title)} inputMode={typeof node.value === "number" ? "decimal" : "text"} value={text} onChange={(e) => setText(e.target.value)} className="min-w-0 flex-1" />
+          <Button type="submit" size="sm" variant="outline" disabled={!valid}>
+            {w.tryValue}
+          </Button>
+        </form>
+      )}
+    </div>
+  );
+}
+
+function SuggestionButton({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <Button size="sm" variant="outline" aria-pressed={on} className={on ? "bg-selected" : undefined} onClick={onClick}>
+      {children}
+    </Button>
+  );
+}
+
+function TrialResult({ tried, flow, words: w, locale, onStop }: { tried: WhatIfResult; flow: FlowModel; words: FlowWords; locale?: string; onStop: () => void }) {
+  const title = (id: string) => flow.nodes.get(id)?.title ?? id;
+  const groups = [
+    { title: w.rows.decisions, items: tried.changes.filter((c) => flow.nodes.get(c.node)?.kind === "decision") },
+    { title: w.rows.screen, items: tried.changes.filter((c) => flow.nodes.get(c.node)?.kind === "component") },
+  ].filter((g) => g.items.length);
+  return (
+    <div role="group" aria-live="polite" aria-label={w.ifWere(title(tried.input), showValue(tried.value, locale, 24))} className="flex flex-col gap-1.5 rounded-sm border border-line-brand bg-brand-subtle p-2">
+      <span className="text-label text-on-surface">{w.ifWere(title(tried.input), showValue(tried.value, locale, 24))}</span>
+      {groups.length ? (
+        groups.map((g) => (
+          <div key={g.title} className="flex flex-col gap-0.5">
+            <span className="text-caption text-on-surface-subtle">{g.title}</span>
+            <ul className="flex flex-col gap-0.5">
+              {g.items.map((c) => (
+                <li key={c.node} className="text-caption text-on-surface break-words">
+                  <span className="font-medium">{title(c.node)}</span>: {c.note}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))
+      ) : (
+        <span className="text-caption text-on-surface">{w.noChange}</span>
+      )}
+      <Button size="sm" variant="ghost" className="w-fit" onClick={onStop}>
+        {w.stopTrying}
+      </Button>
+    </div>
   );
 }
 

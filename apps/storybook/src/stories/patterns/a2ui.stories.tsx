@@ -349,6 +349,32 @@ export const Decisions: StoryObj = {
     await expect(card("vergiGerekli")).not.toHaveClass(/bg-brand-subtle/);
     await expect(tree.getAllByRole("button", { pressed: true })).toHaveLength(1);
 
+    // Why not the other rows, and the nearest change that would give another value.
+    await userEvent.click(decisions.getByRole("button", { name: /Kargo ücreti \(₺\)/ }));
+    const shipping = within(flow.getByRole("region", { name: "Ayrıntı: Kargo ücreti (₺)" }));
+    await expect(within(shipping.getByRole("list", { name: "Neden öteki satırlar değil" })).getByText("Ara toplam ≥ 750 olmalı; şu an 420")).toBeVisible();
+    await expect(within(shipping.getByRole("list", { name: "Tablonun satırları" })).getAllByRole("listitem").length).toBeGreaterThan(3);
+    // What if: tried in the view only, the form keeps today's values.
+    await userEvent.click(within(shipping.getByRole("list", { name: "Ne değişseydi farklı olurdu" })).getByRole("button", { name: /Teslimat şehri “ist” olsaydı → 39,9/ }));
+    const trial = within(shipping.getByRole("group", { name: "Teslimat şehri “ist” olsaydı" }));
+    await expect(trial.getByText(/59,9 → 39,9/)).toBeVisible();
+    await expect(card("kargo")).toHaveTextContent("olsaydı");
+    await expect(total()).toHaveTextContent("₺479,90");
+    await userEvent.click(trial.getByRole("button", { name: "Denemeyi bitir" }));
+    await expect(card("kargo")).not.toHaveTextContent("olsaydı");
+    // An input tried with a value: the screen element it would hide is named.
+    await userEvent.click(card("kurumsal")!);
+    const company = within(flow.getByRole("region", { name: "Ayrıntı: Kurumsal fatura" }));
+    await userEvent.click(company.getByRole("button", { name: "hayır" }));
+    await expect(within(company.getByRole("group", { name: "Kurumsal fatura hayır olsaydı" })).getByText(/gizlenirdi/)).toBeVisible();
+    await expect(form.getByRole("textbox", { name: "Vergi numarası" })).toBeVisible();
+    // Only this path: the cards that have nothing to do with it leave the tree.
+    await userEvent.click(company.getByRole("button", { name: "Yalnızca bu yolu göster" }));
+    await expect(card("indirim")).toBeNull();
+    await userEvent.click(company.getByRole("button", { name: "Bütün ağacı göster" }));
+    await expect(card("indirim")).not.toBeNull();
+    await userEvent.click(company.getByRole("button", { name: "Seçimi kaldır" }));
+
     // emit from a Button: the rule sets the coupon, the table picks 10 %, the app's toast runs.
     await userEvent.type(form.getByRole("textbox", { name: "Kupon kodu" }), "yuzde10");
     await userEvent.click(form.getByRole("button", { name: "Uygula" }));

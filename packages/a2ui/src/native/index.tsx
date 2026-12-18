@@ -57,8 +57,23 @@ export { A2uiProvider } from "./provider.tsx";
 export { defineA2uiComponent, useA2ui, useA2uiCatalogJson, useA2uiCatalogText, useA2uiFunctions, useA2uiProcessor, type A2uiComponent, type A2uiConnections, type A2uiProviderProps } from "../react/provider.tsx";
 export { useInputValue, type RenderContext } from "../react/surface.tsx";
 export { DecisionsInspector, type DecisionsInspectorProps } from "./decisions.tsx";
-export { DecisionFlow, type DecisionFlowMode, type DecisionFlowProps } from "./decision-flow.tsx";
-export { useDecisionFlow, buildFlow, flowWords, pathThrough, summaryOf, type FlowModel, type FlowStep, type FlowNode } from "../react/decision-flow.ts";
+export { DecisionFlow, type DecisionFlowDensity, type DecisionFlowMode, type DecisionFlowProps } from "./decision-flow.tsx";
+export {
+  useDecisionFlow,
+  buildFlow,
+  flowWords,
+  pathThrough,
+  summaryOf,
+  onlyPath,
+  whatIf,
+  counterfactuals,
+  suggestionsFor,
+  type FlowModel,
+  type FlowStep,
+  type FlowNode,
+  type WhatIfEvaluate,
+  type WhatIfResult,
+} from "../react/decision-flow.ts";
 export { useDecisionEngine, useSurfaceDecisions } from "../react/decisions-model.ts";
 export { DecisionEngine, describeDecisionLanguage, type DecisionGraph, type JournalEntry, type Operation } from "@kit/decisions";
 

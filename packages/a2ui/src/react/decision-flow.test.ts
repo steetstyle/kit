@@ -5,7 +5,7 @@ import { componentState, surfaceLinks } from "../core/decision-links.ts";
 import { KIT_CATALOG_ID } from "../core/kit-catalog.ts";
 import { MessageProcessor } from "../core/processor.ts";
 import type { Component } from "../core/types.ts";
-import { buildFlow, neighbours, pathThrough, summaryOf, withValues } from "./decision-flow.ts";
+import { buildFlow, counterfactuals, flowWords, neighbours, onlyPath, pathThrough, suggestionsFor, summaryOf, testWords, whatIf, withValues, type WhatIfEvaluate } from "./decision-flow.ts";
 
 const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
@@ -61,7 +61,8 @@ function setup() {
     const ctx = p.context(s);
     return buildFlow({ view: e.view(), journal: e.journal(), modules: e.graph(), links, states: new Map(links.map((l) => [l.id, componentState(l, s, ctx)])), explain: (n) => e.explain(n).table, locale: "tr-TR" });
   };
-  return { p, flow };
+  const evaluate: WhatIfEvaluate = (names, inputs) => p.decisions("s")!.evaluate(names, { inputs });
+  return { p, flow, evaluate };
 }
 
 test("expressions read with today's values, quoted text and booleans left as written", () => {
@@ -83,7 +84,10 @@ test("every node has a readable title and says why it has its value", () => {
   assert.equal(node("tutar").reason, "“Sepet tutarı (₺)” alanından");
   assert.equal(node("kupon").reason, "Kural: Kullanıcı kupon girince");
   assert.equal(node("indirim").reason, "Kupon boş, Tutar 420 → 2. satır: diğer durumlar");
-  assert.equal(node("odenecek").reason, "tutar - indirim → 420 - 0");
+  assert.equal(node("odenecek").reason, "tutar - indirim → 420 - 0 = 420");
+  assert.equal(node("vergiGerekli").reason, "kurumsal = true → false = true → hayır");
+  // A screen element shown by a decision says so in words.
+  assert.equal(node("c:tax").reason, "vergiGerekli: hayır → gizli");
 });
 
 test("the summary lists inputs, then decisions, then what the screen shows", () => {
@@ -125,4 +129,50 @@ test("a step follows the button press down to the screen and the app", async () 
   // The rows read top to bottom: what was touched comes before what the screen shows.
   assert.ok(chain.indexOf("odenecek 420 → 378") < chain.findIndex((c) => c.startsWith("c:total")));
   assert.equal(f.nodes.get("indirim")!.reason, "Kupon “YUZDE10”, Tutar 420 → 1. satır: 100 ₺ üstüne %10");
+});
+
+test("table tests read as words, and the rows that did not match say what they needed", () => {
+  const w = flowWords("tr-TR");
+  assert.equal(testWords('"ist", "izm"', w), "“ist” ya da “izm”");
+  assert.equal(testWords(">= 750", w), "≥ 750");
+  const { flow } = setup();
+  // Row 1 needs the coupon YUZDE10; today it is empty. Only rows above the winner are listed.
+  assert.deepEqual(flow().nodes.get("indirim")!.whyNot, [{ rule: "100 ₺ üstüne %10", because: "Kupon “YUZDE10” olmalı; şu an boş" }]);
+});
+
+test("what if: an input tried without touching the screen lists every decision and element it would change", () => {
+  const { p, flow, evaluate } = setup();
+  const f = flow();
+  const w = flowWords("tr-TR");
+  assert.deepEqual(suggestionsFor(f, "kupon"), ["YUZDE10"]);
+  assert.deepEqual(suggestionsFor(f, "kurumsal"), [true]);
+  const t = whatIf(f, evaluate, "kurumsal", true, w, "tr-TR");
+  assert.deepEqual(
+    t.changes.map((c) => `${c.node} ${c.note}`),
+    ["vergiGerekli hayır → evet", "c:tax görünürdü"],
+  );
+  assert.ok(t.nodes.has("kurumsal") && t.nodes.has("c:tax"));
+  // Nothing was written: the screen and the engine keep today's values.
+  assert.equal(p.decisions("s")!.evaluate(["vergiGerekli"]).vergiGerekli, false);
+  assert.equal(whatIf(f, evaluate, "kurumsal", false, w, "tr-TR").changes.length, 0);
+});
+
+test("the nearest change that would give a decision another value, one input at a time", () => {
+  const { flow, evaluate } = setup();
+  const f = flow();
+  const c = counterfactuals(f, evaluate, "indirim");
+  assert.deepEqual(c.map((x) => [x.input, x.value, x.to]), [["kupon", "YUZDE10", 42]]);
+  assert.deepEqual(counterfactuals(f, evaluate, "vergiGerekli").map((x) => [x.input, x.value]), [["kurumsal", true]]);
+});
+
+test("path only keeps the rows and lines of one path", () => {
+  const { flow } = setup();
+  const f = flow();
+  const keep = pathThrough(f, "vergiGerekli").nodes;
+  const only = onlyPath(f, keep);
+  const ids = only.rows.flatMap((r) => r.nodes.map((n) => n.id));
+  assert.ok(ids.includes("vergiGerekli") && ids.includes("c:tax"));
+  assert.ok(!ids.includes("indirim"));
+  assert.ok(only.rows.every((r) => r.nodes.length));
+  assert.ok(only.edges.every((e) => keep.has(e.from) && keep.has(e.to)));
 });
