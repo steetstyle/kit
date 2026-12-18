@@ -161,6 +161,10 @@ export interface FlowWords {
   affects: string;
   whyNot: string;
   tableRows: string;
+  /** The disclosure that opens a table's rows: "Tablonun bütün satırları (3)". */
+  showRows: (count: number) => string;
+  /** What the tree's lines and keys mean, next to the tree rather than in a separate legend. */
+  key: { title: string; flows: string; reads: string; lit: string; keys: string };
   any: string;
   policy: (p: string) => string;
   shouldBe: (label: string, test: string, now: string) => string;
@@ -247,6 +251,8 @@ const TR: FlowWords = {
   affects: "Neyi etkiliyor",
   whyNot: "Neden öteki satırlar değil",
   tableRows: "Tablonun satırları",
+  showRows: (count) => `Tablonun bütün satırları (${count})`,
+  key: { title: "Nasıl okunur", flows: "değer akar", reads: "kural okur", lit: "seçilen yol", keys: "Klavyede oklar kartlar arasında gezer, Enter seçer, Esc kapatır." },
   any: "her değer",
   policy: (p) => ({ FIRST: "ilk uyan satır kazanır", UNIQUE: "yalnız bir satır uymalı", ANY: "uyan satırlar aynı sonucu vermeli", PRIORITY: "önceliği yüksek sonuç kazanır", COLLECT: "uyan bütün satırlar toplanır", "RULE ORDER": "uyan satırlar sırayla", "OUTPUT ORDER": "uyan satırlar sonuç sırasıyla" })[p] ?? p,
   shouldBe: (label, test, now) => `${label} ${test} olmalı; şu an ${now}`,
@@ -330,6 +336,8 @@ const EN: FlowWords = {
   affects: "Affects",
   whyNot: "Why not the other rows",
   tableRows: "The table's rows",
+  showRows: (count) => `All rows of the table (${count})`,
+  key: { title: "How to read it", flows: "a value flows", reads: "a rule reads", lit: "the chosen path", keys: "On a keyboard the arrows move between cards, Enter picks, Esc closes." },
   any: "any value",
   policy: (p) => ({ FIRST: "the first matching row wins", UNIQUE: "only one row may match", ANY: "matching rows must agree", PRIORITY: "the highest-priority result wins", COLLECT: "every matching row is collected", "RULE ORDER": "matching rows in order", "OUTPUT ORDER": "matching rows by output order" })[p] ?? p,
   shouldBe: (label, test, now) => `${label} should be ${test}; it is ${now}`,

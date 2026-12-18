@@ -75,7 +75,9 @@ The tree reads top to bottom, in rows:
 5. **Ekranda sonuç**: what changes on screen (the total's rows, "Vergi numarası: gizli").
 6. **Uygulamaya yaptırılan**: app functions the graph calls (`showToast()`), and rules that react to results.
 
-Arrows run from a source to what uses it. An arrow that skips rows runs in the gap between columns, never behind a card. A dashed arrow is a guard: a rule reading a decision.
+Arrows run from a source to what uses it. An arrow that skips rows runs in the gap between columns, never behind a card. A dashed arrow is a guard: a rule reading a decision. A short key above the tree says this in words ("Nasıl okunur: değer akar · kural okur · seçilen yol").
+
+Point at a card and its path lights up until the pointer leaves; nothing opens until it is picked. The tree is one tab stop: the arrow keys move from card to card as they are drawn, Home and End go to the first and last, Enter picks, Esc closes the details and puts the keyboard back on the card.
 
 **Şu anki durum** (right now) shows the decision as it stands, with a "Şu anki karar" list beside the tree: inputs, then decisions, then the screen, each with its value and its reason in words ("Kupon “YUZDE10”, Tutar 420 → 2. satır: 100 ₺ üstüne %10"). Pick a line or a card: its path lights up (everything it depends on and everything it affects), the rest fades, and its details say "Nereden geliyor" and "Neyi etkiliyor" as buttons to walk the tree.
 
@@ -85,7 +87,7 @@ Arrows run from a source to what uses it. An arrow that skips rows runs in the g
 
 The details of a picked node answer the questions people ask about a result:
 
-- **Why this row?** "Tablonun satırları" reads the table down: each row's conditions with ✓ (kept), ✗ (failed, with today's value) and the output, the winning row marked, and the hit policy in words ("ilk uyan satır kazanır").
+- **Why this row?** "Tablonun bütün satırları (3)" opens the table read down (closed at first, since the reason and the lines below already say what it shows): each row's conditions with ✓ (kept), ✗ (failed, with today's value) and the output, the winning row marked, and the hit policy in words ("ilk uyan satır kazanır").
 - **Why not the other rows?** "Neden öteki satırlar değil" names what each row above the winner needed, with the gap for a number: "750 ₺ üstü ücretsiz: Ara toplam ≥ 750 olmalı; şu an 420 (330 eksik)", "Büyükşehir: Şehir “ist” ya da “izm” olmalı; şu an “ank”". The summary shows the same lines under the decision.
 - **What would change it?** "Ne değişseydi farklı olurdu" lists, for each input a person can change, the nearest value that gives another result, and the decisions it changes on the way: "Sepet tutarı (₺) 750 ya da üstü olsaydı → 0 · Ara toplam (₺) 420 → 750", "Teslimat şehri “ist” olsaydı → 39,9". A click tries it.
 - **What if?** On an input, "Ya şöyle olsaydı?" offers the values its tables test (“HOSGELDIN”, “YUZDE10”; the other side of a switch), the values that take a decision further down across one of its thresholds ("750 · Ara toplam (₺) ≥ 750"), the range it can take ("Alabileceği değerler: 0–1.500, adım 50") and a field for any value. The engine evaluates the graph with that value only (`evaluate(names, { inputs })`): nothing on screen or in the journal changes. The result lists the decisions that would change, before → after, and the screen elements that would appear, hide or change; the same cards light in the tree with "● olsaydı". "Denemeyi bitir" ends it.
@@ -93,7 +95,9 @@ The details of a picked node answer the questions people ask about a result:
 - **Only this path.** "Yalnızca bu yolu göster" drops every card that is not on the picked node's path, so a large graph reads as the few rows that matter.
 - **Less on each card.** "Kart ayrıntısı: Kısa / Ayrıntılı": short cards show only what a node is and its value; the rows, expressions and rule actions stay one click away in the details.
 
-On a phone the tree is a list of rows without arrows, and a picked line opens its details right under it; a card picked in the tree opens its details under its row.
+The details read in the order people ask: the value, why (the reason), why not the other rows, what would change it and what if, then the whole table, then where it comes from and what it affects.
+
+On a wide view (1024 px or more, measured on the view itself, so it works in any container) the details sit in a side panel that stays in view while the tree scrolls. On a narrower one, and on a phone, a picked line opens its details right under it, and a card picked in the tree opens its details under its row. On a phone the tree is a list of rows without arrows.
 
 ### Why it looks like this
 
@@ -127,6 +131,15 @@ The third round looked at how to find the change, not only show it:
 - A rule that holds whatever else changes ("ya da üstü") reads as a sufficient condition: [Anchors (Ribeiro, Singh & Guestrin)](https://homes.cs.washington.edu/~marcotcr/aaai18.pdf).
 - Say how much is missing, as a checkout says how much more gives free shipping: [Baymard on free-shipping messages](https://baymard.com/blog/avoid-banners-only-free-shipping). Hence "(330 eksik)".
 - A missing answer is explained by the condition that filtered it out: [Chapman & Jagadish, Why not?](https://doi.org/10.1145/1559845.1559901).
+
+The fourth round looked at how the view reads and is used:
+
+- Show the answer first and put the rest behind one clear control: [NN/g on progressive disclosure](https://www.nngroup.com/articles/progressive-disclosure/). Hence the closed "Tablonun bütün satırları" and the order of the details.
+- An inspector shows the details of what is selected and changes with the selection: [Apple's guidelines on panels](https://developer.apple.com/design/human-interface-guidelines/panels). Hence the side panel that stays in view; on a narrow view, under what was picked.
+- Content that stays in view must not cover what has the keyboard: [WCAG 2.2, Focus Not Obscured](https://www.w3.org/WAI/WCAG22/Understanding/focus-not-obscured-minimum.html). Hence a panel in its own column, never over the tree.
+- A group of controls is one tab stop, and the arrow keys move inside it: [WAI-ARIA Authoring Practices, keyboard interface](https://www.w3.org/WAI/ARIA/apg/practices/keyboard-interface/). Hence the tree's keys, and Esc.
+- Light a node's neighbours when the pointer is on it, and fade the rest rather than hide it, so the whole stays in view: [yWorks on exploring relations in a diagram](https://www.yworks.com/pages/exploring-relations-in-a-diagram).
+- Name what lines mean in words next to them rather than in a separate legend, and not by colour alone: [the EU data visualisation guide on direct labelling](https://data.europa.eu/apps/data-visualisation-guide/direct-labelling). Hence the key right above the tree: each line style (plain, dashed, thick) beside its meaning in words, so it does not rest on colour.
 
 ## Standards
 

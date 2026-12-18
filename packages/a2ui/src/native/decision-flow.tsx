@@ -1,9 +1,10 @@
 // The decision flow on native: the same model as web, laid out for a phone. The chosen step's path reads top to
 // bottom with arrows between its links; under it the tree in the same rows as web, the step's nodes lit; steps
 // scroll sideways. Tap a link or a node for its details.
-import { Badge, Button, Icon, Input, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui-native";
+import { Badge, Button, Collapsible, CollapsibleContent, CollapsibleTrigger, Icon, Input, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui-native";
 import { cn } from "@kit/ui-native/lib/utils";
 import {
+  ChevronDownIcon,
   ChevronLeftIcon,
   ChevronRightIcon,
   ChevronsUpDownIcon,
@@ -537,7 +538,6 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
       {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
       {link?.note && link.note !== showValue(n.value, locale, 80) ? <Text>{link.note}</Text> : null}
       {n.reason ? <Text>{n.reason}</Text> : null}
-      {n.table ? <RuleList table={n.table} words={w} locale={locale} /> : null}
       {n.expression && !n.table && !filled ? <Text variant="code">{n.expression}</Text> : null}
       {n.whyNot ? (
         <View aria-label={w.whyNot} className="gap-1">
@@ -553,6 +553,7 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
       {evaluate && n.kind === "decision" ? <Counterfactuals node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} onTry={onTry} /> : null}
       {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
       {tried ? <TrialResult tried={tried} flow={flow} words={w} locale={locale} onStop={() => onTry(tried.input, undefined)} /> : null}
+      {n.table ? <RuleList table={n.table} words={w} locale={locale} /> : null}
       <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
       <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
       <View className="gap-1.5">
@@ -580,35 +581,49 @@ function literal(then: string[]): { value: unknown } | undefined {
   return undefined;
 }
 
-/** A decision table read down: each row with its conditions kept (✓) or failed (✗) against today's values. */
+/**
+ * A decision table read down: each row with its conditions kept (✓) or failed (✗) against today's values. Closed at
+ * first: the reason and the why-not lines above already say what it shows.
+ */
 function RuleList({ table: t, words: w, locale }: { table: ExplainedTable; words: FlowWords; locale?: string }) {
+  const [open, setOpen] = React.useState(false);
   return (
-    <View aria-label={w.tableRows} className="gap-1.5">
-      <Text variant="caption">
-        {w.tableRows} · {w.policy(t.hitPolicy)}
-      </Text>
-      {t.rules.map((r) => {
-        const hit = t.hits.includes(r.index);
-        return (
-          <View key={r.index} className={cn("gap-0.5 rounded-sm border px-2 py-1.5", hit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1")}>
-            <View className="flex-row items-baseline gap-2">
-              <Text className="flex-1 text-caption font-medium text-on-surface">
-                {w.row(r.index + 1)}
-                {r.annotation ? ` · ${r.annotation}` : ""}
-              </Text>
-              {hit ? <Text className="text-caption text-on-surface-brand">✓ {w.chosen}</Text> : null}
-            </View>
-            {t.inputs.map((i, k) => (
-              <Text key={k} className={cn("text-caption", r.entries[k] === false ? "text-on-surface" : "text-on-surface-subtle")}>
-                {r.entries[k] === false ? "✗" : r.entries[k] || r.when[k]?.trim() === "-" ? "✓" : "·"} {i.label ?? i.expression}: {r.when[k]?.trim() === "-" ? w.any : testWords(r.when[k] ?? "-", w)}
-                {r.entries[k] === false ? ` (${showValue(i.value, locale, 24)})` : ""}
-              </Text>
-            ))}
-            <Text className="text-caption text-on-surface">→ {outputOf(r, locale)}</Text>
-          </View>
-        );
-      })}
-    </View>
+    <Collapsible open={open} onOpenChange={setOpen} className="gap-1.5">
+      <CollapsibleTrigger asChild>
+        <Button size="sm" variant="link" className="min-h-6 self-start px-0">
+          <Icon as={open ? ChevronDownIcon : ChevronRightIcon} />
+          <Text>{w.showRows(t.rules.length)}</Text>
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent>
+        <View aria-label={w.tableRows} className="gap-1.5">
+          <Text variant="caption">
+            {w.tableRows} · {w.policy(t.hitPolicy)}
+          </Text>
+          {t.rules.map((r) => {
+            const hit = t.hits.includes(r.index);
+            return (
+              <View key={r.index} className={cn("gap-0.5 rounded-sm border px-2 py-1.5", hit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1")}>
+                <View className="flex-row items-baseline gap-2">
+                  <Text className="flex-1 text-caption font-medium text-on-surface">
+                    {w.row(r.index + 1)}
+                    {r.annotation ? ` · ${r.annotation}` : ""}
+                  </Text>
+                  {hit ? <Text className="text-caption text-on-surface-brand">✓ {w.chosen}</Text> : null}
+                </View>
+                {t.inputs.map((i, k) => (
+                  <Text key={k} className={cn("text-caption", r.entries[k] === false ? "text-on-surface" : "text-on-surface-subtle")}>
+                    {r.entries[k] === false ? "✗" : r.entries[k] || r.when[k]?.trim() === "-" ? "✓" : "·"} {i.label ?? i.expression}: {r.when[k]?.trim() === "-" ? w.any : testWords(r.when[k] ?? "-", w)}
+                    {r.entries[k] === false ? ` (${showValue(i.value, locale, 24)})` : ""}
+                  </Text>
+                ))}
+                <Text className="text-caption text-on-surface">→ {outputOf(r, locale)}</Text>
+              </View>
+            );
+          })}
+        </View>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

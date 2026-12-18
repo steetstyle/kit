@@ -3,7 +3,7 @@
 // The decision flow on web: the decision tree from what the user touches down to what changes on screen, beside it
 // either the decision right now (every value with its reason) or the steps people and the agent took. Picking a node
 // lights its path (where it comes from, what it affects); picking a step lights the path that step took.
-import { Badge, Button, cn, Input, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui";
+import { Badge, Button, cn, Collapsible, CollapsibleContent, CollapsibleTrigger, Input, Text, ToggleGroup, ToggleGroupItem } from "@kit/ui";
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -120,12 +120,29 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
   // "latest" follows new steps; picking an older one holds it until the newest is picked again.
   const [picked, setPicked] = React.useState<number | "latest">("latest");
   const [focus, setFocusNow] = React.useState<string>();
+  // Where the node was picked: its details open there when the view is too narrow for a side panel.
+  const [from, setFrom] = React.useState<"tree" | "list">("tree");
+  // The card under the pointer or the keyboard: its path is shown until something is picked.
+  const [preview, setPreview] = React.useState<string>();
+  const [root, setRoot] = React.useState<HTMLElement | null>(null);
+  const wide = useWide(root);
   const setFocus = (id?: string) => {
     setFocusNow(id);
     setTrial(undefined);
+    setPreview(undefined);
     if (!id) setPathOnly(false);
   };
   const toggle = (id: string) => setFocus(id === focus ? undefined : id);
+  const pick = (place: "tree" | "list") => (id: string) => {
+    setFrom(place);
+    toggle(id);
+  };
+  // Closing the details puts the keyboard back on the card they were about.
+  const close = () => {
+    const id = focus;
+    setFocus(undefined);
+    if (id) requestAnimationFrame(() => cardIn(root, id)?.focus());
+  };
   const steps = flow?.steps ?? [];
   const step = picked === "latest" ? steps.at(-1) : (steps.find((s) => s.id === picked) ?? steps.at(-1));
   const tried = React.useMemo(() => (flow && evaluate && trial ? whatIf(flow, evaluate, trial.input, trial.value, w, loc) : undefined), [flow, evaluate, trial, w, loc]);
@@ -134,15 +151,44 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
     if (tried) return trialLit(flow, tried, w, loc);
     if (mode === "steps" && step) return { nodes: new Set(step.nodes), edges: new Set(step.edges), notes: new Map(step.chain.map((c) => [c.node, c])), marker: w.now };
     if (focus && flow.nodes.has(focus)) return { ...pathThrough(flow, focus), notes: new Map() };
+    if (mode === "now" && preview && flow.nodes.has(preview)) return { ...pathThrough(flow, preview), notes: new Map() };
     return NONE;
-  }, [flow, tried, mode, step, focus, w, loc]);
+  }, [flow, tried, mode, step, focus, preview, w, loc]);
   const shown = React.useMemo(() => (flow && pathOnly && focus && flow.nodes.has(focus) ? onlyPath(flow, pathThrough(flow, focus).nodes) : flow), [flow, pathOnly, focus]);
   if (!flow || !shown) return <Text variant="caption">{w.emptyGraph}</Text>;
   const index = step ? steps.indexOf(step) : -1;
   const go = (i: number) => setPicked(i >= steps.length - 1 ? "latest" : steps[Math.max(0, i)].id);
+  const detail =
+    focus && flow.nodes.has(focus) ? (
+      <NodeDetail
+        node={flow.nodes.get(focus)!}
+        flow={flow}
+        link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined}
+        words={w}
+        locale={loc}
+        evaluate={evaluate}
+        tried={tried}
+        pathOnly={pathOnly}
+        onPathOnly={setPathOnly}
+        onTry={(input, value) => setTrial(value === undefined ? undefined : { input, value })}
+        onFocus={setFocus}
+        onClose={close}
+      />
+    ) : null;
+  // A side panel that stays in view on a wide screen (an inspector); on a narrow one, under what was picked.
+  const inList = mode === "now" && from === "list" && summaryOf(flow).some((n) => n.id === focus);
 
   return (
-    <section aria-label={w.title} className={cn("flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4", className)}>
+    <section
+      ref={setRoot}
+      aria-label={w.title}
+      className={cn("flex min-w-0 flex-col gap-4 rounded-lg border border-line bg-surface-1 p-4", className)}
+      onKeyDown={(e) => {
+        if (e.key !== "Escape" || !focus) return;
+        e.preventDefault();
+        close();
+      }}
+    >
       <header className="flex flex-wrap items-center gap-3">
         <h2 className="text-heading-sm text-on-surface">{w.title}</h2>
         <ToggleGroup type="single" variant="outline" size="sm" aria-label={w.modeLabel} value={mode} onValueChange={(v) => v && setMode(v as DecisionFlowMode)}>
@@ -166,35 +212,52 @@ export function DecisionFlow({ processor, surfaceId, locale, mode: controlled, d
           <Text variant="caption">{w.noSteps}</Text>
         )
       ) : null}
-      <div className="flex min-w-0 flex-col items-start gap-6 xl:flex-row">
-        <FlowCanvas flow={shown} lit={lit} words={w} locale={loc} focus={focus} compact={density === "compact"} onFocus={toggle} />
-        <aside className="flex w-full min-w-0 shrink-0 flex-col gap-4 xl:w-80">
-          {focus && flow.nodes.has(focus) ? (
-            <NodeDetail
-              node={flow.nodes.get(focus)!}
-              flow={flow}
-              link={mode === "steps" ? step?.chain.find((c) => c.node === focus) : undefined}
-              words={w}
-              locale={loc}
-              evaluate={evaluate}
-              tried={tried}
-              pathOnly={pathOnly}
-              onPathOnly={setPathOnly}
-              onTry={(input, value) => setTrial(value === undefined ? undefined : { input, value })}
-              onFocus={setFocus}
-              onClose={() => setFocus(undefined)}
-            />
-          ) : null}
-          {mode === "now" ? <Summary flow={flow} words={w} locale={loc} focus={focus} onFocus={toggle} /> : <StepList steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />}
+      <div className={cn("flex min-w-0 items-start gap-6", wide ? "flex-row" : "flex-col")}>
+        <FlowCanvas
+          flow={shown}
+          lit={lit}
+          words={w}
+          locale={loc}
+          focus={focus}
+          compact={density === "compact"}
+          detail={!wide && !inList ? detail : null}
+          onFocus={pick("tree")}
+          onPreview={setPreview}
+        />
+        <aside className={cn("flex min-w-0 shrink-0 flex-col gap-4", wide ? "sticky top-0 -m-1 max-h-dvh w-80 overflow-y-auto p-1" : "w-full")}>
+          {wide ? detail : null}
+          {mode === "now" ? (
+            <Summary flow={flow} words={w} locale={loc} focus={focus} detail={!wide && inList ? detail : null} onFocus={pick("list")} />
+          ) : (
+            <StepList steps={steps} current={step} words={w} locale={loc} onPick={(s) => setPicked(s.id === steps.at(-1)?.id ? "latest" : s.id)} />
+          )}
         </aside>
       </div>
     </section>
   );
 }
 
+/** Room for the tree and a side panel: measured on the view itself, so it works in any container. */
+function useWide(el: HTMLElement | null, min = 1024): boolean {
+  const [wide, setWide] = React.useState(true);
+  React.useLayoutEffect(() => {
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const check = () => setWide(el.getBoundingClientRect().width >= min);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el, min]);
+  return wide;
+}
+
+const cardIn = (root: Element | null, id: string) =>
+  // kit-allow: a CSS selector for a card, not a class
+  root?.querySelector<HTMLElement>(`[data-flow-node="${CSS.escape(id)}"]`) ?? undefined;
+
 /* ── The decision right now ── */
 
-function Summary({ flow, words: w, locale, focus, onFocus }: { flow: FlowModel; words: FlowWords; locale?: string; focus?: string; onFocus: (id: string) => void }) {
+function Summary({ flow, words: w, locale, focus, detail, onFocus }: { flow: FlowModel; words: FlowWords; locale?: string; focus?: string; detail?: React.ReactNode; onFocus: (id: string) => void }) {
   const items = summaryOf(flow);
   const groups = (["inputs", "decisions", "screen"] as const).map((k) => ({ kind: k, title: w.rows[k], nodes: items.filter((n) => n.row === k) })).filter((g) => g.nodes.length);
   return (
@@ -208,7 +271,7 @@ function Summary({ flow, words: w, locale, focus, onFocus }: { flow: FlowModel; 
           <span className="text-caption text-on-surface-subtle">{g.title}</span>
           <ul aria-label={g.title} className="flex flex-col gap-1">
             {g.nodes.map((n) => (
-              <li key={n.id}>
+              <li key={n.id} className="flex flex-col gap-1">
                 <button
                   type="button"
                   aria-pressed={focus === n.id}
@@ -228,6 +291,7 @@ function Summary({ flow, words: w, locale, focus, onFocus }: { flow: FlowModel; 
                     </span>
                   ))}
                 </button>
+                {focus === n.id ? detail : null}
               </li>
             ))}
           </ul>
@@ -310,8 +374,25 @@ interface Line {
 }
 type Box = { x: number; y: number; w: number; h: number };
 
-function FlowCanvas({ flow, lit, words: w, locale, focus, compact, onFocus }: { flow: FlowModel; lit: Lit; words: FlowWords; locale?: string; focus?: string; compact: boolean; onFocus: (id: string) => void }) {
+interface CanvasProps {
+  flow: FlowModel;
+  lit: Lit;
+  words: FlowWords;
+  locale?: string;
+  focus?: string;
+  compact: boolean;
+  /** The details of the picked card, shown under its row when there is no side panel. */
+  detail?: React.ReactNode;
+  onFocus: (id: string) => void;
+  onPreview: (id?: string) => void;
+}
+
+function FlowCanvas({ flow, lit, words: w, locale, focus, compact, detail, onFocus, onPreview }: CanvasProps) {
   const box = React.useRef<HTMLDivElement>(null);
+  const keyId = React.useId();
+  // One tab stop for the whole tree; the arrows move between cards (a composite widget, as in WAI-ARIA).
+  const [cursor, setCursor] = React.useState<string>();
+  const stop = [cursor, focus].find((id) => id && flow.nodes.has(id)) ?? flow.rows[0]?.nodes[0]?.id;
   const [lines, setLines] = React.useState<Line[]>([]);
   const [width, setWidth] = React.useState(0);
   // As many columns as cards fit, up to the widest row; each card goes in the column under its sources.
@@ -402,51 +483,148 @@ function FlowCanvas({ flow, lit, words: w, locale, focus, compact, onFocus }: { 
   }, [measure]);
 
   return (
-    <div ref={box} role="group" aria-label={w.canvas} className="relative w-full min-w-0 flex-1">
-      <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
-        <defs>
-          <marker id="kit-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            {/* kit-allow: SVG fills have no bg-* utility; fill-line-input is the same role as border-line-input */}
-            <path d="M0,0 L8,4 L0,8 z" className="fill-line-input" />
-          </marker>
-          <marker id="kit-flow-arrow-lit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-            {/* kit-allow: SVG fills have no bg-* utility; fill-line-brand is the same role as border-line-brand */}
-            <path d="M0,0 L8,4 L0,8 z" className="fill-line-brand" />
-          </marker>
-        </defs>
-        {lines.map((l) => (
-          <path
-            key={l.id}
-            d={l.d}
-            fill="none"
-            // kit-allow: SVG strokes have no line-* utility family; stroke-line-* are the same roles as border-line-*
-            className={l.lit ? "stroke-line-brand" : anyLit ? "stroke-line" : "stroke-line-input"}
-            strokeWidth={l.lit ? 2 : 1}
-            strokeDasharray={l.dashed ? "4 3" : undefined}
-            markerEnd={`url(#${l.lit ? "kit-flow-arrow-lit" : "kit-flow-arrow"})`}
-          />
-        ))}
-      </svg>
-      <ol className="relative flex flex-col gap-8">
-        {flow.rows.map((r) => {
-          const at = rowColumns(
-            r.nodes.map((n) => n.x ?? 0.5),
-            columns,
-          );
-          return (
-            <li key={r.id} className="flex flex-col gap-2">
-              <span className="w-fit bg-surface-1 pr-2 text-caption text-on-surface-subtle">{r.title}</span>
-              <ul data-flow-row={r.id} className="grid items-start gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
-                {r.nodes.map((n, i) => (
-                  <li key={n.id} style={at ? { gridColumnStart: at[i] + 1, gridRowStart: 1 } : undefined}>
-                    <NodeCard node={n} lit={lit.nodes.has(n.id)} marker={lit.marker} link={lit.notes.get(n.id)} words={w} locale={locale} focused={focus === n.id} compact={compact} onFocus={onFocus} />
-                  </li>
-                ))}
-              </ul>
-            </li>
-          );
-        })}
-      </ol>
+    <div className="flex w-full min-w-0 flex-1 flex-col gap-3">
+      <TreeKey id={keyId} words={w} />
+      <div
+        ref={box}
+        role="group"
+        aria-label={w.canvas}
+        aria-describedby={keyId}
+        className="relative w-full min-w-0"
+        onKeyDown={(e) => {
+          const to = nextCard(box.current, e.target as HTMLElement, e.key);
+          if (to === undefined) return;
+          e.preventDefault();
+          to?.focus();
+        }}
+        onPointerLeave={() => onPreview(undefined)}
+        onBlur={(e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) onPreview(undefined);
+        }}
+      >
+        <svg aria-hidden className="pointer-events-none absolute inset-0 size-full overflow-visible">
+          <defs>
+            <marker id="kit-flow-arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              {/* kit-allow: SVG fills have no bg-* utility; fill-line-input is the same role as border-line-input */}
+              <path d="M0,0 L8,4 L0,8 z" className="fill-line-input" />
+            </marker>
+            <marker id="kit-flow-arrow-lit" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              {/* kit-allow: SVG fills have no bg-* utility; fill-line-brand is the same role as border-line-brand */}
+              <path d="M0,0 L8,4 L0,8 z" className="fill-line-brand" />
+            </marker>
+          </defs>
+          {lines.map((l) => (
+            <path
+              key={l.id}
+              d={l.d}
+              fill="none"
+              // kit-allow: SVG strokes have no line-* utility family; stroke-line-* are the same roles as border-line-*
+              className={l.lit ? "stroke-line-brand" : anyLit ? "stroke-line" : "stroke-line-input"}
+              strokeWidth={l.lit ? 2 : 1}
+              strokeDasharray={l.dashed ? "4 3" : undefined}
+              markerEnd={`url(#${l.lit ? "kit-flow-arrow-lit" : "kit-flow-arrow"})`}
+            />
+          ))}
+        </svg>
+        <ol className="relative flex flex-col gap-8">
+          {flow.rows.map((r) => {
+            const at = rowColumns(
+              r.nodes.map((n) => n.x ?? 0.5),
+              columns,
+            );
+            return (
+              <li key={r.id} className="flex flex-col gap-2">
+                <span className="w-fit bg-surface-1 pr-2 text-caption text-on-surface-subtle">{r.title}</span>
+                <ul data-flow-row={r.id} className="grid items-start gap-x-6 gap-y-4" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+                  {r.nodes.map((n, i) => (
+                    <li key={n.id} style={at ? { gridColumnStart: at[i] + 1, gridRowStart: 1 } : undefined}>
+                      <NodeCard
+                        node={n}
+                        lit={lit.nodes.has(n.id)}
+                        marker={lit.marker}
+                        link={lit.notes.get(n.id)}
+                        words={w}
+                        locale={locale}
+                        focused={focus === n.id}
+                        compact={compact}
+                        tabbable={stop === n.id}
+                        onFocus={onFocus}
+                        onReach={(id, how) => {
+                          if (how !== "pointer") setCursor(id);
+                          if (how !== "focus") onPreview(id);
+                        }}
+                        onLeave={() => onPreview(undefined)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+                {detail && r.nodes.some((n) => n.id === focus) ? <div className="relative">{detail}</div> : null}
+              </li>
+            );
+          })}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+// kit-allow: a CSS attribute selector for the cards, not a class
+const CARDS = "[data-flow-node]";
+
+/** The card an arrow key goes to, by where the cards are drawn: undefined for any other key. */
+function nextCard(root: HTMLElement | null, from: HTMLElement, key: string): HTMLElement | null | undefined {
+  if (!["ArrowRight", "ArrowLeft", "ArrowDown", "ArrowUp", "Home", "End"].includes(key)) return undefined;
+  const here = from.closest<HTMLElement>(CARDS);
+  if (!root || !here) return undefined;
+  const cards = [...root.querySelectorAll<HTMLElement>(CARDS)].map((el) => ({ el, r: el.getBoundingClientRect() }));
+  if (key === "Home") return cards[0]?.el ?? null;
+  if (key === "End") return cards.at(-1)?.el ?? null;
+  const f = here.getBoundingClientRect();
+  const mid = (r: DOMRect) => r.left + r.width / 2;
+  const others = cards.filter((c) => c.el !== here);
+  const sameLine = (r: DOMRect) => Math.abs(r.top - f.top) < 8;
+  const nearest = (list: typeof cards, by: (r: DOMRect) => number) => list.sort((a, b) => by(a.r) - by(b.r))[0]?.el ?? null;
+  if (key === "ArrowRight") return nearest(others.filter((c) => sameLine(c.r) && c.r.left > f.left), (r) => r.left);
+  if (key === "ArrowLeft") return nearest(others.filter((c) => sameLine(c.r) && c.r.left < f.left), (r) => -r.left);
+  const below = key === "ArrowDown";
+  const side = others.filter((c) => (below ? c.r.top >= f.bottom - 1 : c.r.bottom <= f.top + 1));
+  if (!side.length) return null;
+  const line = below ? Math.min(...side.map((c) => c.r.top)) : Math.max(...side.map((c) => c.r.top));
+  return nearest(side.filter((c) => Math.abs(c.r.top - line) < 8), (r) => Math.abs(mid(r) - mid(f)));
+}
+
+/** What the lines mean, in words beside small samples, right above the tree. */
+function TreeKey({ id, words: w }: { id: string; words: FlowWords }) {
+  const sample = (dashed: boolean, lit: boolean) => (
+    <svg aria-hidden width="24" height="8" viewBox="0 0 24 8" className="shrink-0 overflow-visible">
+      <line
+        x1="0"
+        y1="4"
+        x2="24"
+        y2="4"
+        // kit-allow: SVG strokes have no line-* utility family; stroke-line-* are the same roles as border-line-*
+        className={lit ? "stroke-line-brand" : "stroke-line-input"}
+        strokeWidth={lit ? 2 : 1}
+        strokeDasharray={dashed ? "4 3" : undefined}
+      />
+    </svg>
+  );
+  return (
+    <div id={id} className="flex flex-wrap items-center gap-x-4 gap-y-1 text-caption text-on-surface-subtle">
+      <span className="font-medium text-on-surface">{w.key.title}</span>
+      <span className="inline-flex items-center gap-1.5">
+        {sample(false, false)}
+        {w.key.flows}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        {sample(true, false)}
+        {w.key.reads}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        {sample(false, true)}
+        {w.key.lit}
+      </span>
+      <span>{w.key.keys}</span>
     </div>
   );
 }
@@ -497,14 +675,37 @@ function rounded(points: [number, number][], r = 8): string {
   return `${d} L${last[0]},${last[1]}`;
 }
 
-function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, compact, onFocus }: { node: FlowNode; lit: boolean; marker?: string; link?: FlowLink; words: FlowWords; locale?: string; focused: boolean; compact: boolean; onFocus: (id: string) => void }) {
+interface CardProps {
+  node: FlowNode;
+  lit: boolean;
+  marker?: string;
+  link?: FlowLink;
+  words: FlowWords;
+  locale?: string;
+  focused: boolean;
+  compact: boolean;
+  tabbable: boolean;
+  onFocus: (id: string) => void;
+  /**
+   * Focus reached the card (it becomes the tree's tab stop), by the keyboard (its path is previewed too) or the
+   * pointer (previewed only). Focus put back after a click previews nothing, so it never looks like a choice.
+   */
+  onReach: (id: string, how: "focus" | "keys" | "pointer") => void;
+  onLeave: () => void;
+}
+
+function NodeCard({ node: n, lit, marker, link, words: w, locale, focused, compact, tabbable, onFocus, onReach, onLeave }: CardProps) {
   const Icon = iconOf(n);
   return (
     <button
       type="button"
       data-flow-node={n.id}
       aria-pressed={focused}
+      tabIndex={tabbable ? 0 : -1}
       onClick={() => onFocus(n.id)}
+      onFocus={(e) => onReach(n.id, e.currentTarget.matches(":focus-visible") ? "keys" : "focus")}
+      onPointerEnter={() => onReach(n.id, "pointer")}
+      onPointerLeave={onLeave}
       className={cn(
         "relative flex w-full flex-col gap-1.5 rounded-md border p-2.5 text-left",
         lit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1 hover:bg-overlay-hover",
@@ -682,8 +883,14 @@ interface DetailProps {
 function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pathOnly, onPathOnly, onTry, onFocus, onClose }: DetailProps) {
   const near = neighbours(flow, n.id);
   const filled = n.reason && n.expression && n.reason.startsWith(n.expression);
+  const ref = React.useRef<HTMLElement>(null);
+  // A neighbour picked in here replaces the button that was pressed: keep the keyboard in the details.
+  React.useEffect(() => {
+    const at = document.activeElement;
+    if (!at || at === document.body) ref.current?.focus();
+  }, [n.id]);
   return (
-    <section aria-label={`${w.details}: ${n.title}`} className="flex flex-col gap-3 rounded-md border border-line-brand bg-surface-2 p-3">
+    <section ref={ref} tabIndex={-1} aria-label={`${w.details}: ${n.title}`} className={cn("flex flex-col gap-3 rounded-md border border-line-brand bg-surface-2 p-3", FOCUS)}>
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-col">
           <h3 className="text-label text-on-surface">{n.title}</h3>
@@ -698,7 +905,6 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
       {n.component ? <ComponentPreview state={n.component.state} words={w} locale={locale} /> : null}
       {link?.note && link.note !== showValue(n.value, locale, 80) ? <span className="text-body-md text-on-surface">{link.note}</span> : null}
       {n.reason ? <span className="text-body-md text-on-surface break-words">{n.reason}</span> : null}
-      {n.table ? <RuleList table={n.table} words={w} locale={locale} /> : null}
       {n.expression && !n.table && !filled ? <code className="text-code text-on-surface break-all">{n.expression}</code> : null}
       {n.whyNot ? (
         <div className="flex flex-col gap-1">
@@ -716,6 +922,7 @@ function NodeDetail({ node: n, flow, link, words: w, locale, evaluate, tried, pa
       {evaluate && n.kind === "decision" ? <Counterfactuals node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} onTry={onTry} /> : null}
       {evaluate && n.kind === "input" ? <TryValue key={n.id} node={n} flow={flow} evaluate={evaluate} words={w} locale={locale} tried={tried} onTry={onTry} /> : null}
       {tried ? <TrialResult tried={tried} flow={flow} words={w} locale={locale} onStop={() => onTry(tried.input, undefined)} /> : null}
+      {n.table ? <RuleList table={n.table} words={w} locale={locale} /> : null}
       <Neighbours title={w.comesFrom} items={near.from} onFocus={onFocus} />
       <Neighbours title={w.affects} items={near.to} onFocus={onFocus} />
       <div className="flex flex-col gap-1.5">
@@ -745,45 +952,55 @@ function literal(then: string[]): { value: unknown } | undefined {
 
 /**
  * A decision table read down, as a narrow panel needs: each row with its conditions marked kept (✓) or failed (✗)
- * against today's values, and the row that won highlighted, as a decision instance view does.
+ * against today's values, and the row that won highlighted, as a decision instance view does. Closed at first: the
+ * reason and the why-not lines above already say what it shows (progressive disclosure).
  */
 function RuleList({ table: t, words: w, locale }: { table: ExplainedTable; words: FlowWords; locale?: string }) {
+  const [open, setOpen] = React.useState(false);
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-caption text-on-surface-subtle">
-        {w.tableRows} · {w.policy(t.hitPolicy)}
-      </span>
-      <ol aria-label={w.tableRows} className="flex flex-col gap-1.5">
-        {t.rules.map((r) => {
-          const hit = t.hits.includes(r.index);
-          return (
-            <li key={r.index} className={cn("flex flex-col gap-0.5 rounded-sm border px-2 py-1.5", hit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1")}>
-              <span className="flex items-baseline gap-2 text-caption">
-                <span className="min-w-0 flex-1 font-medium text-on-surface">
-                  {w.row(r.index + 1)}
-                  {r.annotation ? ` · ${r.annotation}` : ""}
+    <Collapsible open={open} onOpenChange={setOpen} className="flex flex-col gap-1.5">
+      <CollapsibleTrigger asChild>
+        <Button size="sm" variant="link" className="min-h-6 w-fit px-0">
+          <ChevronRightIcon aria-hidden className={cn("motion-safe:transition-transform", open ? "rotate-90" : null)} />
+          {w.showRows(t.rules.length)}
+        </Button>
+      </CollapsibleTrigger>
+      <CollapsibleContent className="flex flex-col gap-1.5">
+        <span className="text-caption text-on-surface-subtle">
+          {w.tableRows} · {w.policy(t.hitPolicy)}
+        </span>
+        <ol aria-label={w.tableRows} className="flex flex-col gap-1.5">
+          {t.rules.map((r) => {
+            const hit = t.hits.includes(r.index);
+            return (
+              <li key={r.index} className={cn("flex flex-col gap-0.5 rounded-sm border px-2 py-1.5", hit ? "border-line-brand bg-brand-subtle" : "border-line bg-surface-1")}>
+                <span className="flex items-baseline gap-2 text-caption">
+                  <span className="min-w-0 flex-1 font-medium text-on-surface">
+                    {w.row(r.index + 1)}
+                    {r.annotation ? ` · ${r.annotation}` : ""}
+                  </span>
+                  {hit ? <span className="shrink-0 text-on-surface-brand">✓ {w.chosen}</span> : null}
                 </span>
-                {hit ? <span className="shrink-0 text-on-surface-brand">✓ {w.chosen}</span> : null}
-              </span>
-              <ul className="flex flex-col">
-                {t.inputs.map((i, k) => (
-                  <li key={k} className={cn("flex gap-1.5 text-caption", r.entries[k] === false ? "text-on-surface" : "text-on-surface-subtle")}>
-                    <span aria-hidden className="w-3 shrink-0">
-                      {r.entries[k] === false ? "✗" : r.entries[k] || r.when[k]?.trim() === "-" ? "✓" : "·"}
-                    </span>
-                    <span className="min-w-0 break-words">
-                      {i.label ?? i.expression}: {r.when[k]?.trim() === "-" ? w.any : testWords(r.when[k] ?? "-", w)}
-                      {r.entries[k] === false ? ` (${showValue(i.value, locale, 24)})` : ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <span className="text-caption text-on-surface">→ {outputOf(r, locale)}</span>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+                <ul className="flex flex-col">
+                  {t.inputs.map((i, k) => (
+                    <li key={k} className={cn("flex gap-1.5 text-caption", r.entries[k] === false ? "text-on-surface" : "text-on-surface-subtle")}>
+                      <span aria-hidden className="w-3 shrink-0">
+                        {r.entries[k] === false ? "✗" : r.entries[k] || r.when[k]?.trim() === "-" ? "✓" : "·"}
+                      </span>
+                      <span className="min-w-0 break-words">
+                        {i.label ?? i.expression}: {r.when[k]?.trim() === "-" ? w.any : testWords(r.when[k] ?? "-", w)}
+                        {r.entries[k] === false ? ` (${showValue(i.value, locale, 24)})` : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <span className="text-caption text-on-surface">→ {outputOf(r, locale)}</span>
+              </li>
+            );
+          })}
+        </ol>
+      </CollapsibleContent>
+    </Collapsible>
   );
 }
 

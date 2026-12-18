@@ -356,6 +356,10 @@ export const Decisions: StoryObj = {
     // The basket amount is found through the subtotal it feeds, on the slider's 50 ₺ steps.
     const changes = within(shipping.getByRole("list", { name: "Ne değişseydi farklı olurdu" }));
     await expect(changes.getByRole("button", { name: /Sepet tutarı \(₺\) 750 ya da üstü olsaydı → 0.*Ara toplam \(₺\) 420 → 750/ })).toBeVisible();
+    // The whole table is one click away; the lines above already say what it shows.
+    await expect(shipping.queryByRole("list", { name: "Tablonun satırları" })).toBeNull();
+    await userEvent.click(shipping.getByRole("button", { name: "Tablonun bütün satırları (3)" }));
+    await expect(shipping.getByRole("button", { name: "Tablonun bütün satırları (3)" })).toHaveAttribute("aria-expanded", "true");
     await expect(within(shipping.getByRole("list", { name: "Tablonun satırları" })).getAllByRole("listitem").length).toBeGreaterThan(3);
     // What if: tried in the view only, the form keeps today's values.
     await userEvent.click(within(shipping.getByRole("list", { name: "Ne değişseydi farklı olurdu" })).getByRole("button", { name: /Teslimat şehri “ist” olsaydı → 39,9/ }));
@@ -385,6 +389,19 @@ export const Decisions: StoryObj = {
     await userEvent.click(company.getByRole("button", { name: "Bütün ağacı göster" }));
     await expect(card("indirim")).not.toBeNull();
     await userEvent.click(company.getByRole("button", { name: "Seçimi kaldır" }));
+    // The tree is one tab stop: closing puts the keyboard back on the card, the arrows move, Enter picks, Esc closes.
+    await waitFor(() => expect(card("kurumsal")).toHaveFocus());
+    await expect(card("kurumsal")).toHaveAttribute("tabindex", "0");
+    await userEvent.keyboard("{ArrowUp}");
+    const above = document.activeElement as HTMLElement;
+    await expect(above).toHaveAttribute("data-flow-node");
+    await expect(above).not.toBe(card("kurumsal"));
+    await expect(card("kurumsal")).toHaveAttribute("tabindex", "-1");
+    await userEvent.keyboard("{Enter}");
+    await expect(above).toHaveAttribute("aria-pressed", "true");
+    await userEvent.keyboard("{Escape}");
+    await expect(above).toHaveAttribute("aria-pressed", "false");
+    await expect(flow.queryByRole("region", { name: /^Ayrıntı:/ })).toBeNull();
 
     // emit from a Button: the rule sets the coupon, the table picks 10 %, the app's toast runs.
     await userEvent.type(form.getByRole("textbox", { name: "Kupon kodu" }), "yuzde10");
